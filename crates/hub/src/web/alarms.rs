@@ -181,8 +181,15 @@ pub async fn index(State(s): St, u: User) -> WebResult<Html<String>> {
     Ok(render(&AlarmsPage {
         l: u.page("alarms", "Alarms").live(),
         waiting: active.iter().filter(|a| a.waiting).count(),
-        needs: cards.iter().filter(|c| matches!(c.state_key, "triggered" | "waiting")).cloned().collect(),
-        acked: cards.into_iter().filter(|c| !matches!(c.state_key, "triggered" | "waiting")).collect(),
+        needs: cards
+            .iter()
+            .filter(|c| matches!(c.state_key, "triggered" | "waiting"))
+            .cloned()
+            .collect(),
+        acked: cards
+            .into_iter()
+            .filter(|c| !matches!(c.state_key, "triggered" | "waiting"))
+            .collect(),
         chips,
     }))
 }
