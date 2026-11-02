@@ -8,6 +8,7 @@ mod alarms;
 mod auth;
 mod chain_form;
 mod chains;
+mod code_red;
 mod history;
 mod hooks;
 mod oidc;
@@ -176,6 +177,7 @@ pub fn url_encode(s: &str) -> String {
 /// there's no valid session.
 pub struct User {
     pub person: PersonRow,
+    pub code_red: Vec<code_red::CodeRed>,
 }
 
 impl User {
@@ -197,6 +199,7 @@ impl User {
             user_id: self.person.id.clone(),
             is_admin: self.is_admin(),
             live: false,
+            code_red: self.code_red.clone(),
         }
     }
 }
@@ -228,7 +231,8 @@ impl FromRequestParts<Arc<AppState>> for User {
         let Some(person) = db::person(&s.engine.db, &id).await? else {
             return Err(WebError::SignIn(next));
         };
-        Ok(User { person })
+        let code_red = code_red::load(&s.engine, &person.id).await?;
+        Ok(User { person, code_red })
     }
 }
 
@@ -241,9 +245,17 @@ pub struct Layout {
     pub is_admin: bool,
     /// Reload when alarms change.
     pub live: bool,
+    pub code_red: Vec<code_red::CodeRed>,
 }
 
 impl Layout {
+    /// Someone signed in hasn't acknowledged a CODE RED yet: the full takeover.
+    pub fn code_red_loud(&self) -> bool {
+        self.code_red.iter().any(|r| !r.acked)
+    }
+    pub fn code_red_drill(&self) -> bool {
+        self.code_red.iter().all(|r| r.drill)
+    }
     pub fn live(mut self) -> Self {
         self.live = true;
         self

@@ -32,6 +32,7 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 
 | Page | What it does |
 |---|---|
+| **CODE RED** (every page) | While a Level 4 alarm is active: red top bar and frame, and a takeover with Acknowledge until you've acked it, then a slim red line until it's resolved (P33) |
 | **Alarms** `/` | A compact list, one row per active alarm (level badge, title, how long, how many have acknowledged, state), grouped into *Needs attention* and *Acknowledged or quiet*, with a quick Acknowledge on wide screens. The whole row opens the alarm. Chips count alarms by level, plus "waiting" for chains holding an alarm |
 | **Alarm** `/alarms/<id>` | Its own layout, so it never looks like the list: a breadcrumb, a header banded in the level's colour (striped for drills) with the title, state, started, route and step, next step due, acknowledgements and how it ends, and the action bar (sticky on phones). Below, the timeline (`alarm-lifecycle.md`) beside a panel with each person's ack, every delivery with its result, and the labels. iPhone pushes link here |
 | **Confirmation sheet** `/alarms/<id>/<action>` | Under the alarm's header (breadcrumb *Alarms › alarm › action*), says exactly what will happen ("Step 2 (Whoever's home, due at 2:24 AM) is cancelled. Sam keeps getting repeats…"), takes a note (or the required reason for All clear, or the snooze length). Enter confirms, Esc cancels |

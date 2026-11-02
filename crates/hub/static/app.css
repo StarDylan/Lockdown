@@ -175,3 +175,28 @@ dl.status dt { font-weight: 600; }
   th, td { padding: 8px 4px; }
   .arow-main { gap: 14px; }
 }
+
+/* CODE RED (D31): a Level 4 alarm is active. The whole frame turns red on
+   every page; until you acknowledge, a flashing takeover sits under the
+   bar. The red is fixed, not themed: it must look the same everywhere. */
+:root { --red: #d4111e; --red-deep: #7d0610; }
+body.code-red::after { content: ""; position: fixed; inset: 0; border: 6px solid var(--red); pointer-events: none; z-index: 50; }
+body.code-red .top { background: var(--red); border-bottom-color: var(--red-deep); }
+body.code-red .top, body.code-red .brand, body.code-red .top nav a, body.code-red .me, body.code-red .top button.link { color: #fff; }
+body.code-red .top nav a[aria-current] { border-bottom-color: #fff; }
+.redalert { background: var(--red); color: #fff; }
+.redalert a { color: #fff; }
+.redalert.loud { padding: 28px 16px 32px; text-align: center; border-bottom: 14px solid transparent;
+  border-image: repeating-linear-gradient(-45deg, #111 0 16px, var(--red) 16px 32px) 14; animation: ra-flash 1s steps(1) infinite; }
+.ra-word { margin: 0 0 10px; font: 900 clamp(3rem, 12vw, 6.5rem)/.9 var(--display); text-transform: uppercase; letter-spacing: .02em; }
+.ra-item.big { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 20px; margin-top: 14px; }
+.ra-item.big .ra-title { font: 800 1.6rem/1.2 var(--display); }
+.redalert .ra-ack { background: #fff; color: var(--red); border-color: #fff; font-weight: 800; font-size: 1.1rem; padding: 10px 24px; }
+.ra-ack:hover { border-color: #111; }
+.ra-item:not(.big) { max-width: 60rem; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 10px 16px; }
+.loud .ra-item:not(.big) { justify-content: center; padding-bottom: 0; }
+.ra-tag { font: 800 .8rem/1 var(--display); text-transform: uppercase; letter-spacing: .14em; background: #fff; color: var(--red); padding: 4px 8px; border-radius: 2px; }
+.ra-item:not(.big) .ra-title { font-weight: 700; }
+.ra-note { font-size: .85rem; opacity: .85; }
+@keyframes ra-flash { 50% { background: var(--red-deep); } }
+@media (prefers-reduced-motion: reduce) { .redalert.loud { animation: none; } }
