@@ -15,7 +15,7 @@
 
 ```
                        ┌────────────── Docker host (one compose network) ───────────────┐
- HA sensors ──▶ (your existing pipeline) ──▶ Grafana                                      │
+ HA sensors ──▶ VictoriaMetrics ──▶ Grafana (13.0.2)                                     │
                        │                       │ webhook (fired / resolved, per contact point)
                        │                       ▼                                          │
                        │                lockdown-hub ◀──── HA WebSocket API ────▶ Home Assistant
@@ -54,7 +54,7 @@ Each kind of setting is edited in exactly one place.
 - The hub publishes one port, bound to the LAN and Tailscale. It serves the web page and the agent WebSocket.
 - The agent ↔ Stream Deck connection is localhost-only, protected by a key file that only the user can read.
 - Hub page users sign in. Agents authenticate with a device token they get through pairing (P11).
-- `docker-compose.yml` holds only connection details and secrets: MQTT URL and credentials, the Grafana URL and service-account token, and the HA URL and long-lived token.
+- The compose file (`compose.sample.yml` is the sample, D38) holds only connection details and secrets: MQTT URL and credentials, the Grafana URL and service-account token, and the HA URL and long-lived token.
 
 ## Grafana integration details
 - **Webhook contact points**: one per hub chain, created by the hub (P5). Policies use `group_by: ['...']` so each alarm is its own group.
@@ -62,10 +62,11 @@ Each kind of setting is edited in exactly one place.
 - **Silences**: the hub creates one on All clear and removes it on Reopen.
 - **Annotations**: the hub marks fired, acked and resolved on dashboards.
 - **Active alerts** (`/api/alertmanager/grafana/api/v2/alerts`): the hub reconciles on startup and every 30 s, so a missed webhook never loses an alarm.
-- **Presence as metrics**: the hub exposes `/metrics` (e.g. `lockdown_presence_at_computer{person}`, `lockdown_presence_mic_active{person}`, `lockdown_hub_up`) for rules like "missed meeting". This needs a Prometheus-compatible scraper in Dylan's stack; see the open questions in the roadmap.
+- **Presence as metrics**: the hub exposes `/metrics` (e.g. `lockdown_presence_in_meeting{person}`, `lockdown_presence_mic_active{person}`, `lockdown_hub_up`) for rules like "missed meeting". VictoriaMetrics, which already holds the HA data Grafana reads, scrapes it (D40; `install.md`).
+- **Scope in the policy tree**: the hub's routes sit under one policy matching the Lockdown `severity` values (P15), so Dylan's other alert rules are untouched.
 
 ## Home Assistant integration details
-- Through the **WebSocket API**: subscribe to `person.*` states (home/away), the iOS Companion Focus sensor (awake), and calendar entities. Call `notify.mobile_app_<device>` with `push.interruption-level: critical` (or `sound: {critical: 1, volume: 1.0}`) for Level 3+, and with actions `ACK` and `ACK_NOTE` (`behavior: textInput`). Listen for `mobile_app_notification_action` events.
+- Through the **WebSocket API**: subscribe to `person.*` states (home/away), the iOS Companion Focus sensor (awake), and calendar entities. Work meetings come from a **Google Calendar through HA's Google Calendar integration** (D42); each person can have one calendar entity, which is `on` during an event. People are imported from HA's persons on first connect (P17). Call `notify.mobile_app_<device>` with `push.interruption-level: critical` (or `sound: {critical: 1, volume: 1.0}`) for Level 3+, and with actions `ACK` and `ACK_NOTE` (`behavior: textInput`). Listen for `mobile_app_notification_action` events.
 - Through **MQTT discovery**: `sensor.lockdown_level` (highest active level), `sensor.lockdown_active_count`, `binary_sensor.lockdown_hub` (from the last-will), `switch.lockdown_drill_mode`.
 - **Lights**: HA automations that Dylan edits in the GUI react to `sensor.lockdown_level`, e.g. Level 3 flashes amber and Level 4 sets everything solid red. Lights go back to their previous scene when resolved. The repo ships example automations and blueprints.
 - **Hub offline**: an example HA automation on `binary_sensor.lockdown_hub` → off pushes straight to the admin's iPhone (P13).

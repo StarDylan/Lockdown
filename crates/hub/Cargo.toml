@@ -1,0 +1,36 @@
+[package]
+name = "lockdown-hub"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Lockdown hub: alarm state, escalation, routing and history"
+
+[[bin]]
+name = "lockdown-hub"
+path = "src/main.rs"
+
+[dependencies]
+lockdown-protocol = { path = "../protocol" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+anyhow = "1"
+async-trait = "0.1"
+axum = "0.8"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+hex = "0.4"
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rumqttc = "0.24"
+sha2 = "0.10"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net"] }
+tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
