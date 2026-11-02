@@ -66,6 +66,7 @@ fn snooze_options(now: i64) -> Vec<(String, String)> {
 struct SheetPage {
     l: Layout,
     c: Card,
+    crumb: String,
     slug: String,
     label: String,
     lines: Vec<String>,
@@ -92,6 +93,7 @@ async fn page(
     Ok(render(&SheetPage {
         l: u.page("alarms", format!("{} · {}", kind.label(), a.title)),
         c,
+        crumb: kind.label().into(),
         slug: kind.slug().into(),
         label: kind.label().into(),
         lines,

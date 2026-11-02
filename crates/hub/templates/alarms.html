@@ -1,13 +1,22 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Alarms</h1>
-{% if cards.is_empty() %}
-<section class="card allclear"><h2>All clear</h2><p>No active alarms.</p></section>
+<div class="page-head">
+  <h1>Alarms</h1>
+  {% if !chips.is_empty() %}<p class="chips">
+    {% for (n, name, count) in chips %}<span class="chip lvl{{ n }}">{{ count }} {{ name }}</span>{% endfor %}
+    {% if waiting > 0 %}<span class="chip">{{ waiting }} waiting</span>{% endif %}
+  </p>{% endif %}
+</div>
+{% if needs.is_empty() && acked.is_empty() %}
+<section class="card allclear"><h2>All clear</h2><p>No active alarms. <a href="/history">History</a></p></section>
 {% else %}
-<p class="chips">
-  {% for (n, name, count) in chips %}<span class="chip lvl{{ n }}">{{ count }} {{ name }}</span>{% endfor %}
-  {% if waiting > 0 %}<span class="chip">{{ waiting }} waiting</span>{% endif %}
-</p>
-{% for c in cards %}{% include "_card.html" %}{% endfor %}
+{% if !needs.is_empty() %}
+<h2 class="group">Needs attention <span class="muted">({{ needs.len() }})</span></h2>
+<ul class="alist">{% for c in needs %}{% include "_row.html" %}{% endfor %}</ul>
+{% endif %}
+{% if !acked.is_empty() %}
+<h2 class="group">Acknowledged or quiet <span class="muted">({{ acked.len() }})</span></h2>
+<ul class="alist">{% for c in acked %}{% include "_row.html" %}{% endfor %}</ul>
+{% endif %}
 {% endif %}
 {% endblock %}

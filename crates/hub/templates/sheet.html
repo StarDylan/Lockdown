@@ -1,9 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
-<p><a href="/alarms/{{ c.id }}">← {{ c.title }}</a></p>
-<section class="card sheet lvl{{ c.level }}">
-  <h1>{{ label }}</h1>
-  <p class="muted">{{ c.level_name }}{% if c.drill %} · DRILL{% endif %} · {{ c.title }} · {{ c.state }}</p>
+{% include "_hero.html" %}
+<section class="card sheet">
+  <h2>{{ label }}</h2>
   <ul class="explain">{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>
   {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
   <form method="post" action="/alarms/{{ c.id }}/{{ slug }}" class="stack" data-sheet>

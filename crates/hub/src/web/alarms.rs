@@ -15,20 +15,31 @@ use std::collections::HashMap;
 pub use super::history::history;
 pub use super::sheet::{act, sheet};
 
+#[derive(Clone)]
 pub struct Ack {
     pub name: String,
     /// "2:26 AM" once they've acked.
     pub acked: Option<String>,
 }
 
-/// One alarm as a card on the list and the detail page.
+/// One alarm as a row on the list and the header of its page.
+#[derive(Clone)]
 pub struct Card {
     pub id: i64,
     pub title: String,
     pub level: i64,
     pub level_name: String,
     pub state: String,
+    /// triggered | acknowledged | resolved | waiting | held, for styling.
+    pub state_key: &'static str,
+    /// "Critical", and the level number for "L3".
+    pub level_word: &'static str,
     pub drill: bool,
+    pub acked_count: usize,
+    /// "Step 3 (Everyone) at 2:34 AM" while escalation is pending.
+    pub next: String,
+    /// How it ends: by the source recovering, or when someone acks.
+    pub ends: &'static str,
     pub since: String,
     pub ago: String,
     pub route: String,
@@ -90,6 +101,24 @@ pub async fn card(engine: &Engine, a: &AlarmRow, me: &str) -> Result<Card> {
         ("triggered", _, _) => "Triggered".to_string(),
         _ => "Acknowledged".to_string(),
     };
+    let state_key = match (a.state.as_str(), a.held, a.waiting) {
+        ("resolved", _, _) => "resolved",
+        (_, true, _) => "held",
+        ("triggered", _, true) => "waiting",
+        ("triggered", _, _) => "triggered",
+        _ => "acknowledged",
+    };
+    let next = match engine.next_step_due(a.id).await? {
+        Some((n, due)) if state_key == "triggered" => {
+            let chain = match route.steps.get(n as usize - 1) {
+                Some(s) => engine.chain_name(&s.chain_slug).await,
+                None => String::new(),
+            };
+            format!("Step {n} ({chain}) at {}", clock_time(due))
+        }
+        _ => String::new(),
+    };
+    let acked_count = acks.len();
     let actions = engine
         .allowed_actions(a, me)
         .await?
@@ -102,7 +131,16 @@ pub async fn card(engine: &Engine, a: &AlarmRow, me: &str) -> Result<Card> {
         level: a.level,
         level_name: a.level().to_string(),
         state,
+        state_key,
+        level_word: a.level().display_name(),
         drill: a.is_drill,
+        acked_count,
+        next,
+        ends: if a.kind == "event" {
+            "Ends when someone acknowledges it"
+        } else {
+            "Ends when the source recovers or on All clear"
+        },
         since: clock_time(a.fired_at),
         ago: human_duration(a.resolved_at.unwrap_or(now) - a.fired_at),
         route: a.route.clone(),
@@ -116,7 +154,8 @@ pub async fn card(engine: &Engine, a: &AlarmRow, me: &str) -> Result<Card> {
 #[template(path = "alarms.html")]
 struct AlarmsPage {
     l: Layout,
-    cards: Vec<Card>,
+    needs: Vec<Card>,
+    acked: Vec<Card>,
     chips: Vec<(i64, String, usize)>,
     waiting: usize,
 }
@@ -142,7 +181,8 @@ pub async fn index(State(s): St, u: User) -> WebResult<Html<String>> {
     Ok(render(&AlarmsPage {
         l: u.page("alarms", "Alarms").live(),
         waiting: active.iter().filter(|a| a.waiting).count(),
-        cards,
+        needs: cards.iter().filter(|c| matches!(c.state_key, "triggered" | "waiting")).cloned().collect(),
+        acked: cards.into_iter().filter(|c| !matches!(c.state_key, "triggered" | "waiting")).collect(),
         chips,
     }))
 }
@@ -168,6 +208,8 @@ pub struct DeliveryRow {
 struct AlarmPage {
     l: Layout,
     c: Card,
+    /// Empty on the alarm's own page (the hero shows its actions).
+    crumb: String,
     timeline: Vec<TimelineRow>,
     deliveries: Vec<DeliveryRow>,
     labels: Vec<(String, String)>,
@@ -238,6 +280,7 @@ pub async fn detail(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Htm
     Ok(render(&AlarmPage {
         l: u.page("alarms", a.title.clone()).live(),
         labels: a.labels().into_iter().collect(),
+        crumb: String::new(),
         c,
         timeline,
         deliveries,

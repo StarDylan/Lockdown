@@ -126,7 +126,7 @@ impl Engine {
         Ok(v)
     }
 
-    pub(super) async fn next_step_due(&self, alarm_id: i64) -> Result<Option<(i64, Millis)>> {
+    pub async fn next_step_due(&self, alarm_id: i64) -> Result<Option<(i64, Millis)>> {
         Ok(sqlx::query_as(
             "SELECT step, due_at FROM timers WHERE alarm_id = ? AND kind = 'step' ORDER BY due_at LIMIT 1",
         )
