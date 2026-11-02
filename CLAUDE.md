@@ -1,0 +1,21 @@
+# Notes for agents working on Lockdown
+
+The project is fully planned and has no code yet. The owner is Dylan. The plan came from a long design conversation, and every decision from it is recorded in `docs/decisions.md`.
+
+## Before you write code
+1. Read `docs/decisions.md`. Decisions marked **Owner** come from Dylan and must not be changed without asking. Decisions marked **Proposed** are the planning agent's recommendations that Dylan hasn't explicitly confirmed. Follow them unless you find a concrete reason not to, and if you change one, say so.
+2. Read `docs/roadmap.md`, which gives the next phase, its acceptance criteria and the open questions.
+3. The other docs are the specification. Keep them in sync when the design changes, and add new decisions to `docs/decisions.md`.
+
+## Non-negotiables
+- **Grafana-first.** Every alarm comes from a Grafana alert rule. The only other way to raise one is the hub's drill/test feature, and drills are always labelled as drills.
+- **Configuration is done in a GUI, not config files.** Grafana owns rules, levels, routes, quiet hours and silences. The hub page owns people, devices and chains. Home Assistant owns light behaviour. `docker-compose.yml` holds only connection details and secrets.
+- **Safety rules** (`docs/routing.md` § Safety rules) can't be overridden by any route, chain or setting. Test them.
+- **Desktop agent resource budget** (`docs/desktop-agent.md`): under 15 MB idle memory, about 0% idle CPU, one network connection, no web view, Electron, Node or Python. CI enforces it.
+- **The Stream Deck plugin talks only to the local agent**, never to the hub.
+- **12-hour AM/PM times** everywhere a person sees a time: UI, pushes, docs and examples.
+- **Rust** for the hub and the desktop agent. The Stream Deck plugin is TypeScript because Elgato's SDK requires it.
+- Nothing faces the internet. Mosquitto stays on the internal Docker network. The hub's port is reachable only on the LAN and the tailnet.
+
+## People in examples
+"Dylan" is the owner and admin. "Sam" is a made-up second household member used in examples, not a real configured person.

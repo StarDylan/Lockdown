@@ -1,0 +1,48 @@
+# Desktop agent and Stream Deck plugin
+
+## Resource budget (D36), enforced in CI
+| | Target |
+|---|---|
+| Idle memory | **under 15 MB** |
+| Idle CPU | **about 0%**, event-driven, about 2 wake-ups a minute |
+| Network | **1 connection** to the hub, a ping every 30 s, otherwise only real changes |
+| Download | **under 10 MB**, one file |
+
+GitHub Actions runs the agent idle for 10 minutes on macOS and Windows runners and fails the build if memory, CPU or wake-ups go over budget.
+
+## How it stays light (P2)
+- **No web view, Electron, Node or Python.** Tauri was dropped.
+- **Tray and menu** use native OS controls (`tray-icon`/`muda`).
+- **Windows are created only when needed and then destroyed**: the toast, hazard popup, CODE RED takeover, frame and bar, action sheets and settings, all drawn with **Slint**.
+- **The hub pushes; the agent never polls it.** If the hub is down, it retries with growing gaps of up to 60 s.
+- **OS events instead of polling**: screen lock, sleep and wake, and mic or camera use. Only idle time is polled, with a cheap system call every 30 s.
+- **Presence is sent only when it changes.**
+- **Audio device opened only while an alarm is sounding.** The sound is built into the binary.
+- **Sleep**: close the connection; on wake, reconnect once and catch up.
+
+## What it shows
+| Level | Alert | After ack, until resolved |
+|---|---|---|
+| 1–2 | Native-style toast in a corner | — |
+| 3 | Hazard-striped popup, on top, with **Acknowledge** | **Amber frame and bar** (P10, can be turned off per level) |
+| 4 | **CODE RED** full-screen takeover on every monitor, pulsing, alarm sound, optional note box, **"I understand."** | **Red frame** around every monitor (ignores clicks) and a **slim red top bar**, e.g. "CODE RED · Smoke in the kitchen · acked by you 5:31 PM · active 6 min". Clicking the bar opens details (D31) |
+
+- **Windows**: the bar reserves its own strip at the top of the screen like a docked taskbar (AppBar), so maximised windows fit below it.
+- **macOS**: apps can't reserve screen space, so the bar floats below the menu bar and can collapse to a small red pill. The frame always stays. Drawing over full-screen apps needs the right window level and collection behaviour, plus Accessibility permission.
+- **Tray list**: active alarms, with the icon showing the count in the colour of the highest level. Actions open the confirmation sheets. "Open hub page".
+- **Settings window**: hub address (LAN or Tailscale name), pairing code, alert style per level.
+- Times are shown in **12-hour AM/PM** (D32).
+
+## Presence it reports
+| Signal | macOS source | Windows source |
+|---|---|---|
+| At a computer | Idle time (IOKit HID idle) + screen lock notifications | `GetLastInputInfo` + session lock notifications |
+| Mic / camera in use | CoreAudio "device is running somewhere" listener; camera via CoreMediaIO | Audio session notifications / capability-access state |
+
+"At a computer" means input in the last 5 min and the screen unlocked.
+
+## Stream Deck plugin (D30, D35)
+- **Talks only to the local agent**, over a localhost WebSocket. The port and key are in a file in the agent's config directory that only the user can read. There's no network request to the hub, no separate pairing and no login.
+- **Keys**: a status key (green check, amber, or flashing red, with the active count; pressing it opens the tray list) and per-alarm keys (show the alarm; pressing opens the confirmation sheet, and pressing again confirms). Optional "Test alarm" and "All clear" keys.
+- Redraws a key only when its alarm changes. Shows a grey "offline" icon if the agent isn't running.
+- Elgato runs plugins in its own Node process; our script stays minimal and waits on events.

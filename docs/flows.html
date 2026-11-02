@@ -1,0 +1,1300 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lockdown System Flows</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a single reading column like an ops runbook; a wide diagram band, then a level ladder, then story timelines. */
+:root {
+  --bg: #eef0f3;
+  --surface: #ffffff;
+  --ink: #141920;
+  --muted: #586172;
+  --line: #d5dae2;
+  --hazard: #f2b705;
+  --hazard-ink: #141920;
+  --l0: #6b7280;
+  --l1: #23798a;
+  --l2: #a86a10;
+  --l3: #cc5414;
+  --l4: #cf1d1d;
+  --cr-bg: #e3141b;
+  --cr-ink: #1a0000;
+  --cr-panel: #120203;
+  --cr-text: #ff5a5a;
+  --font-display: "Chakra Petch", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1015; --surface: #161a21; --ink: #e6e9ef; --muted: #98a1b1; --line: #2a313c;
+    --l0: #8d95a3; --l1: #4fb4c5; --l2: #e2a33b; --l3: #f37b36; --l4: #ff4d4d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1015; --surface: #161a21; --ink: #e6e9ef; --muted: #98a1b1; --line: #2a313c;
+  --l0: #8d95a3; --l1: #4fb4c5; --l2: #e2a33b; --l3: #f37b36; --l4: #ff4d4d;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+}
+.hazard-band {
+  height: 10px;
+  background: repeating-linear-gradient(-45deg, var(--hazard) 0 14px, var(--hazard-ink) 14px 28px);
+}
+.wrap {
+  max-width: 1080px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 72px;
+  display: flex; flex-direction: column; gap: 64px;
+}
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); letter-spacing: 0.02em; text-transform: uppercase; }
+h2 { font-size: 1.6rem; letter-spacing: 0.01em; }
+h3 { font-size: 1.15rem; }
+p { margin: 0; }
+.eyebrow {
+  font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--muted);
+}
+.lede { max-width: 62ch; color: var(--muted); font-size: 1.1rem; }
+section { display: flex; flex-direction: column; gap: 20px; }
+.section-head { display: flex; flex-direction: column; gap: 8px; max-width: 70ch; }
+.section-head p { color: var(--muted); }
+header.top { display: flex; flex-direction: column; gap: 14px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag {
+  font-family: var(--font-mono); font-size: 0.75rem; padding: 3px 9px;
+  border: 1px solid var(--line); border-radius: 4px; color: var(--muted); background: var(--surface);
+}
+code { font-family: var(--font-mono); font-size: 0.86em; background: color-mix(in srgb, var(--muted) 14%, transparent); padding: 1px 5px; border-radius: 3px; }
+
+/* ---------- Architecture diagram ---------- */
+.arch-scroll { overflow-x: auto; }
+.arch {
+  display: grid;
+  grid-template-columns: 1fr 34px 1.2fr 34px 1.2fr 34px 1.3fr;
+  align-items: stretch; gap: 0; min-width: 0;
+}
+.node {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0;
+}
+.node.hub { border: 2px solid var(--ink); }
+.node h3 { font-size: 1rem; }
+.node .sub { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); letter-spacing: 0.04em; }
+.node ul { margin: 0; padding-left: 18px; font-size: 0.93rem; display: flex; flex-direction: column; gap: 4px; }
+.outputs { display: flex; flex-direction: column; gap: 12px; }
+.arrow {
+  display: flex; align-items: center; justify-content: center; position: relative;
+}
+.arrow::before {
+  content: ""; position: absolute; left: 4px; right: 8px; top: 50%; height: 2px; background: var(--muted);
+}
+.arrow::after {
+  content: ""; position: absolute; right: 3px; top: calc(50% - 5px);
+  border-left: 7px solid var(--muted); border-top: 6px solid transparent; border-bottom: 6px solid transparent;
+}
+.arrow span {
+  position: relative; z-index: 1; writing-mode: vertical-rl; transform: rotate(180deg);
+  font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted);
+  background: var(--bg); padding: 6px 0; letter-spacing: 0.06em;
+}
+.arch-notes {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;
+}
+.note {
+  font-size: 0.93rem; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted);
+}
+.note strong { color: var(--ink); font-weight: 600; }
+@media (max-width: 860px) {
+  .arch { grid-template-columns: 1fr; }
+  .arrow { height: 42px; }
+  .arrow::before { left: 50%; right: auto; top: 4px; bottom: 9px; width: 2px; height: auto; }
+  .arrow::after { left: calc(50% - 5px); right: auto; top: auto; bottom: 3px;
+    border-top: 7px solid var(--muted); border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 0; }
+  .arrow span { writing-mode: horizontal-tb; transform: none; padding: 0 8px; }
+}
+
+/* ---------- Config table ---------- */
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td:first-child { font-weight: 600; }
+.where { font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; }
+
+/* ---------- Levels ---------- */
+.ladder { display: flex; flex-direction: column; gap: 8px; }
+.rung {
+  display: grid; grid-template-columns: 64px 1.1fr 1.3fr 1.3fr 1.2fr; gap: 14px; align-items: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px;
+  font-size: 0.93rem;
+}
+.rung.head { background: transparent; border: 0; padding-block: 0;
+  font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.lvl {
+  font-family: var(--font-display); font-weight: 700; font-size: 1.5rem; line-height: 1;
+  width: 44px; height: 44px; display: grid; place-items: center; border-radius: 4px;
+  color: var(--surface); background: var(--c);
+}
+.rung .name { display: flex; flex-direction: column; }
+.rung .name b { font-family: var(--font-display); font-size: 1.05rem; color: var(--c); letter-spacing: 0.04em; text-transform: uppercase; }
+.rung .name small { color: var(--muted); font-size: 0.85rem; }
+.rung .cell-label { display: none; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.c0 { --c: var(--l0); } .c1 { --c: var(--l1); } .c2 { --c: var(--l2); } .c3 { --c: var(--l3); } .c4 { --c: var(--l4); }
+.rung.c4 { border-color: color-mix(in srgb, var(--l4) 55%, var(--line)); }
+@media (max-width: 760px) {
+  .rung { grid-template-columns: 52px 1fr; }
+  .rung.head { display: none; }
+  .rung > :nth-child(n+3) { grid-column: 2; }
+  .rung .cell-label { display: block; }
+}
+
+/* ---------- Desktop mockups ---------- */
+.mocks { display: grid; grid-template-columns: 1fr 1.2fr 1.5fr; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .mocks { grid-template-columns: 1fr; } }
+figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+figcaption { font-size: 0.85rem; color: var(--muted); }
+figcaption b { color: var(--ink); }
+.screen {
+  border-radius: 8px; border: 1px solid var(--line); padding: 14px; min-height: 230px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--muted) 18%, var(--surface)), color-mix(in srgb, var(--muted) 6%, var(--surface)));
+  position: relative; overflow: hidden; display: flex;
+}
+.toast {
+  margin-left: auto; align-self: flex-start; width: min(100%, 260px);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.14); font-size: 0.85rem;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.toast .app { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.08em; color: var(--l2); font-weight: 600; }
+.toast b { font-size: 0.92rem; }
+.toast span { color: var(--muted); }
+.hazard-pop {
+  margin: auto; width: 100%; padding: 10px; border-radius: 6px;
+  background: repeating-linear-gradient(-45deg, #f2f2f2 0 10px, #111 10px 20px);
+}
+.hazard-pop .inner {
+  background: #15171b; color: #e9eaee; border-radius: 4px; padding: 14px;
+  display: flex; flex-direction: column; gap: 8px; font-size: 0.82rem;
+}
+.hazard-pop .badge {
+  align-self: center; background: #f2d21b; color: #111; font-family: var(--font-display); font-weight: 700;
+  padding: 2px 10px; letter-spacing: 0.08em; font-size: 0.85rem;
+}
+.hazard-pop h4 { margin: 0; font-family: var(--font-display); text-align: center; font-size: 1.05rem; }
+.hazard-pop dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-family: var(--font-mono); font-size: 0.72rem; }
+.hazard-pop dt { color: #9aa0ab; }
+.hazard-pop dd { margin: 0; }
+.hazard-pop button {
+  align-self: center; font: inherit; font-weight: 600; background: #f2d21b; color: #111; border: 0; padding: 5px 14px; border-radius: 3px; cursor: pointer;
+}
+.codered {
+  margin: 0; width: 100%; min-height: 230px; border-radius: 8px; background: var(--cr-bg); color: var(--cr-ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px;
+  position: relative; overflow: hidden; text-align: center;
+}
+.codered::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 3px);
+}
+.codered .alertbox { background: var(--cr-panel); padding: 10px 16px; border-radius: 3px; }
+.codered .alertbox p { font-family: var(--font-display); font-weight: 700; color: var(--cr-text); letter-spacing: 0.06em; font-size: clamp(1rem, 2.6vw, 1.35rem); line-height: 1.2; }
+.codered .msg { font-family: var(--font-display); font-weight: 600; font-size: 1.02rem; letter-spacing: 0.04em; }
+.codered .msg2 { font-style: italic; font-size: 0.88rem; max-width: 40ch; }
+.codered button {
+  font-family: var(--font-mono); font-size: 0.9rem; background: var(--cr-panel); color: var(--cr-text);
+  border: 1px solid var(--cr-text); padding: 6px 16px; cursor: pointer; position: relative; z-index: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .codered .alertbox { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.72; } }
+}
+
+/* ---------- Life of an alert ---------- */
+.flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; counter-reset: step; }
+.flow li {
+  display: grid; grid-template-columns: 40px 120px 1fr; gap: 14px; align-items: start;
+  padding: 14px 0; border-top: 1px solid var(--line); counter-increment: step;
+}
+.flow li:last-child { border-bottom: 1px solid var(--line); }
+.flow li::before {
+  content: counter(step, decimal-leading-zero); font-family: var(--font-mono); font-weight: 600; color: var(--muted); padding-top: 2px;
+}
+.flow li > div { min-width: 0; }
+.flow li p + p { margin-top: 4px; color: var(--muted); font-size: 0.93rem; }
+.actor {
+  display: inline-block; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.04em;
+  padding: 2px 8px; border-radius: 3px; border: 1px solid var(--line); background: var(--surface); white-space: nowrap;
+}
+.actor.hub { border-color: var(--ink); font-weight: 600; }
+@media (max-width: 640px) {
+  .flow li { grid-template-columns: 32px 1fr; }
+  .flow li > .actor-cell { grid-column: 2; }
+  .flow li > div:last-child { grid-column: 2; }
+}
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.rule { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 14px; font-size: 0.93rem; display: flex; flex-direction: column; gap: 4px; }
+.rule b { font-family: var(--font-display); font-size: 1rem; }
+.rule span { color: var(--muted); }
+
+/* ---------- Stories ---------- */
+.stories { display: flex; flex-direction: column; gap: 28px; }
+.story { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.story-head {
+  display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: baseline; justify-content: space-between;
+  padding: 18px 20px 14px; border-bottom: 1px solid var(--line);
+}
+.story-head .t { display: flex; flex-direction: column; gap: 4px; max-width: 62ch; }
+.story-head p { color: var(--muted); font-size: 0.95rem; }
+.pill {
+  font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 3px 10px; border-radius: 999px; color: var(--c); border: 1px solid var(--c);
+  background: color-mix(in srgb, var(--c) 10%, transparent); white-space: nowrap;
+}
+.pill.cfg { --c: var(--muted); }
+.setup {
+  padding: 12px 20px; font-size: 0.88rem; color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 7%, var(--surface)); border-bottom: 1px solid var(--line);
+}
+.setup b { color: var(--ink); font-weight: 600; }
+.timeline { list-style: none; margin: 0; padding: 6px 20px 10px; }
+.timeline li {
+  display: grid; grid-template-columns: 112px 128px 1fr; gap: 12px; align-items: baseline;
+  padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.timeline li:last-child { border-bottom: 0; }
+.timeline time { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.timeline li > div { min-width: 0; font-size: 0.95rem; }
+.timeline li.key > div { font-weight: 600; }
+.takeaway { padding: 12px 20px 16px; font-size: 0.92rem; border-top: 1px solid var(--line); }
+.takeaway b { font-family: var(--font-display); }
+@media (max-width: 640px) {
+  .timeline li { grid-template-columns: 1fr auto; }
+  .timeline li > div { grid-column: 1 / -1; }
+  .timeline li > .actor-cell { justify-self: end; }
+}
+/* ---------- Tray list + Stream Deck mockups ---------- */
+.toast.tray, .toast.dash { width: 100%; gap: 8px; }
+.tray-row { display: grid; grid-template-columns: 10px 1fr; gap: 8px; align-items: start; font-size: 0.8rem; color: var(--muted); }
+.tray-row b { color: var(--ink); font-size: 0.86rem; }
+.tray-row i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-top: 4px; }
+.tray-actions { display: flex; gap: 12px; font-size: 0.78rem; font-weight: 600; color: var(--l1); border-top: 1px solid var(--line); padding-top: 6px; }
+.deck-screen { align-items: center; justify-content: center; }
+.deck {
+  display: grid; grid-template-columns: repeat(3, 64px); gap: 10px; padding: 14px;
+  background: #1b1d21; border-radius: 12px;
+}
+.key {
+  width: 64px; height: 64px; border-radius: 8px; background: #0b0c0e; color: #e8e8ea;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: 2px solid var(--c, #3a3d44); font-family: var(--font-mono);
+}
+.key b { font-family: var(--font-display); font-size: 1.3rem; line-height: 1; color: var(--c, #e8e8ea); }
+.key small { font-size: 0.55rem; letter-spacing: 0.06em; }
+.key.status { background: var(--c); }
+.key.status b, .key.status small { color: #0b0c0e; }
+.key.ok { --c: #2fa66a; }
+.key.idle { --c: #3a3d44; }
+@media (prefers-reduced-motion: no-preference) {
+  .key.status { animation: pulse 2s ease-in-out infinite; }
+}
+/* ---------- Acked-but-active state ---------- */
+.acked-row { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .acked-row { grid-template-columns: 1fr; } }
+.acked-notes { display: flex; flex-direction: column; gap: 10px; }
+.screen.acked { min-height: 260px; flex-direction: column; padding: 0; box-shadow: inset 0 0 0 5px var(--l4); }
+.redbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px 14px 7px 12px;
+  background: var(--cr-bg); color: #fff; font-size: 0.8rem; margin: 5px 5px 0;
+}
+.redbar b { font-family: var(--font-display); letter-spacing: 0.08em; }
+.redbar span { min-width: 0; }
+.redbar .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.redbar-btn { margin-left: auto; border: 1px solid rgb(255 255 255 / 0.7); padding: 1px 8px; border-radius: 3px; font-weight: 600; }
+.fake-win {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; margin: 14px 18px 0;
+  padding: 12px; display: flex; flex-direction: column; gap: 7px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+}
+.fake-win.w1 { width: 62%; }
+.fake-win.w2 { width: 48%; margin-left: auto; margin-bottom: 18px; margin-top: -24px; }
+.fake-win i { display: block; height: 7px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 25%, transparent); }
+.fake-win i:nth-child(2) { width: 80%; } .fake-win i:nth-child(3) { width: 55%; }
+@media (prefers-reduced-motion: no-preference) {
+  .redbar .dot { animation: pulse 1.4s ease-in-out infinite; }
+}
+/* ---------- Routing ---------- */
+.sub-h { font-size: 1.15rem; margin-top: 8px; }
+.sub-p { color: var(--muted); max-width: 70ch; font-size: 0.95rem; }
+.chain { margin: 0; padding-left: 20px; font-size: 0.93rem; display: flex; flex-direction: column; gap: 4px; }
+.chain li.none { list-style: none; margin-left: -20px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 4px; }
+.blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.blocks .rule em { font-style: normal; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-top: auto; padding-top: 6px; }
+.blocks .rule i { font-style: normal; font-weight: 600; color: var(--ink); }
+.chain-cell { font-family: var(--font-mono); font-size: 0.8rem; }
+.safety { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border: 2px solid var(--l4); border-radius: 6px; background: color-mix(in srgb, var(--l4) 6%, var(--surface)); font-size: 0.95rem; }
+/* ---------- Hub page mock ---------- */
+.browser { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.browser-bar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--muted) 8%, var(--surface)); font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+.browser-bar .dots { display: flex; gap: 5px; }
+.browser-bar .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+.browser-bar .url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-nav { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 0.9rem; color: var(--muted); }
+.hub-nav b { color: var(--ink); border-bottom: 2px solid var(--ink); }
+.hub-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.hub-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+.sum { font-size: 0.85rem; padding: 4px 10px; border-radius: 4px; border: 1px solid var(--c, var(--line)); color: var(--c, var(--muted)); background: color-mix(in srgb, var(--c, var(--muted)) 8%, transparent); }
+.sum b { font-family: var(--font-display); font-size: 1rem; }
+.table-scroll.flat { border-radius: 4px; }
+.browser td .lv { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 3px; background: var(--c); color: var(--surface); font-family: var(--font-display); font-weight: 700; font-size: 0.8rem; }
+.browser td { font-size: 0.88rem; }
+.browser td:first-child { white-space: nowrap; }
+.browser .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.acts { white-space: nowrap; }
+.acts span { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; margin-right: 4px; }
+.hub-foot { font-size: 0.85rem; color: var(--muted); }
+.hub-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.builder { border: 2px solid var(--ink); border-radius: 8px; background: var(--surface); padding: 16px; display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.builder-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.builder-head b { font-family: var(--font-display); font-size: 1.1rem; }
+.synced { margin-left: auto; font-family: var(--font-mono); font-size: 0.72rem; color: var(--l1); }
+.builder-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.builder-steps li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.builder-steps .lbl { width: 76px; font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.sel { font-size: 0.88rem; padding: 4px 26px 4px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); position: relative; }
+.sel::after { content: "▾"; position: absolute; right: 9px; color: var(--muted); font-size: 0.75rem; top: 50%; transform: translateY(-50%); }
+.arrow-txt { color: var(--muted); }
+.builder-steps li.add span { margin-left: 84px; font-size: 0.85rem; color: var(--l1); font-weight: 600; }
+.preview { border-top: 1px dashed var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 0.93rem; }
+.builder-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { font-size: 0.85rem; font-weight: 600; padding: 6px 14px; border: 1px solid var(--line); border-radius: 4px; }
+.btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+@media (max-width: 520px) { .builder-steps .lbl { width: 100%; } .builder-steps li.add span { margin-left: 0; } }
+/* ---------- Agent budget ---------- */
+.budget { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.budget-item { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.budget-item b { font-family: var(--font-display); font-size: 1.7rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.budget-item span:last-child { color: var(--muted); font-size: 0.88rem; }
+.arch.arch-3 { grid-template-columns: 1fr 34px 1.2fr 34px 1.2fr; }
+@media (max-width: 860px) { .arch.arch-3 { grid-template-columns: 1fr; } }
+/* ---------- States + sheets ---------- */
+.states { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 12px; align-items: center; }
+.state { border: 2px solid var(--c); border-radius: 6px; padding: 12px 14px; background: color-mix(in srgb, var(--c) 7%, var(--surface)); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.state b { font-family: var(--font-display); font-size: 1.1rem; color: var(--c); text-transform: uppercase; letter-spacing: 0.05em; }
+.state span { font-size: 0.88rem; color: var(--muted); }
+.state.ok { --c: #2f9e63; }
+.state-arrows { display: flex; flex-direction: column; gap: 4px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+@media (max-width: 860px) { .states { grid-template-columns: 1fr; } .state-arrows { white-space: normal; padding-left: 12px; border-left: 2px solid var(--line); } }
+.sheets { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 26px rgb(0 0 0 / 0.10); }
+.sheet h4 { margin: 0; font-family: var(--font-display); font-size: 1.05rem; }
+.effects { margin: 0; padding-left: 18px; font-size: 0.88rem; display: flex; flex-direction: column; gap: 3px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; font-weight: 600; }
+.field i { font-style: normal; font-weight: 400; color: var(--muted); }
+.textarea { display: block; min-height: 58px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font-weight: 400; font-size: 0.88rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 0.8rem; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; }
+.chip.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.mini-tl { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; font-size: 0.84rem; }
+.mini-tl time { display: block; font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); }
+footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--line); padding-top: 18px; }
+</style>
+
+<div class="hazard-band" aria-hidden="true"></div>
+<main class="wrap">
+
+<header class="top">
+  <span class="eyebrow">Home alarm system · architecture plan</span>
+  <h1>Lockdown</h1>
+  <p class="lede">How the alarm system fits together: where alarms are defined, how they reach phones, lights and desktops, and what each person in the house sees and does when one goes off.</p>
+  <div class="meta">
+    <span class="tag">Grafana-first</span>
+    <span class="tag">Rust hub in Docker</span>
+    <span class="tag">Home Assistant + Mosquitto</span>
+    <span class="tag">macOS + Windows agents</span>
+    <span class="tag">iPhone critical alerts</span>
+    <span class="tag">Stream Deck plugin</span>
+  </div>
+</header>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">1 · The pieces</span>
+    <h2>What talks to what</h2>
+    <p>Grafana decides <em>when</em> something is wrong and <em>who</em> hears about it. The hub tracks each alarm and who has acknowledged it. Home Assistant and the desktop agents are how people see and hear it.</p>
+  </div>
+  <div class="arch-scroll">
+    <div class="arch">
+      <div class="node">
+        <span class="sub">YOUR DATA</span>
+        <h3>Metrics you already collect</h3>
+        <ul>
+          <li>HA sensors: fridge, freezer, smoke, leaks</li>
+          <li>HA calendars and who's home</li>
+          <li>Desktop activity: idle, mic and camera in use</li>
+          <li>Servers, NAS, network</li>
+        </ul>
+      </div>
+      <div class="arrow" aria-hidden="true"><span>queried</span></div>
+      <div class="node">
+        <span class="sub">GRAFANA · EXISTING</span>
+        <h3>Defines every alarm</h3>
+        <ul>
+          <li>Alert rules with <code>severity</code> and <code>route</code> labels</li>
+          <li>Notification policies are the escalation steps</li>
+          <li>Contact points, managed by the hub</li>
+          <li>Silences and quiet hours</li>
+        </ul>
+      </div>
+      <div class="arrow" aria-hidden="true"><span>webhook</span></div>
+      <div class="node hub">
+        <span class="sub">LOCKDOWN-HUB · RUST · DOCKER</span>
+        <h3>Tracks alarms, people and acks</h3>
+        <ul>
+          <li>Knows every active alarm and who acked</li>
+          <li>Works out who's home or at a computer</li>
+          <li>Drops later steps after the first ack</li>
+          <li>Stops nagging each person who acked</li>
+          <li>All clear → Grafana silence</li>
+          <li>Serves the hub page: alarms, history, chains, people</li>
+          <li>Keeps everything in its own SQLite database</li>
+        </ul>
+      </div>
+      <div class="arrow" aria-hidden="true"><span>MQTT · WS</span></div>
+      <div class="outputs">
+        <div class="node">
+          <span class="sub">HOME ASSISTANT · VIA MOSQUITTO</span>
+          <h3>Phones and lights</h3>
+          <ul>
+            <li>iPhone pushes with an Acknowledge button</li>
+            <li>Light scene for each level</li>
+          </ul>
+        </div>
+        <div class="node">
+          <span class="sub">DESKTOP AGENTS · NATIVE RUST</span>
+          <h3>Mac and Windows</h3>
+          <ul>
+            <li>Toast, hazard popup, CODE RED takeover</li>
+            <li>Tray list of active alarms</li>
+            <li>Reports idle and mic/camera use</li>
+            <li>Under 15 MB of memory when idle</li>
+          </ul>
+        </div>
+        <div class="node">
+          <span class="sub">STREAM DECK · VIA THE AGENT</span>
+          <h3>Status at a glance</h3>
+          <ul>
+            <li>Status key with count and colour</li>
+            <li>One key per alarm; press to ack</li>
+            <li>Gets everything from the local agent</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="arch-notes">
+    <p class="note"><strong>Acks travel back the same way.</strong> iPhone → HA → MQTT → hub, or desktop → hub directly. The hub tells everything else.</p>
+    <p class="note"><strong>Nothing faces the internet.</strong> Mosquitto stays on the Docker network. Only the hub's desktop port is reachable, and only from your LAN and your tailnet.</p>
+    <p class="note"><strong>Grafana does the routing.</strong> The hub adds the two things Grafana can't do: per-person acks and stopping escalation after the first ack.</p>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">2 · Configuration</span>
+    <h2>Where you change things</h2>
+    <p>All of it is done in a GUI: Grafana, Home Assistant or the hub page. The hub itself only needs an MQTT address and login, plus the Grafana address and an API key, in <code>docker-compose.yml</code>.</p>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>I want to…</th><th>Where</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>Add an alarm or change a threshold</td><td class="where">Grafana › Alert rules</td><td>Freezer above −12 °C for 5 min, <code>severity=critical</code></td></tr>
+        <tr><td>Choose how an alarm finds people</td><td class="where">Grafana › Alert rules</td><td><code>route=desk-first</code> for the printer. <code>route=personal</code> and <code>person=dylan</code> for a meeting</td></tr>
+        <tr><td>Make a custom smart target</td><td class="where">Hub › Chains</td><td>Copy “At a computer, else phones at home” and change a step</td></tr>
+        <tr><td>Change who hears about it, and when</td><td class="where">Grafana › Notification policies</td><td>Dylan first; Sam after 10 min; everyone after 20 min</td></tr>
+        <tr><td>Change how often unacked alarms repeat</td><td class="where">Grafana › Notification policies</td><td>Repeat every 2 min for Level 3</td></tr>
+        <tr><td>Add a person</td><td class="where">Hub › People</td><td>Sam: HA person, iPhone, login</td></tr>
+        <tr><td>Pause alarms for maintenance</td><td class="where">Grafana › Silences</td><td>Ignore the freezer for 3 h while defrosting</td></tr>
+        <tr><td>Set quiet hours</td><td class="where">Grafana › Mute timings</td><td>No Level 1 pushes from 10:00 PM to 7:00 AM, for one person or everyone</td></tr>
+        <tr><td>Change what the lights do</td><td class="where">HA › Automations</td><td>Level 3 flashes the hallway lights amber</td></tr>
+        <tr><td>Connect a computer</td><td class="where">Hub › Devices</td><td>Type the 6-digit pairing code into the agent. Its Stream Deck works without any extra setup.</td></tr>
+        <tr><td>Check what happened last night</td><td class="where">Hub › History</td><td>Every alarm, step, push and ack</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">3 · Alarm levels</span>
+    <h2>Five levels, set by one label</h2>
+    <p>Each Grafana rule gets a <code>severity</code> label. The level decides how loud the alarm is on every device.</p>
+  </div>
+  <div class="ladder">
+    <div class="rung head"><span></span><span>Level</span><span>iPhone</span><span>Desktop</span><span>Lights</span></div>
+    <div class="rung c0">
+      <span class="lvl">0</span>
+      <span class="name"><b>Info</b><small>Backup finished</small></span>
+      <span><span class="cell-label">iPhone</span>Nothing</span>
+      <span><span class="cell-label">Desktop</span>Nothing</span>
+      <span><span class="cell-label">Lights</span>No change</span>
+    </div>
+    <div class="rung c1">
+      <span class="lvl">1</span>
+      <span class="name"><b>Notice</b><small>NAS disk at 80%</small></span>
+      <span><span class="cell-label">iPhone</span>Quiet push to the admin</span>
+      <span><span class="cell-label">Desktop</span>Nothing</span>
+      <span><span class="cell-label">Lights</span>No change</span>
+    </div>
+    <div class="rung c2">
+      <span class="lvl">2</span>
+      <span class="name"><b>Warning</b><small>Fridge above 6 °C</small></span>
+      <span><span class="cell-label">iPhone</span>Time-sensitive push</span>
+      <span><span class="cell-label">Desktop</span>Toast</span>
+      <span><span class="cell-label">Lights</span>No change</span>
+    </div>
+    <div class="rung c3">
+      <span class="lvl">3</span>
+      <span class="name"><b>Critical</b><small>Freezer failing, water leak</small></span>
+      <span><span class="cell-label">iPhone</span>Critical alert, repeats until acked</span>
+      <span><span class="cell-label">Desktop</span>Hazard popup, then an amber frame until resolved</span>
+      <span><span class="cell-label">Lights</span>Flashing amber</span>
+    </div>
+    <div class="rung c4">
+      <span class="lvl">4</span>
+      <span class="name"><b>Emergency</b><small>Smoke, CO, intrusion</small></span>
+      <span><span class="cell-label">iPhone</span>Critical alert to everyone, every minute</span>
+      <span><span class="cell-label">Desktop</span>Full-screen CODE RED + sound, then a red frame and bar until resolved</span>
+      <span><span class="cell-label">Lights</span>Solid red until it clears</span>
+    </div>
+  </div>
+
+  <div class="mocks">
+    <figure>
+      <div class="screen">
+        <div class="toast" role="img" aria-label="Level 2 toast notification">
+          <span class="app">LOCKDOWN · WARNING</span>
+          <b>Fridge is 7.4 °C</b>
+          <span>Above 6 °C for 10 min · Kitchen</span>
+        </div>
+      </div>
+      <figcaption><b>Level 2 toast.</b> The system notification in a corner. Goes away by itself.</figcaption>
+    </figure>
+    <figure>
+      <div class="screen">
+        <div class="hazard-pop">
+          <div class="inner">
+            <span class="badge">CRITICAL</span>
+            <h4>Freezer is −9 °C and rising</h4>
+            <dl>
+              <dt>Rule</dt><dd>Freezer too warm</dd>
+              <dt>Since</dt><dd>2:14 AM (6 min)</dd>
+              <dt>Notified</dt><dd>Dylan · Sam in 4 min</dd>
+            </dl>
+            <button type="button">Acknowledge</button>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>Level 3 hazard popup.</b> Stays on top of other windows until you acknowledge it.</figcaption>
+    </figure>
+    <figure>
+      <div class="codered" role="img" aria-label="Level 4 full-screen CODE RED takeover">
+        <div class="alertbox"><p>LOCKDOWN ALERT<br>CODE RED</p></div>
+        <p class="msg">Smoke detected in the kitchen.</p>
+        <p class="msg2">Lights are red until this clears. Check the kitchen and leave the house if you see fire.</p>
+        <button type="button">I understand.</button>
+      </div>
+      <figcaption><b>Level 4 CODE RED.</b> Covers every monitor and plays an alarm sound until that person acknowledges it.</figcaption>
+    </figure>
+  </div>
+
+  <div class="acked-row">
+    <figure>
+      <div class="screen acked c4" role="img" aria-label="Desktop after acknowledging CODE RED: usable screen with a red frame and a red status bar">
+        <div class="redbar"><span class="dot"></span><b>CODE RED</b><span>Smoke in the kitchen · acked by you 5:31 PM · active 6 min</span><span class="redbar-btn">Details</span></div>
+        <div class="fake-win w1"><i></i><i></i><i></i></div>
+        <div class="fake-win w2"><i></i><i></i></div>
+      </div>
+      <figcaption><b>After you ack, until it's resolved.</b> The takeover closes and you can use the computer again. A red frame around every monitor and a slim red bar along the top stay until Grafana resolves the alarm or someone presses All clear. The frame ignores clicks. The bar shows how long the alarm has been going, and clicking it opens the details.</figcaption>
+    </figure>
+    <div class="acked-notes">
+      <div class="rule"><b>Windows</b><span>The bar reserves its own strip at the top of the screen, like a docked taskbar, so maximised windows fit below it.</span></div>
+      <div class="rule"><b>macOS</b><span>macOS has no way to reserve screen space, so the bar floats just below the menu bar and can be collapsed to a small red pill. The red frame stays either way.</span></div>
+      <div class="rule"><b>Level 3 too</b><span>An acked but unresolved Level 3 alarm keeps a thinner amber frame and bar. You can turn this off per level in the agent's settings.</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">4 · Routing</span>
+    <h2>How an alarm finds people</h2>
+    <p>Every alarm has a <code>route</code> label. A route is a Grafana notification policy: a series of steps over time. Each step sends to a contact point, and the hub treats each contact point as a <b>target chain</b>, worked out at the moment of sending: try these people on this device, otherwise those people on that device.</p>
+  </div>
+
+  <div class="arch-scroll">
+    <div class="arch">
+      <div class="node">
+        <span class="sub">ALARM RULE · GRAFANA</span>
+        <h3>Printer out of paper</h3>
+        <ul>
+          <li><code>severity=notice</code></li>
+          <li><code>route=desk-first</code></li>
+          <li><code>kind=condition</code> (the default)</li>
+        </ul>
+      </div>
+      <div class="arrow" aria-hidden="true"><span>route label</span></div>
+      <div class="node">
+        <span class="sub">ROUTE · GRAFANA POLICY</span>
+        <h3>desk-first</h3>
+        <ul>
+          <li>Step 1, right away: “At a computer, else phones at home”</li>
+          <li>Repeat every 30 min until acked</li>
+          <li>Quiet hours: 10 PM to 7 AM</li>
+        </ul>
+      </div>
+      <div class="arrow" aria-hidden="true"><span>contact point</span></div>
+      <div class="node hub">
+        <span class="sub">TARGET CHAIN · HUB</span>
+        <h3>First match wins</h3>
+        <ol class="chain">
+          <li><b>Anyone at a computer</b> → desktop toast</li>
+          <li><b>else anyone home</b> → phone push</li>
+          <li><b>else everyone</b> → phone push</li>
+          <li class="none"><b>If nobody:</b> wait until someone matches</li>
+        </ol>
+      </div>
+      <div class="arrow" aria-hidden="true"><span>per person</span></div>
+      <div class="node">
+        <span class="sub">DELIVERY</span>
+        <h3>Level sets how loud</h3>
+        <ul>
+          <li>Notice: small toast, quiet push</li>
+          <li>Lights follow the level, not the route</li>
+          <li>Always in everyone's alarm list</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="sub-h">The building blocks</h3>
+  <div class="blocks">
+    <div class="rule"><b>Audience</b><span>Who could get it: a named person, the person named on the alarm (its <code>person</code> label), a role such as admin, or everyone.</span><em>Contact point</em></div>
+    <div class="rule"><b>Presence filter</b><span>Narrows the audience when the alarm is sent: <i>home</i>, <i>away</i>, <i>at a computer</i> (keyboard or mouse used in the last 5 min, screen unlocked), <i>awake</i> (iPhone not in Sleep focus), <i>free</i> (not in a meeting).</span><em>Contact point</em></div>
+    <div class="rule"><b>Channel</b><span>How each matched person gets it: <i>desktop</i>, <i>phone</i>, <i>all devices</i>, or <i>where you are</i> (the computer you're using, otherwise your phone).</span><em>Contact point</em></div>
+    <div class="rule"><b>Fallback</b><span>An ordered list of targets, each an audience plus a channel. The first target with anyone in it wins. If none match: <i>wait</i> until someone does, <i>skip</i>, or <i>everyone</i>.</span><em>Contact point</em></div>
+    <div class="rule"><b>Steps and timing</b><span>The delay before each step, how often unacked alarms repeat, quiet hours, and hours when a route is active at all.</span><em>Grafana policy</em></div>
+    <div class="rule"><b>Escalation</b><span>Move to the next step if nobody acks. A step can also <i>raise</i> the level, e.g. to Level 4 after 20 min. An optional <i>ack timeout</i> returns a forgotten acked alarm to Triggered. The first ack stops later steps, and each person acks their own repeats.</span><em>Grafana policy</em></div>
+    <div class="rule"><b>Follow</b><span>While an alarm is unacked, the hub rechecks the chain whenever presence changes. Newly matching people get it. If everyone who matched drops out, the chain moves to the next target.</span><em>Hub, on by default</em></div>
+    <div class="rule"><b>Ending</b><span><i>Condition</i> alarms end when Grafana resolves them or someone presses All clear (fridge, leak). <i>Event</i> alarms end when someone acks them (washer finished).</span><em>Rule label <code>kind</code></em></div>
+    <div class="rule"><b>Depends on</b><span>Stays quiet while a parent alarm is active, and is listed under the parent instead. During a power cut you get one alarm, not separate fridge, freezer and NAS alarms.</span><em>Rule label <code>depends</code></em></div>
+  </div>
+
+  <h3 class="sub-h">Ready-made contact points</h3>
+  <p class="sub-p">The hub creates these chains the first time it starts and syncs each one to Grafana as a contact point. You edit them, or make new ones, in the hub page's chain builder (section 8), not in Grafana.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Contact point</th><th>Chain</th><th>Typical use</th></tr></thead>
+      <tbody>
+        <tr><td>Everyone</td><td class="chain-cell">everyone · all devices</td><td>Household alarms</td></tr>
+        <tr><td>Person on the alarm</td><td class="chain-cell">$person · where you are</td><td>Missed meeting, reminders</td></tr>
+        <tr><td>Their backup</td><td class="chain-cell">$backup · where you are</td><td>Second step when the person doesn't ack</td></tr>
+        <tr><td>Admin</td><td class="chain-cell">admin · where you are</td><td>NAS, backups, network</td></tr>
+        <tr><td>Whoever's home</td><td class="chain-cell">home · all devices → everyone · phone</td><td>Garage open at night</td></tr>
+        <tr><td>At a computer, else phones at home</td><td class="chain-cell">desk · desktop → home · phone → everyone · phone, if nobody: wait</td><td>Printer out of paper</td></tr>
+        <tr><td>Someone home, when they get there</td><td class="chain-cell">home · phone, if nobody: wait</td><td>Washer finished</td></tr>
+        <tr><td>Whoever's awake, else everyone</td><td class="chain-cell">awake · all devices → everyone · all devices</td><td>Overnight Level 3, to avoid waking everyone</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="sub-h">Ready-made routes</h3>
+  <p class="sub-p">These are Grafana notification policies, also created on first start and editable in Grafana's policy tree. An alarm picks one with its <code>route</code> label. An alarm without a route label uses <code>household</code>.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>route=</th><th>Steps</th></tr></thead>
+      <tbody>
+        <tr><td><code>household</code></td><td>Right away: Everyone</td></tr>
+        <tr><td><code>personal</code></td><td>Right away: Person on the alarm</td></tr>
+        <tr><td><code>with-backup</code></td><td>Right away: Person on the alarm · after 30 min: Their backup</td></tr>
+        <tr><td><code>admin</code></td><td>Right away: Admin</td></tr>
+        <tr><td><code>home</code></td><td>Right away: Whoever's home</td></tr>
+        <tr><td><code>desk-first</code></td><td>Right away: At a computer, else phones at home</td></tr>
+        <tr><td><code>home-wait</code></td><td>Right away: Someone home, when they get there</td></tr>
+        <tr><td><code>critical</code></td><td>Right away: Admin · after 10 min: Whoever's home · after 20 min: Everyone, raised to Level 4</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="sub-h">Safety rules no route can break</h3>
+  <div class="safety">
+    <p><b>Level 4 reaches everyone on every device.</b> A route can add to it but never narrow it. Quiet hours, Focus and “wait” don't apply.</p>
+    <p><b>Level 3 and up never wait and are never skipped.</b> If a chain finds nobody, everyone's phones get the alarm.</p>
+    <p><b>When presence is unknown, assume the noisier answer.</b> If HA doesn't know whether someone is home, they count as home. A computer whose agent is offline counts as not in use, so the alarm falls through to phones.</p>
+    <p><b>Presence changes settle for 2 minutes before an alarm is rerouted,</b> so stepping into the kitchen doesn't bounce an alarm between your Mac and your phone.</p>
+    <p><b>Every alarm shows in everyone's alarm list,</b> whatever its route. Routing decides who gets interrupted, not who can see it.</p>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">5 · The core flow</span>
+    <h2>The life of one alarm</h2>
+    <p>Every alarm, from a warm fridge to a fire, takes the same path.</p>
+  </div>
+  <ol class="flow">
+    <li><span class="actor-cell"><span class="actor">Grafana</span></span><div><p>A rule's condition holds for its pending period, and the alarm starts firing.</p><p>Urgent rules check every 10 s with no pending period. The fridge rule can wait 10 min.</p></div></li>
+    <li><span class="actor-cell"><span class="actor">Grafana</span></span><div><p>Notification policies match the alarm's <code>route</code> label. Step 1 sends right away to that step's contact point.</p><p>Later steps are sibling policies with a longer group wait, such as 10 or 20 min.</p></div></li>
+    <li><span class="actor-cell"><span class="actor hub">Hub</span></span><div><p>The hub records the alarm, reads its level and works out which people the contact point means right now. Then it looks up their phones and computers.</p><p>The alarm appears in everyone's list, and its start is marked on your Grafana dashboards.</p></div></li>
+    <li><span class="actor-cell"><span class="actor">Home Assistant</span></span><div><p>HA sends the iPhone push with an Acknowledge button and sets the lights for that level.</p><p>Level 3 and up are critical alerts, so they sound through silent mode and Sleep focus.</p></div></li>
+    <li><span class="actor-cell"><span class="actor">Desktop</span></span><div><p>That person's computers show the toast, popup or takeover, at home or anywhere on Tailscale.</p></div></li>
+    <li><span class="actor-cell"><span class="actor hub">Hub</span></span><div><p>Grafana keeps sending repeats and later steps. The hub passes each one on only if it's still needed.</p><p>Repeats stop for anyone who has acked. Later steps are dropped once anyone has acked.</p></div></li>
+    <li><span class="actor-cell"><span class="actor">Grafana · Hub</span></span><div><p>The alarm ends when Grafana reports it resolved or someone presses <b>All clear</b>.</p><p>Every screen clears, the lights return to how they were and everyone gets an “All clear” push. An All clear also becomes a Grafana silence until the rule actually resolves.</p></div></li>
+  </ol>
+  <div class="rules">
+    <div class="rule"><b>Your ack covers your devices</b><span>Acking on your Mac also stops your iPhone, and the other way round.</span></div>
+    <div class="rule"><b>The first ack stops escalation</b><span>Once anyone acks, nobody new gets notified.</span></div>
+    <div class="rule"><b>Everyone acks for themselves</b><span>People already notified keep getting repeats until they ack too.</span></div>
+    <div class="rule"><b>Lights wait for the all clear</b><span>Acking quiets the alarm. The lights stay on until the problem is fixed.</span></div>
+    <div class="rule"><b>Acked isn't resolved</b><span>An acked alarm stays in the list until Grafana resolves it or someone presses All clear. For Levels 3–4 a coloured frame and bar also stay on screen.</span></div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">6 · Acting on an alarm</span>
+    <h2>Triggered, acknowledged, resolved</h2>
+    <p>Alarms follow PagerDuty's model. Every action goes through a confirmation sheet that says what will happen and has room for a note. Every action and note is saved to the alarm's timeline, so you can look back later.</p>
+  </div>
+
+  <div class="states" role="img" aria-label="State diagram: Triggered to Acknowledged and back, both to Resolved, and Reopen from Resolved to Triggered">
+    <div class="state c4"><b>Triggered</b><span>Nobody has acked. Repeats and escalation steps run.</span></div>
+    <div class="state-arrows">
+      <span>Acknowledge →</span>
+      <span>← Mark as triggered</span>
+      <span>← Snooze ends · Ack timeout</span>
+    </div>
+    <div class="state c2"><b>Acknowledged</b><span>Someone is on it. Escalation has stopped. The alarm stays listed.</span></div>
+    <div class="state-arrows">
+      <span>All clear →</span>
+      <span>Grafana resolves →</span>
+    </div>
+    <div class="state ok"><b>Resolved</b><span>Over. Screens clear, lights return to how they were, “All clear” push.</span></div>
+  </div>
+  <p class="sub-p">You can also go straight from Triggered to Resolved. <b>Reopen</b> takes an alarm cleared with All clear back to Triggered if Grafana still sees the problem.</p>
+
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Action</th><th>When</th><th>What it does</th><th>Note</th></tr></thead>
+      <tbody>
+        <tr><td>Acknowledge</td><td>Triggered, or acked by someone else</td><td>Stops your repeats. The first ack also cancels later escalation steps. Closes your CODE RED takeover and leaves the frame.</td><td>Optional</td></tr>
+        <tr><td>Mark as triggered</td><td>Acknowledged</td><td>Clears every ack. Repeats resume for everyone already notified, escalation continues from the current step with fresh timers, and full alerts return, including the CODE RED takeover.</td><td>Optional reason</td></tr>
+        <tr><td>Snooze</td><td>Acknowledged</td><td>Stays acked for 1 h, 4 h or until 8 AM, then becomes Triggered again automatically.</td><td>Optional</td></tr>
+        <tr><td>Escalate now</td><td>Triggered or acknowledged</td><td>Runs the next step right away instead of waiting for its timer.</td><td>Optional</td></tr>
+        <tr><td>All clear</td><td>Any active alarm</td><td>Resolves it everywhere and adds a Grafana silence until the source recovers.</td><td><b>Reason required:</b> Fixed, False alarm, Planned work, Duplicate or Other. Details optional.</td></tr>
+        <tr><td>Reopen</td><td>Cleared with All clear while Grafana still fires</td><td>Removes the silence. The alarm goes back to Triggered and starts again at step 1.</td><td>Optional reason</td></tr>
+        <tr><td>Add note</td><td>Any time, even after it's resolved</td><td>Adds a note to the timeline without changing anything.</td><td>The note</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="mocks sheets">
+    <figure>
+      <div class="sheet">
+        <span class="eyebrow">Confirm</span>
+        <h4>Acknowledge “Freezer too warm”?</h4>
+        <ul class="effects">
+          <li>Your repeats stop.</li>
+          <li>Step 3 (Everyone, due at 2:34 AM) is cancelled.</li>
+          <li>Sam keeps getting repeats until Sam acks.</li>
+        </ul>
+        <label class="field">Note <i>(optional)</i><span class="textarea">Going down to check it now.</span></label>
+        <div class="builder-actions"><span class="btn primary">Acknowledge</span><span class="btn">Cancel</span></div>
+      </div>
+      <figcaption><b>Acknowledge sheet.</b> It says exactly what will happen before you confirm. Enter confirms and Esc cancels.</figcaption>
+    </figure>
+    <figure>
+      <div class="sheet">
+        <span class="eyebrow">Confirm</span>
+        <h4>All clear for “Freezer too warm”?</h4>
+        <div class="chips"><span class="chip on">Fixed</span><span class="chip">False alarm</span><span class="chip">Planned work</span><span class="chip">Duplicate</span><span class="chip">Other</span></div>
+        <label class="field">Details <i>(optional)</i><span class="textarea">Door was ajar behind the ice tray. Moved the tray and closed it. Temp already dropping.</span></label>
+        <ul class="effects">
+          <li>Clears it on every screen and phone, and resets the lights.</li>
+          <li>Adds a Grafana silence until the freezer is back below −12 °C.</li>
+        </ul>
+        <div class="builder-actions"><span class="btn primary">All clear</span><span class="btn">Cancel</span></div>
+      </div>
+      <figcaption><b>All clear sheet.</b> A reason is required so the history makes sense later. The details are free text.</figcaption>
+    </figure>
+    <figure>
+      <div class="sheet timeline-sheet">
+        <span class="eyebrow">Alarm timeline</span>
+        <h4>Freezer too warm</h4>
+        <ol class="mini-tl">
+          <li><time>2:14 AM</time>Triggered. Step 1: Dylan.</li>
+          <li><time>2:24 AM</time>Step 2: whoever's home (adds Sam).</li>
+          <li><time>2:25 AM</time><b>Sam acknowledged</b> from iPhone: “Going down to check it now.”</li>
+          <li><time>2:26 AM</time><b>Dylan acknowledged</b> from Mac.</li>
+          <li><time>2:40 AM</time><b>Sam: All clear, Fixed.</b> “Door was ajar behind the ice tray…”</li>
+          <li><time>3:05 AM</time>Grafana resolved. Silence removed.</li>
+          <li><time>9:12 AM</time><b>Dylan added a note:</b> “Buying a door alarm for the freezer.”</li>
+        </ol>
+      </div>
+      <figcaption><b>The timeline.</b> Every action, note, step and delivery, kept in the hub's database and shown on the hub page.</figcaption>
+    </figure>
+  </div>
+
+  <h3 class="sub-h">Where you can act</h3>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Place</th><th>How confirmation works</th></tr></thead>
+      <tbody>
+        <tr><td>Hub page</td><td>Every action, with the full sheet.</td></tr>
+        <tr><td>Desktop agent</td><td>The same sheet as a small native window, from the tray list, a popup or the red bar.</td></tr>
+        <tr><td>CODE RED screen</td><td>The takeover is the confirmation. It has an optional note box above <b>“I understand.”</b>, so acking is never slowed down by typing.</td></tr>
+        <tr><td>iPhone push</td><td>Two buttons. <b>Acknowledge</b> acks straight away. <b>Ack with note</b> opens iOS's text box. Every other action opens the hub page.</td></tr>
+        <tr><td>Stream Deck</td><td>Pressing an alarm key opens the sheet on that computer through the agent. Press the key again, or Enter, to confirm.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="arch-notes">
+    <p class="note"><strong>Speed comes first in an emergency.</strong> The fastest paths, the iPhone's Acknowledge button and “I understand.”, need no typing. You can add notes to any alarm later, even after it's resolved.</p>
+    <p class="note"><strong>Ack timeout, PagerDuty-style.</strong> A route can set one, e.g. acked but still unresolved after 4 h. The alarm then goes back to Triggered by itself, so acked alarms don't sit forgotten.</p>
+    <p class="note"><strong>Every change records who did it and from which device,</strong> including automatic ones like an ack timeout, a snooze ending or Grafana resolving.</p>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">7 · Keeping track</span>
+    <h2>The alarm list, everywhere you look</h2>
+    <p>One list of active alarms, kept by the hub, shown in three places. Each alarm shows its level, who it's for, who has acked and how long it's been going. It stays listed until it's resolved.</p>
+  </div>
+  <div class="mocks">
+    <figure>
+      <div class="screen">
+        <div class="toast tray" role="img" aria-label="Desktop tray alarm list">
+          <span class="app">LOCKDOWN · 3 ACTIVE</span>
+          <div class="tray-row c3"><i></i><span><b>Freezer too warm</b><br>Household · acked by Sam · 22 min</span></div>
+          <div class="tray-row c2"><i></i><span><b>Missed meeting</b><br>Dylan · not acked · 2 min</span></div>
+          <div class="tray-row c1"><i></i><span><b>Backup failed</b><br>Admin · acked by Dylan · 6 h</span></div>
+          <div class="tray-actions"><span>Ack mine</span><span>Open hub page</span></div>
+        </div>
+      </div>
+      <figcaption><b>Desktop tray.</b> The tray icon shows the count in the colour of the highest active level. Clicking it opens the list with Ack and All clear buttons.</figcaption>
+    </figure>
+    <figure>
+      <div class="screen deck-screen">
+        <div class="deck" role="img" aria-label="Stream Deck keys showing alarm status">
+          <div class="key status c3"><b>3</b><small>ACTIVE</small></div>
+          <div class="key c3"><small>FREEZER</small><b>−9°</b><small>SAM ✓</small></div>
+          <div class="key c2"><small>MEETING</small><b>!</b><small>ACK</small></div>
+          <div class="key c1"><small>BACKUP</small><b>✕</b><small>DYLAN ✓</small></div>
+          <div class="key idle"><small>TEST</small><b>⏵</b><small>DRILL</small></div>
+          <div class="key ok"><b>✓</b><small>ALL CLEAR</small></div>
+        </div>
+      </div>
+      <figcaption><b>Stream Deck plugin.</b> The status key is green, amber or flashing red, and pressing it opens the tray list. Each alarm key shows one alarm and acks it when pressed. It gets its data from the desktop agent on the same computer, not from the hub.</figcaption>
+    </figure>
+    <figure>
+      <div class="screen">
+        <div class="toast dash" role="img" aria-label="Hub page summary">
+          <span class="app">HUB PAGE</span>
+          <b>The full list, plus history</b>
+          <span>Works on a computer or a phone, over your LAN or Tailscale. It has the same buttons, plus every alarm's full timeline. See section 8.</span>
+        </div>
+      </div>
+      <figcaption><b>Hub page.</b> For acting on alarms away from your desk and for looking back at what happened.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">8 · The hub page</span>
+    <h2>Lockdown's own web page</h2>
+    <p>The hub serves a web page on your LAN and Tailscale. It's built into the same Rust binary, so there's nothing else to run. It works on a phone too, and you can add it to an iPhone home screen. It does the jobs Grafana and Home Assistant can't: the alarm list and history, the chain builder, and people and devices.</p>
+  </div>
+
+  <div class="browser" role="img" aria-label="Mock-up of the hub page alarm list">
+    <div class="browser-bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">lockdown.tailnet:8080/alarms</span><span class="who">Dylan ▾</span></div>
+    <div class="hub-nav"><b>Alarms</b><span>History</span><span>Chains</span><span>People</span><span>Devices</span><span>Audit log</span></div>
+    <div class="hub-body">
+      <div class="hub-summary">
+        <span class="sum c3"><b>1</b> critical</span><span class="sum c2"><b>1</b> warning</span><span class="sum c1"><b>1</b> notice</span><span class="sum waiting"><b>1</b> waiting</span>
+      </div>
+      <div class="table-scroll flat">
+        <table>
+          <thead><tr><th>Alarm</th><th>Route</th><th>Status</th><th>Active</th><th></th></tr></thead>
+          <tbody>
+            <tr class="c3"><td><span class="lv">3</span>Freezer too warm</td><td>critical · step 2 of 3</td><td>Acked by Sam. Dylan not acked</td><td class="num">22 min</td><td class="acts"><span>Ack</span><span>All clear</span></td></tr>
+            <tr class="c2"><td><span class="lv">2</span>Missed meeting</td><td>personal · Dylan</td><td>Shown on Dylan's Mac</td><td class="num">2 min</td><td class="acts"><span>Ack</span></td></tr>
+            <tr class="c1"><td><span class="lv">1</span>Backup failed</td><td>admin</td><td>Acked by Dylan</td><td class="num">6 h</td><td class="acts"><span>All clear</span></td></tr>
+            <tr class="c1"><td><span class="lv">1</span>Washer finished</td><td>home-wait</td><td>Waiting for someone home</td><td class="num">1 h</td><td class="acts"><span>Ack</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="hub-foot">Click an alarm to see its full timeline: each step, every push and desktop alert sent, who acked and from which device.</p>
+    </div>
+  </div>
+
+  <div class="hub-pages">
+    <div class="rule"><b>Alarms</b><span>Everything active, with live updates, Ack and All clear buttons, and what step each alarm is on.</span></div>
+    <div class="rule"><b>History</b><span>Every past alarm with its timeline. Filter by alarm, person or level. Shows time to ack, time to resolve, and which alarms fire most.</span></div>
+    <div class="rule"><b>Chains</b><span>The chain builder, shown below.</span></div>
+    <div class="rule"><b>People</b><span>Each person's name, their HA person (for home/away), their iPhone, roles such as admin, and their login.</span></div>
+    <div class="rule"><b>Devices</b><span>Paired Macs and PCs, and whether each has a Stream Deck: who they belong to, when they were last seen and their version. Pair a new one with a 6-digit code, or revoke one.</span></div>
+    <div class="rule"><b>Audit log</b><span>Who changed which chain, person or device, and when.</span></div>
+  </div>
+
+  <h3 class="sub-h">The chain builder</h3>
+  <p class="sub-p">Build a chain with dropdowns, see who it would reach right now, then save. The hub creates or updates the matching contact point in Grafana, where it then appears in the policy editor. Grafana shows it as “managed by Lockdown” so it's only edited in one place.</p>
+  <div class="builder">
+    <div class="builder-head"><span class="eyebrow">Chain</span><b>At a computer, else phones at home</b><span class="synced">Synced to Grafana · 2 min ago</span></div>
+    <ol class="builder-steps">
+      <li><span class="lbl">Try</span><span class="sel">Anyone</span><span class="sel">at a computer</span><span class="arrow-txt">→</span><span class="sel">Desktop</span></li>
+      <li><span class="lbl">Else</span><span class="sel">Anyone</span><span class="sel">home</span><span class="arrow-txt">→</span><span class="sel">Phone</span></li>
+      <li><span class="lbl">Else</span><span class="sel">Everyone</span><span class="sel">no filter</span><span class="arrow-txt">→</span><span class="sel">Phone</span></li>
+      <li class="add"><span>+ Add fallback</span></li>
+      <li><span class="lbl">If nobody</span><span class="sel">Wait until someone matches</span></li>
+    </ol>
+    <div class="preview"><span class="eyebrow">Right now this reaches</span><p><b>Dylan's Mac</b> (desktop). Sam's PC has been idle for 40 min, so it's skipped.</p></div>
+    <div class="builder-actions"><span class="btn primary">Save and sync</span><span class="btn">Send a test</span><span class="btn">Duplicate</span></div>
+  </div>
+
+  <h3 class="sub-h">Signing in</h3>
+  <div class="arch-notes">
+    <p class="note"><strong>Everyone signs in as themselves,</strong> with a password and “remember this device”, so the hub knows who acked.</p>
+    <p class="note"><strong>Admins edit, everyone acks.</strong> Only the admin role can change chains, people and devices.</p>
+    <p class="note"><strong>Pairing codes, not tokens.</strong> A desktop agent is paired by typing a 6-digit code from the Devices page, which links it to a person.</p>
+  </div>
+
+  <h3 class="sub-h">What the hub stores</h3>
+  <p class="sub-p">One SQLite file in a Docker volume. The hub copies it to a backup file every night, and you choose how long to keep history (1 year by default).</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Table</th><th>What's in it</th></tr></thead>
+      <tbody>
+        <tr><td><code>people</code></td><td>Name, HA person, iPhone, roles, login</td></tr>
+        <tr><td><code>devices</code></td><td>Paired agents, owner, last seen, version, Stream Deck attached</td></tr>
+        <tr><td><code>presence</code></td><td>Each person's current home / at a computer / awake / free status, and a log of changes</td></tr>
+        <tr><td><code>chains</code></td><td>Chain definitions and the Grafana contact point each one is synced to</td></tr>
+        <tr><td><code>alarms</code></td><td>Every alarm: Grafana ID, labels, level, route, current step, fired / acked / resolved times</td></tr>
+        <tr><td><code>deliveries</code></td><td>Every push and desktop alert sent: alarm, person, device, step, and whether it got through</td></tr>
+        <tr><td><code>alarm_events</code></td><td>Every action and note on an alarm: acknowledge, mark as triggered, snooze, escalate, All clear (with reason), reopen. Records who did it, from which device, the note text and when</td></tr>
+        <tr><td><code>audit_log</code></td><td>Every change made on the hub page</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="sub-h">Who owns what</h3>
+  <p class="sub-p">Each kind of setting lives in exactly one place, so nothing is edited in two places and drifts apart.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Owner</th><th>Owns</th></tr></thead>
+      <tbody>
+        <tr><td>Grafana</td><td>Alarm rules, levels, routes (policies and their steps), quiet hours, silences</td></tr>
+        <tr><td>Hub</td><td>People, devices, chains, alarm state, actions and notes, delivery history</td></tr>
+        <tr><td>Home Assistant</td><td>Sensor data and home/away status (as inputs), iPhone pushes and lights (as outputs)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">9 · The desktop agent</span>
+    <h2>Light enough to forget it's running</h2>
+    <p>The agent runs all day on every computer, so it's built to cost almost nothing until an alarm fires. It's a single native Rust program, with no browser engine, no Electron and no Node or Python runtime.</p>
+  </div>
+
+  <div class="budget">
+    <div class="budget-item"><span class="eyebrow">Idle memory</span><b>&lt; 15 MB</b><span>Tray icon and one network connection</span></div>
+    <div class="budget-item"><span class="eyebrow">Idle CPU</span><b>~0%</b><span>Waits for events; wakes about twice a minute</span></div>
+    <div class="budget-item"><span class="eyebrow">Network</span><b>1 connection</b><span>A ping every 30 s, otherwise only real changes</span></div>
+    <div class="budget-item"><span class="eyebrow">Download</span><b>&lt; 10 MB</b><span>One file, no installer dependencies</span></div>
+  </div>
+
+  <h3 class="sub-h">How it stays light</h3>
+  <div class="blocks">
+    <div class="rule"><b>No browser engine</b><span>I'm dropping Tauri. Even Tauri's system web view starts several extra processes, around 100 MB on Windows. The tray and its menu use the operating system's own native controls.</span></div>
+    <div class="rule"><b>Windows exist only during an alarm</b><span>The toast, hazard popup, CODE RED screen, red frame and settings window are drawn with Slint, a small native Rust UI toolkit. Each window is created when needed and destroyed afterwards, so its memory is freed.</span></div>
+    <div class="rule"><b>The hub pushes; the agent never polls it</b><span>One WebSocket connection carries everything. If the hub is down, the agent retries with growing gaps of up to 60 s, so it can't spin.</span></div>
+    <div class="rule"><b>OS events instead of polling</b><span>Screen lock, sleep and wake, and mic or camera use come from the operating system's own notifications. Only idle time needs a check, a cheap system call every 30 s.</span></div>
+    <div class="rule"><b>Report changes only</b><span>Presence goes to the hub only when it changes, such as becoming idle or the mic turning on. A normal workday is a handful of small messages.</span></div>
+    <div class="rule"><b>Sound loaded on demand</b><span>The alarm sound is built into the program, but the audio device is opened only while an alarm is sounding.</span></div>
+    <div class="rule"><b>Asleep means asleep</b><span>When the computer sleeps, the agent closes its connection and does nothing. On wake it reconnects once and catches up from the hub.</span></div>
+    <div class="rule"><b>Budget checked in CI</b><span>GitHub Actions runs the agent idle for 10 min on macOS and Windows runners and fails the build if memory, CPU or wake-ups go over budget.</span></div>
+  </div>
+
+  <h3 class="sub-h">Stream Deck goes through the agent</h3>
+  <p class="sub-p">The Stream Deck plugin never talks to the hub. It connects to the agent already running on the same computer, through a local-only connection protected by a key file that only your user account can read. That means no second network connection, no separate pairing and no second login. The plugin shows whatever the agent already knows.</p>
+  <div class="arch-scroll">
+    <div class="arch arch-3">
+      <div class="node hub"><span class="sub">HUB</span><h3>Docker host</h3><ul><li>One WebSocket per computer</li></ul></div>
+      <div class="arrow" aria-hidden="true"><span>LAN · tailnet</span></div>
+      <div class="node"><span class="sub">DESKTOP AGENT</span><h3>Your Mac or PC</h3><ul><li>Holds the alarm list and acks</li><li>Local-only socket for the plugin</li></ul></div>
+      <div class="arrow" aria-hidden="true"><span>localhost</span></div>
+      <div class="node"><span class="sub">STREAM DECK PLUGIN</span><h3>Keys</h3><ul><li>Redraws a key only when its alarm changes</li><li>Key presses → agent → hub</li></ul></div>
+    </div>
+  </div>
+  <div class="arch-notes">
+    <p class="note"><strong>The plugin is tiny.</strong> Elgato's Stream Deck app runs plugins in its own Node process, which we can't avoid. Our part is a small script that waits for the agent and redraws keys only when something changes.</p>
+    <p class="note"><strong>Sleeping is honest.</strong> If the agent isn't running, the status key shows a grey “offline” icon rather than a misleading green check.</p>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">10 · Scenario catalog</span>
+    <h2>Alarms this setup handles</h2>
+    <p>Starting ideas. Each one is a single Grafana rule with two labels.</p>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Alarm</th><th>Route</th><th>Level</th><th>Data it watches</th></tr></thead>
+      <tbody>
+        <tr><td>Smoke or CO detected</td><td><code>household</code></td><td><span class="pill c4">4</span></td><td>HA smoke/CO sensors</td></tr>
+        <tr><td>Door opened while everyone is away</td><td><code>household</code></td><td><span class="pill c4">4</span></td><td>HA door sensors + home/away status</td></tr>
+        <tr><td>Power cut</td><td><code>household</code></td><td><span class="pill c3">3</span></td><td>UPS status. Fridge, freezer and NAS alarms depend on it.</td></tr>
+        <tr><td>Water leak</td><td><code>household</code></td><td><span class="pill c3">3</span></td><td>HA leak sensors</td></tr>
+        <tr><td>Freezer above −12 °C</td><td><code>critical</code></td><td><span class="pill c3">3</span></td><td>HA temperature sensor</td></tr>
+        <tr><td>Fridge above 6 °C</td><td><code>household</code></td><td><span class="pill c2">2</span></td><td>HA temperature sensor</td></tr>
+        <tr><td>Garage door open after 10:00 PM</td><td><code>home</code></td><td><span class="pill c2">2</span></td><td>HA garage door + time of day</td></tr>
+        <tr><td>Front door unlocked and nobody home</td><td><code>household</code></td><td><span class="pill c2">2</span></td><td>HA lock + home/away status</td></tr>
+        <tr><td>Missed meeting</td><td><code>personal</code></td><td><span class="pill c2">2</span></td><td>HA calendar + desktop mic/camera use</td></tr>
+        <tr><td>Medication not taken by 9:00 AM</td><td><code>with-backup</code></td><td><span class="pill c2">2</span></td><td>Pill box contact sensor</td></tr>
+        <tr><td>NAS disk failing, backup failed</td><td><code>admin</code></td><td><span class="pill c1">1</span></td><td>Server metrics</td></tr>
+        <tr><td>Washer finished</td><td><code>home-wait</code></td><td><span class="pill c1">1</span></td><td>Smart plug power draw. <code>kind=event</code></td></tr>
+        <tr><td>Printer out of paper</td><td><code>desk-first</code></td><td><span class="pill c1">1</span></td><td>Printer status</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <div class="section-head">
+    <span class="eyebrow">11 · User stories</span>
+    <h2>What it's like to live with</h2>
+    <p>Twelve scenarios, from an everyday warning to the alarm system failing. Dylan is the admin and Sam is a second household member with a Windows PC.</p>
+  </div>
+
+  <div class="stories">
+
+    <article class="story c2">
+      <div class="story-head">
+        <div class="t"><h3>The fridge door didn't close</h3><p>An everyday warning that everyone sees once and anyone can deal with.</p></div>
+        <span class="pill">Level 2 · Warning</span>
+      </div>
+      <p class="setup"><b>Configured in Grafana:</b> rule “Fridge too warm”, above 6 °C for 10 min, <code>severity=warning</code>. Label <code>route=household</code>, which sends to Everyone and repeats hourly.</p>
+      <ol class="timeline">
+        <li><time>6:42 PM</time><span class="actor-cell"><span class="actor">Kitchen</span></span><div>The fridge door is left slightly open, and the temperature starts climbing.</div></li>
+        <li class="key"><time>7:03 PM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The fridge has been above 6 °C for 10 minutes. The rule fires.</div></li>
+        <li><time>7:03 PM</time><span class="actor-cell"><span class="actor">iPhones</span></span><div>Both phones get a time-sensitive push: “Fridge is 7.4 °C”. Silent mode is respected.</div></li>
+        <li><time>7:03 PM</time><span class="actor-cell"><span class="actor">Desktop</span></span><div>The Mac and the Windows PC each show a toast. Nothing else changes.</div></li>
+        <li><time>7:05 PM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>Sam taps <b>Acknowledge</b> and closes the door. Sam's hourly repeats stop. Dylan will still get one in an hour unless Dylan acks too.</div></li>
+        <li class="key"><time>7:21 PM</time><span class="actor-cell"><span class="actor">Grafana · Hub</span></span><div>The fridge is back to 4.8 °C. Grafana marks the alarm resolved and everyone gets “All clear: fridge back to 4.8 °C”.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> warnings tell everyone once and then stay quiet. Nobody's evening is taken over.</p>
+    </article>
+
+    <article class="story c2">
+      <div class="story-head">
+        <div class="t"><h3>Dylan is missing a meeting</h3><p>A personal alarm: only Dylan is told, but everyone can see it in the list.</p></div>
+        <span class="pill">Level 2 · For Dylan</span>
+      </div>
+      <p class="setup"><b>Configured in Grafana:</b> rule “Missed meeting”: Dylan's work calendar shows a meeting in progress, and no computer of Dylan's has had the mic in use for 2 min. Labels <code>route=personal</code>, <code>person=dylan</code> and <code>severity=warning</code>. The personal route delivers “where you are”: the computer Dylan is using, otherwise Dylan's phone.</p>
+      <ol class="timeline">
+        <li><time>2:00 PM</time><span class="actor-cell"><span class="actor">Calendar</span></span><div>“Design review” starts. HA's calendar sensor turns on.</div></li>
+        <li class="key"><time>2:02 PM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>Two minutes in, and Dylan's mic hasn't been used. The rule fires, for Dylan only.</div></li>
+        <li><time>2:02 PM</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>Dylan is working at the Mac, so the toast appears there: “Design review started 2 min ago”. Dylan's iPhone stays quiet. Had Dylan been away from the desk, the iPhone would have got it instead.</div></li>
+        <li><time>2:02 PM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>Sam isn't notified. The alarm still shows in Sam's tray list, labelled “Dylan”.</div></li>
+        <li class="key"><time>2:03 PM</time><span class="actor-cell"><span class="actor">Grafana · Hub</span></span><div>Dylan joins the call and the mic turns on. The rule resolves and the alarm disappears everywhere. The all-clear push goes only to Dylan.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> personal alarms use the same system with a different route, and they show up on the device Dylan is actually using.</p>
+    </article>
+
+    <article class="story c1">
+      <div class="story-head">
+        <div class="t"><h3>The printer is out of paper</h3><p>A smart route: a small toast for whoever is at a computer, and phones only if nobody is.</p></div>
+        <span class="pill">Level 1 · Desk first</span>
+      </div>
+      <p class="setup"><b>Configured in Grafana:</b> rule “Printer out of paper”, labels <code>severity=notice</code> and <code>route=desk-first</code>. The route's contact point is “At a computer, else phones at home”.</p>
+      <ol class="timeline">
+        <li class="key"><time>10:02 AM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The printer reports an empty tray. The rule fires.</div></li>
+        <li><time>10:02 AM</time><span class="actor-cell"><span class="actor hub">Hub</span></span><div>Dylan is typing on the Mac. Sam's PC has been idle for 40 min. Only Dylan's Mac shows a small toast. No phones buzz.</div></li>
+        <li><time>10:06 AM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>Sam sits down at the PC. Sam is now at a computer, so the toast appears there too.</div></li>
+        <li><time>10:10 AM</time><span class="actor-cell"><span class="actor">Both</span></span><div>Both leave their desks without dealing with it.</div></li>
+        <li class="key"><time>10:17 AM</time><span class="actor-cell"><span class="actor hub">Hub</span></span><div>After 5 min idle and the 2-min settle, nobody counts as at a computer. The chain moves on to “anyone home”, and both iPhones get a quiet push.</div></li>
+        <li><time>10:40 AM</time><span class="actor-cell"><span class="actor">Grafana · Hub</span></span><div>Sam refills the tray. The printer reports OK, the rule resolves and the alarm leaves the list.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> small problems reach people in the least disruptive way that still works, and move to phones only when nobody is at a screen.</p>
+    </article>
+
+    <article class="story c1">
+      <div class="story-head">
+        <div class="t"><h3>The washer finishes while nobody's home</h3><p>An alarm that waits for someone to arrive and is done once someone acks it.</p></div>
+        <span class="pill">Level 1 · Wait for someone</span>
+      </div>
+      <p class="setup"><b>Configured in Grafana:</b> rule “Washer finished”: the washer's power draw drops after a cycle. Labels <code>severity=notice</code>, <code>route=home-wait</code> and <code>kind=event</code>.</p>
+      <ol class="timeline">
+        <li class="key"><time>1:10 PM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The cycle ends. The rule fires.</div></li>
+        <li><time>1:10 PM</time><span class="actor-cell"><span class="actor hub">Hub</span></span><div>Nobody is home, so nobody is notified. The alarm is in the list as “waiting for someone home”.</div></li>
+        <li><time>5:48 PM</time><span class="actor-cell"><span class="actor">Home Assistant</span></span><div>Sam's phone arrives in the home zone.</div></li>
+        <li class="key"><time>5:50 PM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>After the 2-min settle, Sam's iPhone gets “Washer finished 4 h 40 min ago”.</div></li>
+        <li><time>5:52 PM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>Sam taps Acknowledge. This is an event, so the ack ends it and it leaves the list.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> “wait” holds an alarm until it's useful. Only Level 1–2 alarms can wait. Level 3 and up never do.</p>
+    </article>
+
+    <article class="story c2">
+      <div class="story-head">
+        <div class="t"><h3>The garage is open and Dylan is away</h3><p>Who gets told depends on who's home when the alarm fires.</p></div>
+        <span class="pill">Level 2 · Whoever's home</span>
+      </div>
+      <p class="setup"><b>Configured in Grafana:</b> rule “Garage open at night”: the garage door has been open 15 min after 10:00 PM. Labels <code>route=home</code> and <code>severity=warning</code>.</p>
+      <ol class="timeline">
+        <li class="key"><time>10:15 PM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The garage door has been open since 10:00 PM. The rule fires.</div></li>
+        <li><time>10:15 PM</time><span class="actor-cell"><span class="actor hub">Hub</span></span><div>HA shows Sam at home and Dylan away, so the hub sends to Sam only.</div></li>
+        <li><time>10:15 PM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>Sam's iPhone and PC get the warning. Dylan's devices stay quiet, but the alarm is in Dylan's list.</div></li>
+        <li class="key"><time>10:17 PM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>Sam closes the garage from the HA app. The rule resolves and the alarm clears.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> the person who can actually do something about it gets told. If nobody is home, everyone does.</p>
+    </article>
+
+    <article class="story c2">
+      <div class="story-head">
+        <div class="t"><h3>Sam's medication, with Dylan as backup</h3><p>A personal reminder that goes to a second person only if it's ignored.</p></div>
+        <span class="pill">Level 2 · Sam, then Dylan</span>
+      </div>
+      <p class="setup"><b>Configured in Grafana:</b> rule “Medication not taken”: the pill box hasn't been opened by 9:00 AM. Labels <code>route=with-backup</code>, <code>person=sam</code> and <code>backup=dylan</code>. The route has two steps: the person right away, repeating every 15 min, and the backup after 30 min.</p>
+      <ol class="timeline">
+        <li class="key"><time>9:00 AM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The pill box contact sensor hasn't opened today. Sam gets a push.</div></li>
+        <li><time>9:15 AM</time><span class="actor-cell"><span class="actor">Hub</span></span><div>Sam hasn't acked, so a repeat goes to Sam.</div></li>
+        <li><time>9:30 AM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>Step 2 fires. Dylan gets “Sam hasn't taken medication yet”.</div></li>
+        <li class="key"><time>9:34 AM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>Dylan reminds Sam, and Sam opens the pill box. The rule resolves and the alarm clears for both.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> a “person + backup” alarm is two escalation steps in Grafana. The hub has no special case for it.</p>
+    </article>
+
+    <article class="story c1">
+      <div class="story-head">
+        <div class="t"><h3>End-of-day check with the Stream Deck</h3><p>Making sure nothing has been acked and then forgotten.</p></div>
+        <span class="pill cfg">Alarm list</span>
+      </div>
+      <ol class="timeline">
+        <li><time>6:30 PM</time><span class="actor-cell"><span class="actor">Stream Deck</span></span><div>Dylan's status key is amber with a “2” on it.</div></li>
+        <li><time>6:30 PM</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>Dylan presses it and the tray list opens. There are two alarms: “Freezer too warm” (acked by Sam 40 min ago, still firing) and “Backup failed” (admin, not acked).</div></li>
+        <li class="key"><time>6:31 PM</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>The freezer has been acked but isn't fixed. Dylan checks it and finds the door ajar again. Dylan acks the backup alarm and reruns the backup.</div></li>
+        <li><time>7:10 PM</time><span class="actor-cell"><span class="actor">Grafana · Hub</span></span><div>Both rules resolve. The status key turns green with a check mark.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> acking quiets an alarm, but it stays visible until it's actually fixed. A green key means nothing is open.</p>
+    </article>
+
+    <article class="story c3">
+      <div class="story-head">
+        <div class="t"><h3>The freezer is dying at 2 a.m.</h3><p>Step-by-step escalation that wakes the next person when the first doesn't answer.</p></div>
+        <span class="pill">Level 3 · Critical</span>
+      </div>
+      <p class="setup"><b>Configured in Grafana:</b> labels <code>severity=critical</code> and <code>route=critical</code>. The route has three steps. <b>1.</b> Admin (Dylan) right away, repeating every 2 min. <b>2.</b> Whoever's home after 10 min, which adds Sam. <b>3.</b> Everyone after 20 min, raised to Level 4.</p>
+      <ol class="timeline">
+        <li class="key"><time>2:14 AM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The freezer has been above −12 °C for 5 minutes and is still rising. Step 1 fires.</div></li>
+        <li><time>2:14 AM</time><span class="actor-cell"><span class="actor">Dylan's iPhone</span></span><div>A critical alert sounds through Sleep focus: “Freezer is −9 °C and rising”.</div></li>
+        <li><time>2:14 AM</time><span class="actor-cell"><span class="actor">Home Assistant</span></span><div>The hallway lights start flashing amber.</div></li>
+        <li><time>2:16 AM–2:22 AM</time><span class="actor-cell"><span class="actor hub">Hub</span></span><div>Repeats reach Dylan every 2 minutes. Dylan sleeps through them.</div></li>
+        <li class="key"><time>2:24 AM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>Step 2's 10-minute wait ends, and Sam's iPhone gets the critical alert.</div></li>
+        <li><time>2:25 AM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>Sam taps <b>Acknowledge</b>. Step 3, due at 2:34 AM, is now cancelled. A mark appears on the Grafana timeline: “Sam acknowledged”.</div></li>
+        <li><time>2:26 AM</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>Dylan wakes to another repeat and acks. Dylan's phone goes quiet, and the hazard popup waiting on Dylan's Mac closes.</div></li>
+        <li class="key"><time>3:05 AM</time><span class="actor-cell"><span class="actor">Grafana · Hub</span></span><div>Sam found the freezer door ajar. The temperature recovers, the alarm resolves, the lights turn off and the “All clear” push goes out.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> the alarm keeps working its way down the list until a human answers, and nobody gets woken who doesn't need to be.</p>
+    </article>
+
+    <article class="story c4">
+      <div class="story-head">
+        <div class="t"><h3>Smoke in the kitchen</h3><p>The emergency case: everyone, everywhere, all at once.</p></div>
+        <span class="pill">Level 4 · Emergency</span>
+      </div>
+      <p class="setup"><b>Configured in Grafana:</b> rule on the kitchen smoke sensor, checked every 10 s with no pending period, <code>severity=emergency</code>. No route label is needed, because Level 4 always reaches everyone on every device. It repeats every minute.</p>
+      <ol class="timeline">
+        <li><time>5:31:05 PM</time><span class="actor-cell"><span class="actor">Kitchen</span></span><div>The smoke detector trips. HA records it, and the reading reaches Grafana.</div></li>
+        <li class="key"><time>5:31:15 PM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The next 10-second check sees it. The rule fires.</div></li>
+        <li><time>5:31:16 PM</time><span class="actor-cell"><span class="actor">Home Assistant</span></span><div>Every light in the house turns solid red.</div></li>
+        <li><time>5:31:16 PM</time><span class="actor-cell"><span class="actor">iPhones</span></span><div>Every phone plays a critical alert at full volume.</div></li>
+        <li><time>5:31:16 PM</time><span class="actor-cell"><span class="actor">Desktop</span></span><div>The Mac and the Windows PC both go full-screen red with <b>CODE RED</b> on every monitor, and the alarm sound plays.</div></li>
+        <li><time>5:31:40 PM</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>Dylan clicks <b>“I understand.”</b> on the Mac. The takeover closes and Dylan's phone stops repeating. The Mac keeps a red frame and top bar (“CODE RED · Smoke in the kitchen · active 1 min”), so Dylan can look up what to do and still see the alarm. Sam's PC is still in full takeover.</div></li>
+        <li><time>5:32:10 PM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>Sam acks from the iPhone. Sam's Windows PC drops from the takeover to the same red frame and bar.</div></li>
+        <li class="key"><time>5:38 PM</time><span class="actor-cell"><span class="actor">Grafana · Hub</span></span><div>The burnt toast is out and the window is open. The sensor clears, so the red frames and bars disappear from both computers, the lights go back to how they were and the “All clear” push goes out.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> about 10 seconds from smoke to every screen, phone and light. The red lights stay on until the sensor says it's actually over.</p>
+    </article>
+
+    <article class="story c1">
+      <div class="story-head">
+        <div class="t"><h3>Defrosting the freezer, and a false alarm</h3><p>Planned maintenance, and dealing with a sensor that's wrong.</p></div>
+        <span class="pill cfg">Silences</span>
+      </div>
+      <ol class="timeline">
+        <li><time>Sat 10:00 AM</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>Before defrosting, Dylan opens Grafana › Silences and silences “Freezer too warm” for 3 hours.</div></li>
+        <li><time>Sat 10:00 AM–1:00 PM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The freezer warms up as expected, and nothing is sent. The silence ends by itself.</div></li>
+        <li class="key"><time>Tue 9:10 PM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>A dying sensor battery reports the fridge at 41 °C. The warning fires.</div></li>
+        <li><time>Tue 9:12 PM</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>Dylan sees it's nonsense and presses <b>All clear</b> on the desktop toast.</div></li>
+        <li><time>Tue 9:12 PM</time><span class="actor-cell"><span class="actor hub">Hub</span></span><div>The hub clears it everywhere and creates a Grafana silence for that alert. You can see and remove it in Grafana, and it ends when the reading returns to normal.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> every way of saying “ignore this” ends up as a Grafana silence, so there's one place to see what's muted.</p>
+    </article>
+
+    <article class="story c3">
+      <div class="story-head">
+        <div class="t"><h3>Adding a new alarm, then a drill</h3><p>Setting up a new leak sensor and checking it before trusting it.</p></div>
+        <span class="pill cfg">Configuration</span>
+      </div>
+      <ol class="timeline">
+        <li><time>Step 1</time><span class="actor-cell"><span class="actor">Home Assistant</span></span><div>Dylan pairs a leak sensor under the sink. HA already sends its sensors to Grafana's data source, so there's nothing more to do here.</div></li>
+        <li><time>Step 2</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>New alert rule: “Leak under sink”, sensor is wet, labels <code>severity=critical</code> and <code>route=household</code>. Save.</div></li>
+        <li class="key"><time>Step 3</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>Nothing else to set up. The existing critical policy already knows who to call and when.</div></li>
+        <li><time>Step 4</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>Dylan presses <b>Test alarm</b> on the hub page and picks Level 3. Every device fires with a DRILL tag, and the hub page's history labels it as a drill.</div></li>
+        <li><time>Later</time><span class="actor-cell"><span class="actor">Dylan · away</span></span><div>A real leak happens while Dylan is at a café. The MacBook, on Tailscale, shows the hazard popup at the same moment the iPhone alerts.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> a new alarm is one Grafana rule with a label. Who gets told is decided once per level, not once per alarm.</p>
+    </article>
+
+    <article class="story c4">
+      <div class="story-head">
+        <div class="t"><h3>The alarm system itself breaks</h3><p>A silent alarm system is worse than none, so the hub is monitored too.</p></div>
+        <span class="pill cfg">Self-monitoring</span>
+      </div>
+      <ol class="timeline">
+        <li class="key"><time>4:00 AM</time><span class="actor-cell"><span class="actor hub">Hub</span></span><div>The hub container crashes and keeps failing to start, for example because a disk is full.</div></li>
+        <li><time>4:00 AM</time><span class="actor-cell"><span class="actor">Mosquitto</span></span><div>The hub's MQTT connection drops, so Mosquitto marks it offline right away.</div></li>
+        <li><time>4:00 AM</time><span class="actor-cell"><span class="actor">Home Assistant</span></span><div>HA sees the hub go offline and pushes directly to Dylan's iPhone, without the hub: “Lockdown hub offline”.</div></li>
+        <li><time>4:02 AM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The “Hub heartbeat missing” rule fires and goes to your existing <b>email</b> contact point, the one route that doesn't need the hub.</div></li>
+        <li><time>7:40 AM</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>Dylan sees the push and the email, frees up disk space, and the hub starts. It asks Grafana what's firing right now and restores any active alarms, so nothing is lost.</div></li>
+        <li><time>7:40 AM</time><span class="actor-cell"><span class="actor">Desktop</span></span><div>The agents reconnect by themselves. While the hub was down, their tray icon showed a disconnected state.</div></li>
+      </ol>
+      <p class="takeaway"><b>Takeaway:</b> if the hub goes down, two separate paths that don't depend on it still tell you, and it recovers its state when it comes back.</p>
+    </article>
+
+  </div>
+</section>
+
+<footer>
+  Next step: Phase 1, the Rust hub. It covers the Grafana webhook, per-person contact points, ack and escalation filtering, All clear → silence, Home Assistant entities and a compose file that joins your existing Docker network.
+</footer>
+
+</main>
