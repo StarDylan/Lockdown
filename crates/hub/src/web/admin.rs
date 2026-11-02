@@ -19,6 +19,8 @@ pub struct StepRow {
     pub when: String,
     pub chain: String,
     pub repeat: String,
+    /// Mute and active timings from Grafana, e.g. "muted: nights".
+    pub quiet: String,
     pub raise: String,
 }
 
@@ -59,6 +61,7 @@ async fn routes_page(s: &super::AppState, u: &User, saved: bool) -> WebResult<Ht
                 },
                 chain: s.engine.chain_name(&st.chain_slug).await,
                 repeat: dur(st.repeat),
+                quiet: quiet_text(&st.quiet),
                 raise: set
                     .raises
                     .get(&(i + 1))
@@ -268,4 +271,16 @@ pub async fn audit(State(s): St, u: User) -> WebResult<Html<String>> {
         l: u.page("settings", "Audit log"),
         rows,
     }))
+}
+
+/// "muted: nights · only during: office", or empty.
+fn quiet_text(q: &crate::quiet::StepQuiet) -> String {
+    let mut parts = vec![];
+    if !q.mute.is_empty() {
+        parts.push(format!("muted: {}", q.mute.join(", ")));
+    }
+    if !q.active.is_empty() {
+        parts.push(format!("only during: {}", q.active.join(", ")));
+    }
+    parts.join(" · ")
 }

@@ -126,6 +126,7 @@ pub struct Engine {
     pub presence: PresenceStore,
     pub agents: AgentRegistry,
     routes: RwLock<HashMap<String, RouteDef>>,
+    timings: RwLock<crate::quiet::Timings>,
     lock: Mutex<()>,
     /// Woken when timers change, so the scheduler re-reads the next due time.
     pub timers_changed: Notify,
@@ -163,6 +164,7 @@ impl Engine {
             presence,
             agents: AgentRegistry::default(),
             routes: RwLock::new(HashMap::new()),
+            timings: RwLock::new(HashMap::new()),
             lock: Mutex::new(()),
             timers_changed: Notify::new(),
             changed,
@@ -197,6 +199,7 @@ impl Engine {
                     chain_slug: chain.to_string(),
                     delay: 0,
                     repeat: 60 * MINUTE,
+                    quiet: Default::default(),
                 }],
             };
         }
@@ -274,6 +277,7 @@ mod actions;
 mod alerts;
 mod explain;
 mod follow;
+mod quiet;
 mod resolve;
 mod send;
 mod steps;

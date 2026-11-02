@@ -52,6 +52,15 @@ impl Engine {
             .await?;
         alarm.repeat_interval_ms = Some(repeat);
 
+        // Quiet hours: run the step again when they end.
+        if let Some(until) = self.quiet_until(&alarm, step) {
+            self.schedule(Some(alarm.id), "step", step as i64, until, None)
+                .await?;
+            return self
+                .note_quiet(&alarm, &format!("step {step}"), until)
+                .await;
+        }
+
         let (resolution, sent) = self.deliver_chain(&alarm, &chain, step).await?;
         let names = self.names(&resolution.people()).await?;
         let waiting = resolution.outcome == Outcome::Waiting;

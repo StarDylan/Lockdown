@@ -41,6 +41,8 @@ Set with the Grafana rule label `severity`.
 
 Presence changes must hold for **2 minutes** before an alarm is rerouted, so stepping away briefly doesn't bounce an alarm between devices.
 
+**Quiet hours** (P22) are Grafana mute timings on a step's policy, or on its route's policy, which the steps inherit. While one is in effect (or, for active timings, while none is), the hub holds that step's deliveries, repeats and re-alerts below Level 4, and sends them when quiet hours end. The Routes page shows each step's timings.
+
 ## Ready-made chains (P8)
 | Chain | Targets, in order | If nobody | Typical use |
 |---|---|---|---|

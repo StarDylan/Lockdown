@@ -3,6 +3,7 @@
 //! in Grafana's policy editor. The route definitions here are also the
 //! fallback when Grafana's policy tree can't be read.
 
+use crate::quiet::StepQuiet;
 use crate::routing::{Audience, Chain, Channel, Filter, IfNobody, Target};
 use crate::time::{Millis, MINUTE};
 
@@ -99,6 +100,8 @@ pub struct StepDef {
     pub delay: Millis,
     /// How often people notified by this step get repeats until they ack.
     pub repeat: Millis,
+    /// Quiet hours from the step's policy (P22).
+    pub quiet: StepQuiet,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,6 +118,7 @@ pub fn builtin_routes() -> Vec<RouteDef> {
         chain_slug: chain.into(),
         delay: delay_min * MINUTE,
         repeat: repeat_min * MINUTE,
+        quiet: StepQuiet::default(),
     };
     let route = |name: &str, steps| RouteDef {
         name: name.into(),

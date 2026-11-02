@@ -100,6 +100,8 @@ pub struct ContactPoint {
 pub trait GrafanaOps: Send + Sync {
     async fn policy_tree(&self) -> Result<Value>;
     async fn put_policy_tree(&self, tree: &Value) -> Result<()>;
+    /// The mute timings (time intervals), for quiet hours (P22).
+    async fn mute_timings(&self) -> Result<Value>;
     /// Creates or updates a webhook contact point. Returns its uid.
     async fn upsert_contact_point(&self, cp: &ContactPoint) -> Result<String>;
     async fn delete_contact_point(&self, uid: &str) -> Result<()>;
@@ -116,7 +118,9 @@ pub trait GrafanaOps: Send + Sync {
 }
 
 mod client;
+mod none;
 pub use client::GrafanaClient;
+pub use none::NoGrafana;
 
 #[cfg(test)]
 mod tests;

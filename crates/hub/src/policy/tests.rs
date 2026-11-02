@@ -60,7 +60,8 @@ fn steps_inherit_timing_and_ignore_foreign_contact_points() {
         vec![StepDef {
             chain_slug: "home".into(),
             delay: 0,
-            repeat: 3_600_000
+            repeat: 3_600_000,
+            quiet: Default::default(),
         }]
     );
     assert_eq!(
@@ -68,7 +69,8 @@ fn steps_inherit_timing_and_ignore_foreign_contact_points() {
         vec![StepDef {
             chain_slug: "admin".into(),
             delay: 300_000,
-            repeat: 600_000
+            repeat: 600_000,
+            quiet: Default::default(),
         }]
     );
 }
@@ -77,4 +79,29 @@ fn steps_inherit_timing_and_ignore_foreign_contact_points() {
 fn no_lockdown_policy_means_no_routes() {
     let root = json!({"receiver": "email", "routes": []});
     assert!(parse_routes(&root, &receivers()).is_empty());
+}
+
+#[test]
+fn steps_inherit_quiet_hours_unless_they_set_their_own() {
+    let root = json!({
+        "routes": [{
+            "receiver": "Lockdown: Everyone",
+            "object_matchers": [["severity", "=~", SEVERITY_REGEX]],
+            "routes": [{
+                "object_matchers": [["route", "=", "with-backup"]],
+                "mute_time_intervals": ["nights"],
+                "routes": [
+                    {"receiver": "Lockdown: Person on the alarm"},
+                    {"receiver": "Lockdown: Their backup", "group_wait": "30m",
+                     "mute_time_intervals": [], "active_time_intervals": ["office"]},
+                ],
+            }],
+        }],
+    });
+    let parsed = parse_routes(&root, &receivers());
+    let steps = &parsed[0].steps;
+    assert_eq!(steps[0].quiet.mute, vec!["nights".to_string()]);
+    assert!(steps[0].quiet.active.is_empty());
+    assert!(steps[1].quiet.mute.is_empty(), "an empty list clears it");
+    assert_eq!(steps[1].quiet.active, vec!["office".to_string()]);
 }

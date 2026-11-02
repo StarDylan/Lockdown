@@ -3,6 +3,7 @@
 <h1>Routes</h1>
 <p class="muted">A route is <em>when</em>: its steps, delays and repeats. Steps live in Grafana
 (Alerting › Notification policies, under the Lockdown policy); edit them there and they show up here within a minute.
+Quiet hours are Grafana mute timings on a step's policy (or inherited from its route); they hold everything below Level 4 until they end.
 A rule picks a route with its <code>route</code> label; rules without one use <code>household</code>.</p>
 {% if !from_grafana %}<p class="warn">Grafana's policy tree hasn't been read yet, so these are the built-in routes.</p>{% endif %}
 {% if saved %}<p class="notice">Saved.</p>{% endif %}
@@ -11,10 +12,10 @@ A rule picks a route with its <code>route</code> label; rules without one use <c
 <section class="card">
   <h2><code>route={{ r.name }}</code></h2>
   <table>
-    <thead><tr><th>Step</th><th>When</th><th>Chain</th><th>Repeats</th><th>Raise the level to</th></tr></thead>
+    <thead><tr><th>Step</th><th>When</th><th>Chain</th><th>Repeats</th><th>Quiet hours</th><th>Raise the level to</th></tr></thead>
     <tbody>
     {% for st in r.steps %}
-    <tr><td>{{ st.n }}</td><td>{{ st.when }}</td><td>{{ st.chain }}</td><td>every {{ st.repeat }}</td>
+    <tr><td>{{ st.n }}</td><td>{{ st.when }}</td><td>{{ st.chain }}</td><td>every {{ st.repeat }}</td><td>{% if st.quiet.is_empty() %}<span class="muted">none</span>{% else %}{{ st.quiet }}{% endif %}</td>
       <td><select name="raise:{{ r.name }}:{{ st.n }}"{% if !l.is_admin %} disabled{% endif %}><option value="">no change</option>
         {% for (v, n) in levels %}<option value="{{ v }}"{% if *v == st.raise %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></td></tr>
     {% endfor %}

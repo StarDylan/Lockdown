@@ -57,6 +57,9 @@ impl GrafanaOps for FakeGrafana {
     async fn put_policy_tree(&self, _: &Value) -> Result<()> {
         Ok(())
     }
+    async fn mute_timings(&self) -> Result<Value> {
+        Ok(serde_json::json!([]))
+    }
     async fn upsert_contact_point(&self, cp: &ContactPoint) -> Result<String> {
         Ok(cp.uid.clone())
     }
@@ -231,6 +234,7 @@ impl FakeClock {
 }
 
 mod actions;
+mod quiet;
 mod reconcile;
 mod safety;
 mod stories;

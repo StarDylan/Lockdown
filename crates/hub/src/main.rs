@@ -11,6 +11,7 @@ mod mqtt;
 mod notify;
 mod policy;
 mod presence;
+mod quiet;
 mod routing;
 mod sync;
 mod time;
@@ -20,10 +21,8 @@ mod web;
 mod engine_tests;
 
 use anyhow::{anyhow, Context, Result};
-use async_trait::async_trait;
 use engine::{Engine, EngineConfig};
-use grafana::{ActiveAlert, ContactPoint, GrafanaClient, GrafanaOps, Labels};
-use serde_json::Value;
+use grafana::{GrafanaClient, GrafanaOps};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -98,37 +97,6 @@ impl Config {
     }
 }
 
-/// Stands in when Grafana isn't configured, so the hub still starts.
-struct NoGrafana;
-
-#[async_trait]
-impl GrafanaOps for NoGrafana {
-    async fn policy_tree(&self) -> Result<Value> {
-        Err(anyhow!("GRAFANA_URL is not set"))
-    }
-    async fn put_policy_tree(&self, _: &Value) -> Result<()> {
-        Err(anyhow!("GRAFANA_URL is not set"))
-    }
-    async fn upsert_contact_point(&self, _: &ContactPoint) -> Result<String> {
-        Err(anyhow!("GRAFANA_URL is not set"))
-    }
-    async fn delete_contact_point(&self, _: &str) -> Result<()> {
-        Err(anyhow!("GRAFANA_URL is not set"))
-    }
-    async fn active_alerts(&self) -> Result<Vec<ActiveAlert>> {
-        Err(anyhow!("GRAFANA_URL is not set"))
-    }
-    async fn create_silence(&self, _: &Labels, _: i64, _: &str) -> Result<String> {
-        Err(anyhow!("GRAFANA_URL is not set"))
-    }
-    async fn delete_silence(&self, _: &str) -> Result<()> {
-        Err(anyhow!("GRAFANA_URL is not set"))
-    }
-    async fn annotate(&self, _: i64, _: &str, _: &[&str]) -> Result<()> {
-        Ok(())
-    }
-}
-
 async fn open_db(cfg: &Config) -> Result<sqlx::SqlitePool> {
     std::fs::create_dir_all(&cfg.data_dir)
         .with_context(|| format!("creating {}", cfg.data_dir.display()))?;
@@ -145,7 +113,7 @@ async fn serve(cfg: Config) -> Result<()> {
             tracing::warn!(
                 "GRAFANA_URL/GRAFANA_TOKEN not set: no contact points, routes or reconciliation"
             );
-            Arc::new(NoGrafana)
+            Arc::new(grafana::NoGrafana)
         }
     };
     let (notifier, ha_conn, ha_cache) = match &cfg.ha {

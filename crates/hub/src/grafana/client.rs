@@ -53,6 +53,15 @@ impl GrafanaOps for GrafanaClient {
         Ok(r.json().await?)
     }
 
+    async fn mute_timings(&self) -> Result<Value> {
+        let r = Self::send(
+            self.req(reqwest::Method::GET, "/api/v1/provisioning/mute-timings"),
+            "read mute timings",
+        )
+        .await?;
+        Ok(r.json().await?)
+    }
+
     async fn put_policy_tree(&self, tree: &Value) -> Result<()> {
         // Without provenance, so the routes stay editable in Grafana's UI.
         Self::send(

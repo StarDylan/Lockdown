@@ -10,6 +10,7 @@ use crate::policy::{
     build_lockdown_policy, contact_point_name, contact_point_uid, insert_lockdown_policy,
     parse_routes,
 };
+use crate::quiet::parse_timings;
 use anyhow::Result;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -76,7 +77,7 @@ impl Sync {
         db::set_setting(&self.engine.db, "routes_seeded", "1").await
     }
 
-    /// Reads the routes from Grafana's policy tree into the engine.
+    /// Reads the routes and mute timings from Grafana into the engine.
     pub async fn refresh_routes(&self) -> Result<()> {
         let tree = self.grafana.policy_tree().await?;
         let receivers: HashMap<String, String> = db::chains(&self.engine.db)
@@ -85,6 +86,11 @@ impl Sync {
             .map(|c| (contact_point_name(c), c.slug.clone()))
             .collect();
         let routes = parse_routes(&tree, &receivers);
+        match self.grafana.mute_timings().await {
+            Ok(list) => self.engine.set_timings(parse_timings(&list)),
+            // Keep the last ones read; a step is never held on a guess.
+            Err(e) => tracing::warn!("reading Grafana's mute timings: {e:#}"),
+        }
         tracing::debug!(count = routes.len(), "routes read from Grafana");
         self.engine.set_routes(routes);
         Ok(())

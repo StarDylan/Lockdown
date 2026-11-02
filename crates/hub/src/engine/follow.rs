@@ -35,7 +35,35 @@ impl Engine {
             .await?
             .context("alarm vanished")?;
 
-        // Full alerts again for everyone already notified.
+        let route = self.route(&alarm.route);
+        let cur = alarm.current_step.max(1) as usize;
+        if let Some(until) = self.quiet_until(&alarm, cur) {
+            // Quiet hours: the step and the repeats go out when they end.
+            self.schedule(Some(alarm.id), "step", cur as i64, until, None)
+                .await?;
+            self.schedule(Some(alarm.id), "repeat", 0, until, None)
+                .await?;
+            self.note_quiet(&alarm, "alerts", until).await?;
+        } else {
+            self.realert(&alarm).await?;
+        }
+        if let Some(cur_def) = route.steps.get(cur - 1) {
+            for (i, s) in route.steps.iter().enumerate().skip(cur) {
+                self.schedule(
+                    Some(alarm.id),
+                    "step",
+                    i as i64 + 1,
+                    self.now() + (s.delay - cur_def.delay).max(0),
+                    None,
+                )
+                .await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Full alerts again for everyone already notified.
+    async fn realert(&self, alarm: &AlarmRow) -> Result<()> {
         let people = db::people(&self.db).await?;
         let endpoints: Vec<(String, Option<String>)> = sqlx::query_as(
             "SELECT DISTINCT person_id, device_id FROM deliveries
@@ -52,26 +80,10 @@ impl Engine {
                 Some(d) => Endpoint::Desktop { person, device: d },
                 None => Endpoint::Phone { person },
             };
-            self.send(&alarm, p, &ep, alarm.current_step, PushKind::Alert)
+            self.send(alarm, p, &ep, alarm.current_step, PushKind::Alert)
                 .await?;
         }
-        self.ensure_repeat(&alarm).await?;
-
-        let route = self.route(&alarm.route);
-        let cur = alarm.current_step.max(1) as usize;
-        if let Some(cur_def) = route.steps.get(cur - 1) {
-            for (i, s) in route.steps.iter().enumerate().skip(cur) {
-                self.schedule(
-                    Some(alarm.id),
-                    "step",
-                    i as i64 + 1,
-                    self.now() + (s.delay - cur_def.delay).max(0),
-                    None,
-                )
-                .await?;
-            }
-        }
-        Ok(())
+        self.ensure_repeat(alarm).await
     }
 
     // ---------------------------------------------------------------- presence & Follow
@@ -121,6 +133,13 @@ impl Engine {
             let Some(def) = route.steps.get(alarm.current_step as usize - 1) else {
                 continue;
             };
+            // The held step reruns when quiet hours end.
+            if self
+                .quiet_until(&alarm, alarm.current_step as usize)
+                .is_some()
+            {
+                continue;
+            }
             let chain = self.chain(&def.chain_slug).await?;
             let (resolution, sent) = self
                 .deliver_chain(&alarm, &chain, alarm.current_step as usize)

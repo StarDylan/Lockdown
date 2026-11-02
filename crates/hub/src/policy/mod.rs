@@ -10,6 +10,7 @@
 //! (Dylan's own policies, newer Grafana fields) round-trip untouched.
 
 use crate::defaults::{RouteDef, StepDef};
+use crate::quiet::StepQuiet;
 use crate::routing::Chain;
 use crate::time::{format_duration, parse_duration, Millis};
 use serde_json::{json, Value};
@@ -78,13 +79,26 @@ fn route_name(policy: &Value) -> Option<String> {
     })
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Timing {
     group_wait: Millis,
     repeat: Millis,
+    quiet: StepQuiet,
 }
 
-fn timing(policy: &Value, inherited: Timing) -> Timing {
+/// A policy's list of time interval names, if it sets one.
+fn names(policy: &Value, key: &str) -> Option<Vec<String>> {
+    policy.get(key).and_then(Value::as_array).map(|a| {
+        a.iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect()
+    })
+}
+
+/// Timing settings, each inherited from the parent unless the policy sets
+/// it. Mute and active timings are inherited the same way: a child that
+/// sets its own list replaces the parent's.
+fn timing(policy: &Value, inherited: &Timing) -> Timing {
     let get = |key: &str| {
         policy
             .get(key)
@@ -95,6 +109,11 @@ fn timing(policy: &Value, inherited: Timing) -> Timing {
     Timing {
         group_wait: get("group_wait").unwrap_or(inherited.group_wait),
         repeat: get("repeat_interval").unwrap_or(inherited.repeat),
+        quiet: StepQuiet {
+            mute: names(policy, "mute_time_intervals").unwrap_or(inherited.quiet.mute.clone()),
+            active: names(policy, "active_time_intervals")
+                .unwrap_or(inherited.quiet.active.clone()),
+        },
     }
 }
 
@@ -106,12 +125,13 @@ pub fn parse_routes(root: &Value, receivers: &HashMap<String, String>) -> Vec<Ro
     let defaults = Timing {
         group_wait: 30_000,
         repeat: 4 * 3_600_000,
+        quiet: StepQuiet::default(),
     };
-    let root_timing = timing(root, defaults);
+    let root_timing = timing(root, &defaults);
     let Some(parent) = find_lockdown_policy(root) else {
         return vec![];
     };
-    let parent_timing = timing(parent, root_timing);
+    let parent_timing = timing(parent, &root_timing);
     let parent_receiver = parent.get("receiver").and_then(Value::as_str);
 
     let mut out = vec![];
@@ -124,7 +144,7 @@ pub fn parse_routes(root: &Value, receivers: &HashMap<String, String>) -> Vec<Ro
         let Some(name) = route_name(route) else {
             continue;
         };
-        let route_timing = timing(route, parent_timing);
+        let route_timing = timing(route, &parent_timing);
         let route_receiver = route
             .get("receiver")
             .and_then(Value::as_str)
@@ -141,7 +161,7 @@ pub fn parse_routes(root: &Value, receivers: &HashMap<String, String>) -> Vec<Ro
             children
         };
         for step in step_policies {
-            let t = timing(step, route_timing);
+            let t = timing(step, &route_timing);
             let receiver = step
                 .get("receiver")
                 .and_then(Value::as_str)
@@ -153,6 +173,7 @@ pub fn parse_routes(root: &Value, receivers: &HashMap<String, String>) -> Vec<Ro
                 chain_slug: slug.clone(),
                 delay: t.group_wait,
                 repeat: t.repeat,
+                quiet: t.quiet,
             });
         }
         steps.sort_by_key(|s| s.delay);

@@ -24,7 +24,7 @@ docs/                      # all docs (D37)
 - [x] MQTT: discovery entities, retained `lockdown/state`, last-will, drill switch.
 - [x] `/metrics` and drills.
 - [x] Tests: the safety rules, and engine scenarios for stories 1, 4, 5, 6, 7, 8 and 9, plus reconciliation, restarts, Mark as triggered, snooze, Reopen and `depends`.
-- [ ] Quiet hours for hub-run steps and repeats: read the policies' mute timings and hold below-Level-4 deliveries while one is active (P22).
+- [x] Quiet hours for hub-run steps, repeats, Follow and re-alerts: the hub reads Grafana's mute timings and holds below-Level-4 deliveries until they end (P22).
 - [ ] Run against the real Grafana 13.0.2 and Home Assistant, and work through "Things to verify" below.
 - **Done when:** user stories 1, 5, 6, 7, 8 (phone + lights parts), 9 and 12 work end to end against the real Grafana and HA, and the safety rules have tests.
 
@@ -61,7 +61,7 @@ docs/                      # all docs (D37)
 Answered when Phase 1 started (D37–D42): Docker names and the Mosquitto login are Dylan's to set, with a sample compose file in the repo; images go through Woodpecker CI; HA data reaches Grafana through VictoriaMetrics, which also scrapes the hub; Grafana is 13.0.2; work meetings are in a Google Calendar handled by HA. Later (D43): the desktop agents don't run in CI.
 
 ## Things to verify while building
-- Grafana 13.0.2: the webhook payload (fingerprint, labels, status); that the webhook's labels match the active-alerts API's apart from `__…__` labels (P16); that `route=~"|household"` matches alerts with no route label; whether the "managed by Lockdown" contact points can't be edited in the UI (provenance header); policy tree read/write via the provisioning API; silence create/expire; the smallest workable group wait and repeat interval.
+- Grafana 13.0.2: the webhook payload (fingerprint, labels, status); that the webhook's labels match the active-alerts API's apart from `__…__` labels (P16); that `route=~"|household"` matches alerts with no route label; whether the "managed by Lockdown" contact points can't be edited in the UI (provenance header); policy tree read/write via the provisioning API; silence create/expire; the smallest workable group wait and repeat interval; whether Grafana's own notifications inherit a route policy's mute timings into its step policies the way the hub does (P22), and whether its mute-timing form saves an overnight range as one `22:00`–`07:00` range or as two.
 - HA: critical-alert payload for iOS (`push.interruption-level: critical` and/or `sound.critical`), `behavior: textInput` actions, Focus sensor availability, `mobile_app_notification_action` event shape.
 - Slint: transparent, click-through, always-on-top windows on both OSes; drawing over macOS full-screen Spaces.
 - The idle memory and CPU of tray-icon + Slint against the budget.

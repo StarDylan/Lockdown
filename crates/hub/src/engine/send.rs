@@ -146,6 +146,11 @@ impl Engine {
         if recipients.is_empty() {
             return Ok(());
         }
+        if let Some(until) = self.quiet_until(alarm, alarm.current_step as usize) {
+            self.schedule(Some(alarm.id), "repeat", 0, until, None)
+                .await?;
+            return self.note_quiet(alarm, "repeats", until).await;
+        }
         let people = db::people(&self.db).await?;
         for id in &recipients {
             if let Some(p) = people.iter().find(|p| &p.id == id) {
