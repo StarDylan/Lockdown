@@ -2,8 +2,8 @@
 {% block content %}
 {% include "_hero.html" %}
 <div class="detail">
-  <section class="card detail-main">
-    <h2>Timeline</h2>
+  <section class="detail-main">
+    <h2 class="section">Timeline</h2>
     <ol class="timeline">
       {% for e in timeline %}
       <li><time>{{ e.time }}</time>
@@ -14,23 +14,25 @@
     </ol>
   </section>
   <aside class="detail-side">
-    <section class="card">
-      <h2>People</h2>
+    <section>
+      <h2 class="section">People</h2>
       {% if c.people.is_empty() %}<p class="muted">Nobody has been notified yet.</p>{% else %}
       <ul class="people">
-        {% for p in c.people %}<li><span>{{ p.name }}</span>{% if let Some(at) = p.acked %}<span class="ok">✓ {{ at }}</span>{% else %}<span class="warn">not yet</span>{% endif %}</li>{% endfor %}
+        {% for p in c.people %}<li><span>{{ p.name }}</span>{% if let Some(at) = p.acked %}<span class="ok">✓ <time>{{ at }}</time></span>{% else %}<span class="muted">not yet</span>{% endif %}</li>{% endfor %}
       </ul>{% endif %}
     </section>
-    <details class="card">
-      <summary>Deliveries ({{ deliveries.len() }})</summary>
-      <ul class="deliveries">
-        {% for d in deliveries %}<li><time>{{ d.time }}</time> {{ d.person }} · {{ d.channel }} · {{ d.kind }} {% if d.ok %}<span class="ok">sent</span>{% else %}<span class="error">failed</span> <span class="small">{{ d.error }}</span>{% endif %}</li>{% endfor %}
-      </ul>
-    </details>
-    <details class="card">
-      <summary>Labels</summary>
-      <dl class="labels">{% for (k, v) in labels %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
-    </details>
+    <div>
+      <details>
+        <summary>Deliveries ({{ deliveries.len() }})</summary>
+        <ul class="deliveries">
+          {% for d in deliveries %}<li><time>{{ d.time }}</time> {{ d.person }} · {{ d.channel }} · {{ d.kind }} {% if d.ok %}<span class="muted">sent</span>{% else %}<span class="error">failed</span> <span class="small muted">{{ d.error }}</span>{% endif %}</li>{% endfor %}
+        </ul>
+      </details>
+      <details>
+        <summary>Labels</summary>
+        <dl class="labels">{% for (k, v) in labels %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+      </details>
+    </div>
   </aside>
 </div>
 {% endblock %}

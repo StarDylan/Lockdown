@@ -1,18 +1,17 @@
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Alarms</a> <span aria-hidden="true">›</span> {% if !crumb.is_empty() %}<a href="/alarms/{{ c.id }}">{{ c.title }}</a> <span aria-hidden="true">›</span> {{ crumb }}{% else %}<span>{{ c.title }}</span>{% endif %}</nav>
-<header class="hero lvl{{ c.level }}{% if c.drill %} is-drill{% endif %}">
-  <div class="hero-band">
-    <span class="hero-level">Level {{ c.level }} · {{ c.level_word }}</span>
-    {% if c.drill %}<span class="tag drill">DRILL</span>{% endif %}
-    <span class="pill {{ c.state_key }}">{{ c.state }}</span>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Alarms</a> <span aria-hidden="true">/</span> {% if !crumb.is_empty() %}<a href="/alarms/{{ c.id }}">{{ c.title }}</a> <span aria-hidden="true">/</span> {{ crumb }}{% else %}<span>{{ c.title }}</span>{% endif %}</nav>
+<header class="hero lvl{{ c.level }} {{ c.state_key }}">
+  <div class="strip" aria-hidden="true"></div>
+  <div class="hero-body">
+    <p class="eyebrow"><span class="lv">Level {{ c.level }} · {{ c.level_word }}</span><span class="state">{{ c.state }}</span>{% if c.drill %}<span class="drill">Drill</span>{% endif %}</p>
+    <h1 class="hero-title">{{ c.title }}</h1>
+    <dl class="facts">
+      <div><dt>Started</dt><dd><time>{{ c.since }}</time> <span class="muted">· {{ c.ago }}{% if c.state_key == "resolved" %} long{% else %} ago{% endif %}</span></dd></div>
+      <div><dt>Route</dt><dd><code>{{ c.route }}</code>{% if !c.step.is_empty() %} <span class="muted">· {{ c.step }}</span>{% endif %}</dd></div>
+      {% if !c.next.is_empty() %}<div><dt>Next</dt><dd>{{ c.next }}</dd></div>{% endif %}
+      {% if !c.people.is_empty() %}<div><dt>Acknowledged</dt><dd>{{ c.acked_count }} of {{ c.people.len() }}</dd></div>{% endif %}
+      <div><dt>Ends</dt><dd>{{ c.ends }}</dd></div>
+    </dl>
   </div>
-  <h1 class="hero-title">{{ c.title }}</h1>
-  <dl class="facts">
-    <div><dt>Started</dt><dd>{{ c.since }} <span class="muted">({{ c.ago }}{% if c.state_key == "resolved" %} long{% else %} ago{% endif %})</span></dd></div>
-    <div><dt>Route</dt><dd><code>{{ c.route }}</code>{% if !c.step.is_empty() %} · {{ c.step }}{% endif %}</dd></div>
-    {% if !c.next.is_empty() %}<div><dt>Next</dt><dd>{{ c.next }}</dd></div>{% endif %}
-    {% if !c.people.is_empty() %}<div><dt>Acknowledged</dt><dd>{{ c.acked_count }} of {{ c.people.len() }}</dd></div>{% endif %}
-    <div><dt>Ends</dt><dd>{{ c.ends }}</dd></div>
-  </dl>
   {% if crumb.is_empty() && !c.actions.is_empty() %}
   <div class="hero-actions">
     {% for (slug, label) in c.actions %}<a class="button{% if slug == "ack" %} primary{% endif %}" href="/alarms/{{ c.id }}/{{ slug }}">{{ label }}</a>{% endfor %}

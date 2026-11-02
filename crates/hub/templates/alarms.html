@@ -1,22 +1,28 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-head">
-  <h1>Alarms</h1>
-  {% if !chips.is_empty() %}<p class="chips">
-    {% for (n, name, count) in chips %}<span class="chip lvl{{ n }}">{{ count }} {{ name }}</span>{% endfor %}
-    {% if waiting > 0 %}<span class="chip">{{ waiting }} waiting</span>{% endif %}
-  </p>{% endif %}
-</div>
 {% if needs.is_empty() && acked.is_empty() %}
-<section class="card allclear"><h2>All clear</h2><p>No active alarms. <a href="/history">History</a></p></section>
+<header class="headline clear">
+  <div class="strip" aria-hidden="true"></div>
+  <h1>All clear</h1>
+  <p>No active alarms. <a href="/history">History</a></p>
+</header>
 {% else %}
+<header class="headline lvl{{ top }}">
+  <div class="strip" aria-hidden="true"></div>
+  <h1>{% if needs.is_empty() %}Nothing needs attention{% else if needs.len() == 1 %}1 alarm needs attention{% else %}{{ needs.len() }} alarms need attention{% endif %}</h1>
+  <p>{% for (_, name, count) in chips %}{% if !loop.first %} · {% endif %}{{ count }} {{ name|lower }}{% endfor %}{% if waiting > 0 %} · {{ waiting }} waiting for someone{% endif %}</p>
+</header>
 {% if !needs.is_empty() %}
-<h2 class="group">Needs attention <span class="muted">({{ needs.len() }})</span></h2>
-<ul class="alist">{% for c in needs %}{% include "_row.html" %}{% endfor %}</ul>
+<section class="group-block">
+  <h2 class="group">Needs attention<span class="n">{{ needs.len() }}</span></h2>
+  <ul class="alist">{% for c in needs %}{% include "_row.html" %}{% endfor %}</ul>
+</section>
 {% endif %}
 {% if !acked.is_empty() %}
-<h2 class="group">Acknowledged or quiet <span class="muted">({{ acked.len() }})</span></h2>
-<ul class="alist">{% for c in acked %}{% include "_row.html" %}{% endfor %}</ul>
+<section class="group-block">
+  <h2 class="group">Acknowledged or quiet<span class="n">{{ acked.len() }}</span></h2>
+  <ul class="alist">{% for c in acked %}{% include "_row.html" %}{% endfor %}</ul>
+</section>
 {% endif %}
 {% endif %}
 {% endblock %}

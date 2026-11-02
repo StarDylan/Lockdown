@@ -1,12 +1,11 @@
-<li class="arow lvl{{ c.level }}">
+<li class="arow lvl{{ c.level }} {{ c.state_key }}">
   <a class="arow-main" href="/alarms/{{ c.id }}">
-    <span class="lvbadge lvl{{ c.level }}" title="{{ c.level_name }}">L{{ c.level }}</span>
+    <span class="lvnum" title="Level {{ c.level }} · {{ c.level_word }}">{{ c.level }}</span>
     <span class="arow-text">
-      <span class="arow-title">{{ c.title }}{% if c.drill %} <span class="tag drill">DRILL</span>{% endif %}</span>
-      <span class="arow-meta">{{ c.level_word }} · since {{ c.since }} ({{ c.ago }}){% if !c.people.is_empty() %} · {{ c.acked_count }} of {{ c.people.len() }} acknowledged{% endif %}</span>
+      <span class="arow-title">{{ c.title }}{% if c.drill %} <span class="drill">Drill</span>{% endif %}</span>
+      <span class="arow-meta">{{ c.level_word }} · <time>{{ c.since }}</time> · {{ c.ago }}{% if !c.people.is_empty() %} · {{ c.acked_count }} of {{ c.people.len() }} acknowledged{% endif %}</span>
     </span>
-    <span class="pill {{ c.state_key }}">{{ c.state_key }}</span>
-    <span class="chev" aria-hidden="true">›</span>
+    {% if c.state_key != "triggered" %}<span class="arow-state">{% if c.state_key == "held" %}Quiet{% else if c.state_key == "waiting" %}Waiting{% else %}Acknowledged{% endif %}</span>{% endif %}
   </a>
-  {% for (slug, label) in c.actions %}{% if slug == "ack" %}<a class="button primary arow-ack" href="/alarms/{{ c.id }}/ack">{{ label }}</a>{% endif %}{% endfor %}
+  {% for (slug, label) in c.actions %}{% if slug == "ack" %}<a class="button arow-ack" href="/alarms/{{ c.id }}/ack">{{ label }}</a>{% endif %}{% endfor %}
 </li>

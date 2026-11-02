@@ -3,6 +3,7 @@
 //! up or does happens in these pages; there is no separate API.
 
 mod admin;
+mod alarm;
 mod alarms;
 mod auth;
 mod chain_form;
@@ -93,6 +94,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route("/static/app.css", get(hooks::css))
         .route("/static/app.js", get(hooks::js))
+        .route("/static/display-700.woff2", get(hooks::font))
         .route("/healthz", get(|| async { "ok" }))
         .route("/metrics", get(hooks::metrics))
         .route("/hooks/grafana/{slug}", post(hooks::grafana_hook))

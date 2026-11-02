@@ -94,6 +94,18 @@ pub async fn css() -> Response {
         .into_response()
 }
 
+/// Barlow Condensed Bold, the display font (SIL OFL, `static/fonts/OFL.txt`).
+pub async fn font() -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "font/woff2"),
+            (header::CACHE_CONTROL, "max-age=31536000, immutable"),
+        ],
+        &include_bytes!("../../static/fonts/barlow-condensed-700.woff2")[..],
+    )
+        .into_response()
+}
+
 pub async fn js() -> Response {
     (
         [
