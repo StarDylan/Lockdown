@@ -11,7 +11,7 @@ The owner is Dylan. The plan came from a long design conversation, and every dec
 - **Grafana-first.** Every alarm comes from a Grafana alert rule. The only other way to raise one is the hub's drill/test feature, and drills are always labelled as drills.
 - **Configuration is done in a GUI, not config files.** Grafana owns rules, levels, routes, quiet hours and silences. The hub page owns people, devices and chains. Home Assistant owns light behaviour. The compose file (`compose.sample.yml` is the sample) holds only connection details and secrets.
 - **Safety rules** (`docs/routing.md` § Safety rules) can't be overridden by any route, chain or setting. Test them.
-- **Desktop agent resource budget** (`docs/desktop-agent.md`): under 15 MB idle memory, about 0% idle CPU, one network connection, no web view, Electron, Node or Python. CI enforces it.
+- **Desktop agent resource budget** (`docs/desktop-agent.md`): under 15 MB idle memory, about 0% idle CPU, one network connection, no web view, Electron, Node or Python. It is checked by hand on the Mac and the Windows PC; the desktop agents don't run in CI (D43).
 - **The Stream Deck plugin talks only to the local agent**, never to the hub.
 - **12-hour AM/PM times** everywhere a person sees a time: UI, pushes, docs and examples.
 - **Rust** for the hub and the desktop agent. The Stream Deck plugin is TypeScript because Elgato's SDK requires it.

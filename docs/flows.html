@@ -1039,7 +1039,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <div class="rule"><b>Report changes only</b><span>Presence goes to the hub only when it changes, such as becoming idle or the mic turning on. A normal workday is a handful of small messages.</span></div>
     <div class="rule"><b>Sound loaded on demand</b><span>The alarm sound is built into the program, but the audio device is opened only while an alarm is sounding.</span></div>
     <div class="rule"><b>Asleep means asleep</b><span>When the computer sleeps, the agent closes its connection and does nothing. On wake it reconnects once and catches up from the hub.</span></div>
-    <div class="rule"><b>Budget checked in CI</b><span>GitHub Actions runs the agent idle for 10 min on macOS and Windows runners and fails the build if memory, CPU or wake-ups go over budget.</span></div>
+    <div class="rule"><b>Budget checked by hand</b><span>The agents don't run in CI. Leave the agent idle for 10 min on the Mac and the Windows PC and check memory, CPU and wake-ups.</span></div>
   </div>
 
   <h3 class="sub-h">Stream Deck goes through the agent</h3>

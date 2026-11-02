@@ -69,6 +69,7 @@ Dylan's answers to the open questions, given when Phase 1 started.
 | D40 | **HA data reaches Grafana through VictoriaMetrics**, which ingests from HA and which Grafana reads. VictoriaMetrics also scrapes the hub's `/metrics`. | Owner |
 | D41 | **Grafana 13.0.2.** It can be updated if needed. | Owner |
 | D42 | **Work meetings are in a Google Calendar, ideally handled by HA** (its Google Calendar integration). The hub reads the calendar entity through HA. | Owner |
+| D43 | **The desktop agents don't run in CI.** Dylan's CI has no macOS runner, only Windows. The resource budget (D36) still applies and is checked by hand on the Mac and the Windows PC. This replaces the GitHub Actions budget check in the original plan. | Owner |
 
 ## Proposed by the planning agent
 
