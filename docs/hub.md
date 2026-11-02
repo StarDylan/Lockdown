@@ -40,6 +40,7 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 | **Chains** | The chain builder: audience, filter and device per target; add, remove and reorder fallbacks; what happens if nobody matches; a preview of who it would reach right now at a chosen level, `$person` and `$backup`. "Save and sync" updates the Grafana contact point. Duplicate, "Send a test" (a drill through this chain alone) and Delete (if no route uses it) |
 | **Routes** | Each route's steps as read from Grafana (when, chain, repeat, quiet hours), plus the hub-side settings Grafana can't hold: raise the level at a step, and the ack timeout (P20) |
 | **People** | Everyone, their phone's notify service, and what their Home Assistant entities say right now. The person page picks **any** HA entity for home, awake and in-a-meeting, and which states count as "yes", showing the entity's current state and the result as you type (D45). "Send a test push" |
+| **Guide** `/guide` | How to make a Grafana alert rule that Lockdown picks up, following Grafana's new-rule form section by section, with a "More" drop-down under each step explaining what it's for. Fills in this hub's routes and people IDs, and ends with a worked example (the freezer) |
 | **Settings** | Connection status for Home Assistant, MQTT and Grafana; "Sync with Grafana now"; start a drill at any level and route; desktop computers (Phase 3) |
 | **Audit log** | Who changed what, and when |
 

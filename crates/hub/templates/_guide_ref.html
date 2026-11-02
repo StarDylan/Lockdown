@@ -1,0 +1,22 @@
+<section class="g-sheet card" aria-labelledby="sheet">
+  <h2 id="sheet">The freezer rule, all in one place</h2>
+  <dl class="g-sheet-list">
+    <dt>Name</dt><dd><code>Freezer is warm</code></dd>
+    <dt>Query</dt><dd><code>homeassistant_sensor_temperature_celsius{entity="sensor.freezer"}</code></dd>
+    <dt>Condition</dt><dd>last value is above <code>-10</code></dd>
+    <dt>Labels</dt><dd><code>severity=critical</code> <code>route=home</code></dd>
+    <dt>Evaluation</dt><dd>group <code>normal-1m</code> · pending <code>5m</code> · no data and errors: keep last state</dd>
+    <dt>Notifications</dt><dd>use notification policy</dd>
+    <dt>Summary</dt><dd><code>Freezer is warm</code></dd>
+    <dt>Description</dt><dd><code>{{ "{{" }} humanize $values.B.Value {{ "}}" }} °C in the garage freezer</code></dd>
+  </dl>
+  <p class="muted small">What happens: after five minutes above −10 °C, whoever is home gets a critical alert that
+  repeats until someone acknowledges it. When the freezer cools down, the alarm resolves and the pushes are cleared.</p>
+</section>
+
+<details class="g-more g-last">
+  <summary><span>More: rules Lockdown should <em>not</em> handle</span></summary>
+  <p>Some alerts should skip Lockdown on purpose. The "hub heartbeat missing" rule is the main one: a broken hub can't
+  deliver its own alarm, so that rule has no <code>severity</code> label and goes to email through your existing
+  Grafana routing. Any rule without a <code>severity</code> label behaves the same way.</p>
+</details>

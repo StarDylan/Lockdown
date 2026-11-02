@@ -9,6 +9,7 @@ mod auth;
 mod chain_form;
 mod chains;
 mod code_red;
+mod guide;
 mod history;
 mod hooks;
 mod oidc;
@@ -29,8 +30,7 @@ use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::Router;
-use std::sync::atomic::AtomicBool;
-use std::sync::Arc;
+use std::sync::{atomic::AtomicBool, Arc};
 
 pub use oidc::OidcConfig;
 
@@ -77,6 +77,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/chains/{slug}/test", post(chains::test))
         .route("/chains/{slug}/delete", post(chains::delete))
         .route("/routes", get(admin::routes).post(admin::save_routes))
+        .route("/guide", get(guide::guide))
         .route("/settings", get(admin::settings))
         .route("/settings/drill", post(admin::drill))
         .route("/settings/sync", post(admin::sync_now))

@@ -34,6 +34,7 @@ docs/                      # all docs (D37)
 - [x] Chain builder with live preview, save and sync, test, duplicate, delete.
 - [x] Routes page (steps from Grafana; raise and ack timeout set here).
 - [x] People with any-entity presence pickers that show what each entity says now (D45), test push; audit log; settings with connection status and drills.
+- [x] Guide page: making a Grafana alert rule, step by step, with explanations in drop-downs.
 - [ ] Devices: list and revoke desktop agents (with Phase 3, D47).
 - [ ] Try it against the real OIDC provider, Grafana and HA.
 - **Done when:** every action in `alarm-lifecycle.md` works from the page with notes recorded, and a custom chain built in the page appears and works in Grafana's policy editor.

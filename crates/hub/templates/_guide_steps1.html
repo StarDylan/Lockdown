@@ -1,0 +1,107 @@
+<li class="g-step" id="step-1">
+  <h2>Enter the alert rule name</h2>
+  <p class="g-where">Section 1 · Enter alert rule name</p>
+  <ul class="g-do">
+    <li>Name it the way you'd say it out loud: <code>Freezer is warm</code>, not <code>freezer_temp_gt_-10</code>.</li>
+    <li>Keep it unique and short. If you add a <code>summary</code> later (step 6), that becomes the title instead.</li>
+  </ul>
+  <details class="g-more">
+    <summary><span>More: where the name shows up</span></summary>
+    <p>Grafana stores the name as the alert's <code>alertname</code> label. Lockdown uses it as the alarm's title
+    when there's no <code>summary</code>, so it can land on a phone's lock screen and in the alarm list as written.</p>
+    <p>It's also how one rule refers to another: the <code>depends</code> label (step 3) names a parent rule by
+    this exact name. Renaming a parent breaks that link, so pick a name you'll keep.</p>
+  </details>
+</li>
+
+<li class="g-step" id="step-2">
+  <h2>Define the query and alert condition</h2>
+  <p class="g-where">Section 2 · Define query and alert condition</p>
+  <ul class="g-do">
+    <li>Pick the data source, usually <b>VictoriaMetrics</b> for anything from Home Assistant.</li>
+    <li>Write the query for the one number you care about, for example
+      <code>homeassistant_sensor_temperature_celsius{entity="sensor.freezer"}</code>.</li>
+    <li>Set the condition: <b>When</b> the last value <b>is above</b> <code>-10</code>.</li>
+    <li>Press <b>Preview</b> to see whether it would fire right now. Preview never sends anything.</li>
+  </ul>
+  <details class="g-more">
+    <summary><span>More: what the query, Reduce and Threshold steps do</span></summary>
+    <p>A rule is a small pipeline. Grafana runs it on every evaluation (step 4):</p>
+    <ol>
+      <li><strong>Query (A)</strong> fetches a time series: the freezer's temperature over the last few minutes.</li>
+      <li><strong>Reduce (B)</strong> turns that series into one number. <em>Last</em> is "what is it now";
+        <em>Mean</em> or <em>Max</em> smooth out a single bad reading.</li>
+      <li><strong>Threshold (C)</strong> compares the number to your limit and says yes or no. Yes means the rule
+        starts firing.</li>
+    </ol>
+    <p>The simple condition row builds B and C for you. Switch to <b>Advanced options</b> to see or change them,
+    for example to use Mean over 5 minutes, or to add a Math expression.</p>
+  </details>
+  <details class="g-more">
+    <summary><span>More: one rule, many things (and why labels from the query matter)</span></summary>
+    <p>If the query returns several series (every freezer, every disk), Grafana makes one alert per series, each
+    with that series' labels. Lockdown treats each as its own alarm, identified by its labels, so "Disk 1 full" and
+    "Disk 2 full" can be acknowledged separately.</p>
+    <p>That also means a query label that changes all the time (a timestamp, a random ID) turns one problem into a
+    stream of new alarms. Drop such labels in the query with <code>sum by (entity) (…)</code> or similar.</p>
+  </details>
+</li>
+
+<li class="g-step" id="step-3">
+  <h2>Add the folder and labels</h2>
+  <p class="g-where">Section 3 · Add folder and labels</p>
+  <ul class="g-do">
+    <li>Choose a <b>Folder</b>, such as <code>Home</code> or <code>Network</code>. It's only for keeping rules tidy.</li>
+    <li>Press <b>Edit labels</b> and add <code>severity</code>. This is the one label Lockdown needs.</li>
+    <li>Add <code>route</code> if the alarm shouldn't go to the whole household.</li>
+  </ul>
+  <div class="g-example">
+    <p class="section">For the freezer</p>
+    <dl class="labels"><dt>severity</dt><dd>critical</dd><dt>route</dt><dd>home</dd></dl>
+  </div>
+  <details class="g-more" open>
+    <summary><span>More: choosing the level (<code>severity</code>)</span></summary>
+    <p>Without a <code>severity</code> label, Lockdown never sees the alert: it goes wherever your Grafana alerts
+    went before. Use one of these exact, lowercase values:</p>
+    <table class="g-levels">
+      <tbody>
+      <tr class="lvl1"><td><span class="dot"></span><code>info</code></td><td>Level 1 · recorded in history, never sent. "Backup finished."</td></tr>
+      <tr class="lvl2"><td><span class="dot lvl2"></span><code>notice</code></td><td>Level 2 · a quiet push. "NAS disk at 80%."</td></tr>
+      <tr class="lvl3"><td><span class="dot lvl3"></span><code>warning</code></td><td>Level 3 · a time-sensitive push and a desktop toast. "Fridge above 6 °C."</td></tr>
+      <tr class="lvl4"><td><span class="dot lvl4"></span><code>critical</code></td><td>Level 4 · a critical alert that sounds through silent mode and Focus, repeating until acknowledged; amber lights. "Water leak."</td></tr>
+      <tr class="lvl5"><td><span class="dot lvl5"></span><code>emergency</code></td><td>Level 5 · CODE RED on every screen and phone, every minute, for everyone. "Smoke."</td></tr>
+      </tbody>
+    </table>
+    <p class="muted small">A quick test: would you want to be woken for it? Then it's at least <code>critical</code>.
+    Is someone in danger? Only then <code>emergency</code>: Level 5 ignores quiet hours, Focus and routes, by design.</p>
+  </details>
+  <details class="g-more">
+    <summary><span>More: choosing a route (<code>route</code>)</span></summary>
+    <p>The route decides who hears first, who hears next, and how often it repeats. Leave it off and the alarm uses
+    <code>household</code>. These are the routes Grafana has now:</p>
+    <table>
+      <tbody>
+      {% for r in routes %}<tr><td><code>{{ r.name }}</code></td><td>{{ r.steps }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <p class="muted small">Change a route's steps in Grafana's notification policies; see them on the
+    <a href="/routes">Routes</a> page.</p>
+  </details>
+  <details class="g-more">
+    <summary><span>More: the other labels (<code>person</code>, <code>backup</code>, <code>kind</code>, <code>depends</code>)</span></summary>
+    <dl class="g-defs">
+      <dt><code>person</code></dt>
+      <dd>Whose alarm it is, for routes like <code>personal</code> and <code>with-backup</code>. Use a hub person's ID:
+        {% for (id, name) in people %}<code>{{ id }}</code> ({{ name }}){% if !loop.last %}, {% endif %}{% endfor %}{% if people.is_empty() %}<span class="muted">add people on the People page first</span>{% endif %}.</dd>
+      <dt><code>backup</code></dt>
+      <dd>Who hears next if <code>person</code> doesn't acknowledge, for <code>with-backup</code>. Also a person ID.</dd>
+      <dt><code>kind</code></dt>
+      <dd><code>condition</code> (the default) is a state that can be fixed, like a door left open: the alarm ends when
+        Grafana says it's resolved. <code>event</code> is something that happened, like "washer finished": it ends as soon
+        as someone acknowledges it.</dd>
+      <dt><code>depends</code></dt>
+      <dd>The name of a parent rule. While the parent is firing, this alarm stays quiet and is listed under it, so
+        "Internet down" doesn't come with ten "camera offline" alarms.</dd>
+    </dl>
+  </details>
+</li>
