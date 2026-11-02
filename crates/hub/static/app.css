@@ -75,7 +75,8 @@ code { overflow-wrap: anywhere; }
 .waiting .arow-state { color: var(--warn); }
 
 /* Drills: a solid yellow stamp, nothing like the hazard strip. */
-.drill, .tag.drill { display: inline-block; font: 700 .72rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; background: #f2c200; color: #111; padding: 4px 7px; border-radius: 2px; vertical-align: middle; }
+/* Drills: black and yellow, the classic "test" colors; readable on red, dark and light. */
+.drill, .tag.drill { display: inline-block; font: 700 .7rem/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; background: #111; color: #f2c200; border: 1px solid #f2c200; padding: 3px 6px; border-radius: 2px; vertical-align: .15em; }
 
 /* One alarm */
 .crumbs { font-size: .85rem; color: var(--muted); margin: 0 0 14px; }
@@ -186,8 +187,13 @@ body.code-red .top, body.code-red .brand, body.code-red .top nav a, body.code-re
 body.code-red .top nav a[aria-current] { border-bottom-color: #fff; }
 .redalert { background: var(--red); color: #fff; }
 .redalert a { color: #fff; }
-.redalert.loud { padding: 28px 16px 32px; text-align: center; border-bottom: 14px solid transparent;
-  border-image: repeating-linear-gradient(-45deg, #111 0 16px, var(--red) 16px 32px) 14; animation: ra-flash 1s steps(1) infinite; }
+/* The takeover: an emergency strobe (two quick flashes, then a pause)
+   over steady red, and hazard tape that keeps moving along the bottom. */
+.redalert.loud { position: relative; overflow: hidden; padding: 28px 16px 46px; text-align: center; }
+.redalert.loud > * { position: relative; z-index: 1; }
+.redalert.loud::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, #fff 0, rgba(255,255,255,.6) 35%, transparent 75%); opacity: 0; animation: ra-strobe 1.8s ease-out infinite; }
+.redalert.loud::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: repeating-linear-gradient(-45deg, #111 0 16px, var(--red) 16px 32px); animation: ra-tape 1.2s linear infinite; }
+.ra-drill { display: inline-block; margin: 4px 0 6px; font: 700 1rem/1 var(--mono); letter-spacing: .3em; text-transform: uppercase; background: #111; color: #f2c200; padding: 10px 18px; border: 2px solid #f2c200; }
 .ra-word { margin: 0 0 10px; font: 900 clamp(3rem, 12vw, 6.5rem)/.9 var(--display); text-transform: uppercase; letter-spacing: .02em; }
 .ra-item.big { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 20px; margin-top: 14px; }
 .ra-item.big .ra-title { font: 800 1.6rem/1.2 var(--display); }
@@ -198,5 +204,6 @@ body.code-red .top nav a[aria-current] { border-bottom-color: #fff; }
 .ra-tag { font: 800 .8rem/1 var(--display); text-transform: uppercase; letter-spacing: .14em; background: #fff; color: var(--red); padding: 4px 8px; border-radius: 2px; }
 .ra-item:not(.big) .ra-title { font-weight: 700; }
 .ra-note { font-size: .85rem; opacity: .85; }
-@keyframes ra-flash { 50% { background: var(--red-deep); } }
-@media (prefers-reduced-motion: reduce) { .redalert.loud { animation: none; } }
+@keyframes ra-strobe { 0%, 22%, 100% { opacity: 0; } 3%, 14% { opacity: .38; } 8% { opacity: 0; } }
+@keyframes ra-tape { to { background-position: 45.255px 0; } }
+@media (prefers-reduced-motion: reduce) { .redalert.loud::before, .redalert.loud::after { animation: none; } }

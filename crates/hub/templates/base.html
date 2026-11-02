@@ -26,11 +26,11 @@
 </header>
 {% if !l.code_red.is_empty() %}
 <section class="redalert{% if l.code_red_loud() %} loud{% endif %}" role="alert">
-  {% if l.code_red_loud() %}<p class="ra-word">Code red{% if l.code_red_drill() %} <span class="drill">Drill</span>{% endif %}</p>{% endif %}
+  {% if l.code_red_loud() %}<p class="ra-word">Code red</p>{% if l.code_red_drill() %}<p class="ra-drill">This is a drill</p>{% endif %}{% endif %}
   {% for r in l.code_red %}
   <div class="ra-item{% if !r.acked %} big{% endif %}">
     {% if !l.code_red_loud() %}<span class="ra-tag">Code red</span>{% endif %}
-    <a class="ra-title" href="/alarms/{{ r.id }}">{{ r.title }}</a>{% if r.drill %} <span class="drill">Drill</span>{% endif %}
+    <a class="ra-title" href="/alarms/{{ r.id }}">{{ r.title }}</a>{% if r.drill && !(l.code_red_loud() && l.code_red_drill()) %} <span class="drill">Drill</span>{% endif %}
     {% if r.acked %}<span class="ra-note">You acknowledged · until it's resolved</span>{% else %}<a class="button ra-ack" href="/alarms/{{ r.id }}/ack">Acknowledge</a>{% endif %}
   </div>
   {% endfor %}
