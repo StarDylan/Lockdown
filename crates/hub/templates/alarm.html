@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/">← Alarms</a></p>
+{% include "_card.html" %}
+<section class="card">
+  <h2>Timeline</h2>
+  <ol class="timeline">
+    {% for e in timeline %}
+    <li><time>{{ e.time }}</time>
+      {% if !e.who.is_empty() %}<strong>{{ e.who }}</strong> {% endif %}{{ e.text }}
+      {% if let Some(n) = e.note %}<blockquote>{{ n }}</blockquote>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+<details class="card">
+  <summary>Deliveries ({{ deliveries.len() }})</summary>
+  <table>
+    <thead><tr><th>Time</th><th>Person</th><th>Where</th><th>What</th><th>Result</th></tr></thead>
+    <tbody>
+    {% for d in deliveries %}
+    <tr><td>{{ d.time }}</td><td>{{ d.person }}</td><td>{{ d.channel }}</td><td>{{ d.kind }}</td>
+      <td>{% if d.ok %}<span class="ok">sent</span>{% else %}<span class="error">failed</span> {{ d.error }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>
+<details class="card">
+  <summary>Labels</summary>
+  <dl class="labels">{% for (k, v) in labels %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+</details>
+{% endblock %}

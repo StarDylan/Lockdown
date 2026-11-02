@@ -126,8 +126,6 @@ impl FromStr for AlarmState {
 pub struct AgentPresence {
     /// Input in the last 5 minutes and the screen unlocked.
     pub in_use: bool,
-    pub mic_active: bool,
-    pub camera_active: bool,
 }
 
 /// One alarm as the agent shows it.

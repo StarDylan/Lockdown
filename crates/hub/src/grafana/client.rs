@@ -1,118 +1,6 @@
-//! Grafana: the webhook the hub receives, and the HTTP API the hub calls.
+//! The HTTP client for Grafana's provisioning and Alertmanager APIs.
 
-use anyhow::{bail, Context, Result};
-use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
-
-pub type Labels = BTreeMap<String, String>;
-
-/// Grafana's webhook contact point body (only the fields the hub uses).
-#[derive(Debug, Clone, Deserialize)]
-pub struct WebhookPayload {
-    #[serde(default)]
-    pub alerts: Vec<WebhookAlert>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WebhookAlert {
-    pub status: String,
-    #[serde(default)]
-    pub labels: Labels,
-    #[serde(default)]
-    pub annotations: Labels,
-    #[serde(default)]
-    pub fingerprint: Option<String>,
-}
-
-/// One alert from `/api/alertmanager/grafana/api/v2/alerts`.
-#[derive(Debug, Clone, Deserialize)]
-pub struct ActiveAlert {
-    #[serde(default)]
-    pub labels: Labels,
-    #[serde(default)]
-    pub annotations: Labels,
-    #[serde(default)]
-    pub fingerprint: Option<String>,
-    #[serde(default)]
-    pub status: ActiveAlertStatus,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ActiveAlertStatus {
-    #[serde(default)]
-    pub state: String,
-    #[serde(default)]
-    pub silenced_by: Vec<String>,
-    #[serde(default)]
-    #[allow(dead_code)]
-    pub inhibited_by: Vec<String>,
-}
-
-impl ActiveAlertStatus {
-    pub fn silenced(&self) -> bool {
-        !self.silenced_by.is_empty()
-    }
-    /// Suppressed without a silence: a mute timing (quiet hours) or inhibition.
-    pub fn muted(&self) -> bool {
-        self.state == "suppressed" && !self.silenced()
-    }
-}
-
-/// Labels that identify the alert series. Grafana's internal `__…__`
-/// labels are left out because the webhook and the alerts API don't agree
-/// on them.
-pub fn public_labels(labels: &Labels) -> Labels {
-    labels
-        .iter()
-        .filter(|(k, _)| !k.starts_with("__"))
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect()
-}
-
-/// A stable key for an alert series, the same from the webhook and from
-/// the active alerts API.
-pub fn label_key(labels: &Labels) -> String {
-    let mut h = Sha256::new();
-    for (k, v) in public_labels(labels) {
-        h.update(k.as_bytes());
-        h.update([0]);
-        h.update(v.as_bytes());
-        h.update([0]);
-    }
-    hex::encode(&h.finalize()[..12])
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct ContactPoint {
-    pub uid: String,
-    pub name: String,
-    pub url: String,
-    pub bearer: String,
-}
-
-/// What the engine and the sync code need from Grafana; faked in tests.
-#[async_trait]
-pub trait GrafanaOps: Send + Sync {
-    async fn policy_tree(&self) -> Result<Value>;
-    async fn put_policy_tree(&self, tree: &Value) -> Result<()>;
-    /// Creates or updates a webhook contact point. Returns its uid.
-    async fn upsert_contact_point(&self, cp: &ContactPoint) -> Result<String>;
-    async fn active_alerts(&self) -> Result<Vec<ActiveAlert>>;
-    /// Returns the silence id.
-    async fn create_silence(
-        &self,
-        labels: &Labels,
-        ends_at_ms: i64,
-        comment: &str,
-    ) -> Result<String>;
-    async fn delete_silence(&self, id: &str) -> Result<()>;
-    async fn annotate(&self, at_ms: i64, text: &str, tags: &[&str]) -> Result<()>;
-}
+use super::*;
 
 pub struct GrafanaClient {
     base: String,
@@ -223,6 +111,18 @@ impl GrafanaOps for GrafanaClient {
         Ok(cp.uid.clone())
     }
 
+    async fn delete_contact_point(&self, uid: &str) -> Result<()> {
+        Self::send(
+            self.req(
+                reqwest::Method::DELETE,
+                &format!("/api/v1/provisioning/contact-points/{uid}"),
+            ),
+            "delete contact point",
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn active_alerts(&self) -> Result<Vec<ActiveAlert>> {
         let r = Self::send(
             self.req(
@@ -292,54 +192,5 @@ impl GrafanaOps for GrafanaClient {
         )
         .await?;
         Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn label_key_ignores_internal_labels_and_order() {
-        let mut a = Labels::new();
-        a.insert("alertname".into(), "Fridge too warm".into());
-        a.insert("severity".into(), "warning".into());
-        let mut b = a.clone();
-        b.insert("__alert_rule_uid__".into(), "abc".into());
-        assert_eq!(label_key(&a), label_key(&b));
-        b.insert("room".into(), "kitchen".into());
-        assert_ne!(label_key(&a), label_key(&b));
-    }
-
-    #[test]
-    fn parses_a_grafana_webhook() {
-        let body = r#"{
-          "receiver": "Lockdown: Everyone", "status": "firing", "orgId": 1,
-          "alerts": [{
-            "status": "firing",
-            "labels": {"alertname": "Smoke in the kitchen", "severity": "emergency", "grafana_folder": "Home"},
-            "annotations": {"summary": "Kitchen smoke detector"},
-            "startsAt": "2026-11-02T17:31:15-08:00", "endsAt": "0001-01-01T00:00:00Z",
-            "generatorURL": "http://grafana/alerting/grafana/x/view",
-            "fingerprint": "5b3c1d8e2f7a9c40", "values": {"A": 1}
-          }],
-          "groupLabels": {}, "commonLabels": {}, "commonAnnotations": {},
-          "externalURL": "http://grafana/", "version": "1", "groupKey": "{}:{}",
-          "truncatedAlerts": 0, "title": "[FIRING:1]", "state": "alerting", "message": ""
-        }"#;
-        let p: WebhookPayload = serde_json::from_str(body).unwrap();
-        assert_eq!(p.alerts.len(), 1);
-        assert_eq!(p.alerts[0].labels["severity"], "emergency");
-        assert_eq!(p.alerts[0].fingerprint.as_deref(), Some("5b3c1d8e2f7a9c40"));
-    }
-
-    #[test]
-    fn active_alert_states() {
-        let a: ActiveAlert = serde_json::from_str(
-            r#"{"labels":{"alertname":"x"},"status":{"state":"suppressed","silencedBy":[],"inhibitedBy":[]}}"#,
-        )
-        .unwrap();
-        assert!(a.status.muted());
-        assert!(!a.status.silenced());
     }
 }

@@ -53,7 +53,7 @@ Each kind of setting is edited in exactly one place.
 - Mosquitto is on the internal Docker network only (D9).
 - The hub publishes one port, bound to the LAN and Tailscale. It serves the web page and the agent WebSocket.
 - The agent ↔ Stream Deck connection is localhost-only, protected by a key file that only the user can read.
-- Hub page users sign in. Agents authenticate with a device token they get through pairing (P11).
+- Hub page users sign in with Dylan's OIDC provider (D46); members of `lockdown-admin` are admins (D49). Agents sign in the same way, then use a long-lived device token of their own (D47).
 - The compose file (`compose.sample.yml` is the sample, D38) holds only connection details and secrets: MQTT URL and credentials, the Grafana URL and service-account token, and the HA URL and long-lived token.
 
 ## Grafana integration details
@@ -62,7 +62,7 @@ Each kind of setting is edited in exactly one place.
 - **Silences**: the hub creates one on All clear and removes it on Reopen.
 - **Annotations**: the hub marks fired, acked and resolved on dashboards.
 - **Active alerts** (`/api/alertmanager/grafana/api/v2/alerts`): the hub reconciles on startup and every 30 s, so a missed webhook never loses an alarm.
-- **Presence as metrics**: the hub exposes `/metrics` (e.g. `lockdown_presence_in_meeting{person}`, `lockdown_presence_mic_active{person}`, `lockdown_hub_up`) for rules like "missed meeting". VictoriaMetrics, which already holds the HA data Grafana reads, scrapes it (D40; `install.md`).
+- **Metrics**: `/metrics` has only the hub heartbeat and alarm counts, scraped by VictoriaMetrics (D40). Presence isn't a hub metric: it comes from HA, and the agents' computer signals are published to HA over MQTT (D48).
 - **Scope in the policy tree**: the hub's routes sit under one policy matching the Lockdown `severity` values (P15), so Dylan's other alert rules are untouched.
 
 ## Home Assistant integration details

@@ -15,7 +15,6 @@ pub enum Field {
     Home,
     Awake,
     InMeeting,
-    MicActive,
 }
 
 impl Field {
@@ -24,28 +23,16 @@ impl Field {
             Field::Home => "home",
             Field::Awake => "awake",
             Field::InMeeting => "in_meeting",
-            Field::MicActive => "mic_active",
         }
     }
     pub fn parse(s: &str) -> Option<Field> {
-        [
-            Field::Home,
-            Field::Awake,
-            Field::InMeeting,
-            Field::MicActive,
-        ]
-        .into_iter()
-        .find(|f| f.as_str() == s)
+        [Field::Home, Field::Awake, Field::InMeeting]
+            .into_iter()
+            .find(|f| f.as_str() == s)
     }
 }
 
-type PresenceTuple = (
-    String,
-    Option<bool>,
-    Option<bool>,
-    Option<bool>,
-    Option<bool>,
-);
+type PresenceTuple = (String, Option<bool>, Option<bool>, Option<bool>);
 
 #[derive(Default)]
 pub struct PresenceStore {
@@ -57,26 +44,24 @@ fn slot(p: &mut Presence, f: Field) -> &mut Option<bool> {
         Field::Home => &mut p.home,
         Field::Awake => &mut p.awake,
         Field::InMeeting => &mut p.in_meeting,
-        Field::MicActive => &mut p.mic_active,
     }
 }
 
 impl PresenceStore {
     pub async fn load(pool: &SqlitePool) -> Result<Self> {
         let rows: Vec<PresenceTuple> =
-            sqlx::query_as("SELECT person_id, home, awake, in_meeting, mic_active FROM presence")
+            sqlx::query_as("SELECT person_id, home, awake, in_meeting FROM presence")
                 .fetch_all(pool)
                 .await?;
         let current = rows
             .into_iter()
-            .map(|(id, home, awake, in_meeting, mic_active)| {
+            .map(|(id, home, awake, in_meeting)| {
                 (
                     id,
                     Presence {
                         home,
                         awake,
                         in_meeting,
-                        mic_active,
                     },
                 )
             })
@@ -124,17 +109,16 @@ impl PresenceStore {
             return Ok(false);
         };
         sqlx::query(
-            "INSERT INTO presence (person_id, home, awake, in_meeting, mic_active, free, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)
+            "INSERT INTO presence (person_id, home, awake, in_meeting, free, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?)
              ON CONFLICT(person_id) DO UPDATE SET home = excluded.home, awake = excluded.awake,
-                in_meeting = excluded.in_meeting, mic_active = excluded.mic_active,
+                in_meeting = excluded.in_meeting,
                 free = excluded.free, updated_at = excluded.updated_at",
         )
         .bind(person)
         .bind(p.home)
         .bind(p.awake)
         .bind(p.in_meeting)
-        .bind(p.mic_active)
         .bind(p.is_free())
         .bind(now)
         .execute(pool)

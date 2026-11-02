@@ -30,7 +30,7 @@ Set with the Grafana rule label `severity`.
 | Block | Options | Where |
 |---|---|---|
 | **Audience** | a named person · the person on the alarm (`$person`) · their backup (`$backup`) · a role (e.g. admin) · everyone | Chain |
-| **Presence filter** | `home` · `away` · `at a computer` (input in the last 5 min and screen unlocked) · `awake` (iPhone not in Sleep focus) · `free` (not in a meeting: calendar + mic/camera) · none | Chain |
+| **Presence filter** | `home` · `away` · `at a computer` (input in the last 5 min and screen unlocked) · `awake` (by the person's awake entity in HA) · `free` (not in a meeting, by the person's meeting entity in HA) · none | Chain |
 | **Channel** | `desktop` · `phone` · `all devices` · `where you are` (the computer being used, otherwise the phone) | Chain |
 | **Fallback** | An ordered list of targets (audience + filter + channel). **The first target that matches anyone wins.** If none match: `wait` until someone does, `skip`, or `everyone` | Chain |
 | **Steps and timing** | Step delay, repeat interval, quiet hours (mute timings), active hours | Grafana policy |

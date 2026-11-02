@@ -1,0 +1,17 @@
+{% extends "bare.html" %}
+{% block title %}Sign in · Lockdown{% endblock %}
+{% block content %}
+<section class="card">
+{% if !configured %}
+  <h2>Sign-in isn't set up yet</h2>
+  <p>Lockdown signs people in with your OIDC provider. Add a client there, then set
+  <code>OIDC_ISSUER</code>, <code>OIDC_CLIENT_ID</code> and <code>OIDC_CLIENT_SECRET</code>
+  in the compose file and restart the hub.</p>
+  <p>Redirect URI for the client: <code>{{ redirect_uri }}</code></p>
+{% else %}
+  {% if signed_out %}<h2>You're signed out</h2>{% else %}<h2>Sign in</h2>{% endif %}
+  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
+  <p><a class="button primary" href="/sign-in?go=1&amp;signed_out=1&amp;next={{ next|urlencode }}">Sign in</a></p>
+{% endif %}
+</section>
+{% endblock %}

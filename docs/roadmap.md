@@ -22,23 +22,26 @@ docs/                      # all docs (D37)
 - [x] Escalation engine with hub-side timers persisted in SQLite (P6), safety rules, Follow and settle, ack timeout, snooze, raise, `depends`, `kind=event`.
 - [x] HA WebSocket: presence, Focus, calendars; iPhone pushes with Acknowledge / Ack with note; action events; people imported from HA (P17).
 - [x] MQTT: discovery entities, retained `lockdown/state`, last-will, drill switch.
-- [x] `/metrics`, drill endpoint, Phase 1 JSON API and read-only page (P19).
+- [x] `/metrics` and drills.
 - [x] Tests: the safety rules, and engine scenarios for stories 1, 4, 5, 6, 7, 8 and 9, plus reconciliation, restarts, Mark as triggered, snooze, Reopen and `depends`.
 - [ ] Quiet hours for hub-run steps and repeats: read the policies' mute timings and hold below-Level-4 deliveries while one is active (P22).
 - [ ] Run against the real Grafana 13.0.2 and Home Assistant, and work through "Things to verify" below.
 - **Done when:** user stories 1, 5, 6, 7, 8 (phone + lights parts), 9 and 12 work end to end against the real Grafana and HA, and the safety rules have tests.
 
-## Phase 2: hub web page
-- [ ] Sign-in, roles, sessions.
-- [ ] Alarms (live), alarm detail and timeline, confirmation sheets for every action (`alarm-lifecycle.md`), history.
-- [ ] Chain builder with live preview, save and sync, test, duplicate.
-- [ ] People, devices and pairing codes, audit log, settings.
+## Phase 2: hub web page (built, D44)
+- [x] OIDC sign-in (D46), admin from the `lockdown-admin` group (D49), sessions, first-sign-in linking (P28).
+- [x] Alarms (live), alarm detail and timeline, confirmation sheets for every action (`alarm-lifecycle.md`), history.
+- [x] Chain builder with live preview, save and sync, test, duplicate, delete.
+- [x] Routes page (steps from Grafana; raise and ack timeout set here).
+- [x] People with any-entity presence pickers that show what each entity says now (D45), test push; audit log; settings with connection status and drills.
+- [ ] Devices: list and revoke desktop agents (with Phase 3, D47).
+- [ ] Try it against the real OIDC provider, Grafana and HA.
 - **Done when:** every action in `alarm-lifecycle.md` works from the page with notes recorded, and a custom chain built in the page appears and works in Grafana's policy editor.
 
 ## Phase 3: desktop agent (macOS + Windows)
-- [ ] Pairing, WebSocket, reconnect with growing gaps, sleep and wake handling.
+- [ ] Sign-in through OIDC in the system browser, then a long-lived device token from the hub (D47); WebSocket, reconnect with growing gaps, sleep and wake handling.
 - [ ] Toast, hazard popup, CODE RED takeover, frame and bar (Windows AppBar, macOS floating bar or pill), action sheets, tray list, settings.
-- [ ] Presence reporting (idle, lock, mic/camera), sent only on change.
+- [ ] Computer signals only (D48): agent online, someone using it (idle and lock), which alarms it's showing; sent only on change, and published by the hub to HA over MQTT discovery (e.g. `binary_sensor.lockdown_dylans_mac_in_use`).
 - [ ] Local socket for the Stream Deck.
 - [ ] Resource-budget check by hand on the Mac and the Windows PC (the agents don't run in CI, D43).
 - **Done when:** all 12 user stories pass, including stories 2 and 3 (presence-driven), and the agent stays within budget on both computers.
@@ -52,7 +55,8 @@ docs/                      # all docs (D37)
 - [ ] Nightly backup, retention pruning, install docs. (`install.md` covers Phase 1.)
 
 ## Open questions for Dylan
-1. Confirm the **Proposed** items in `decisions.md`, especially P6 (hub-side timers), P7 (HA WebSocket API) and the new P15 (the Lockdown policy matches on `severity`) and P18 ("awake" means no Focus is on).
+1. **Missed meeting (story 2)** used the microphone, which D48 drops. Proposed replacement: "a meeting is in progress and Dylan's computer has been idle for 2 minutes", from the calendar entity and the agent's "in use" entity in HA. Is that right, or should story 2 go?
+2. Confirm the **Proposed** items in `decisions.md`, especially P6 (hub-side timers), P7 (HA WebSocket API) and the new P15 (the Lockdown policy matches on `severity`) and P18 ("awake" means no Focus is on).
 
 Answered when Phase 1 started (D37–D42): Docker names and the Mosquitto login are Dylan's to set, with a sample compose file in the repo; images go through Woodpecker CI; HA data reaches Grafana through VictoriaMetrics, which also scrapes the hub; Grafana is 13.0.2; work meetings are in a Google Calendar handled by HA. Later (D43): the desktop agents don't run in CI.
 

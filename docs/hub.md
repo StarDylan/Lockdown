@@ -7,66 +7,53 @@ A single Rust binary in a Docker container (P1), with a `/data` volume for SQLit
 |---|---|---|
 | `POST /hooks/grafana/<chain-slug>` | Grafana → hub | Webhook contact point for each chain: alarm fired or resolved, plus labels |
 | Grafana HTTP API (service-account token) | hub → Grafana | Read the policy tree; provision chains as contact points and the ready-made routes; create and remove silences; annotations; list active alerts |
-| HA WebSocket API (long-lived token) | hub ↔ HA | Presence, Focus and calendars in; pushes out; notification-action events in (P7) |
+| HA WebSocket API (long-lived token) | hub ↔ HA | Every entity's state in (for presence and the People page's pickers); pushes out; notification-action events in (P7, D45) |
 | MQTT | hub ↔ Mosquitto | Discovery entities, retained `lockdown/state`, last-will `lockdown/status`; the drill switch's commands come back on `lockdown/drill_mode/set` |
 | `GET /ws/agent` | agent ↔ hub | One WebSocket per computer: alarms and actions pushed down; presence changes and actions sent up (Phase 3; message types are in `crates/protocol`) |
-| `/` (HTML + htmx + SSE) | browser | The hub web page |
-| `GET /metrics` | scraper | Presence and hub health for Grafana rules |
+| `/` (server-rendered HTML + SSE) | browser | The hub web page, behind OIDC sign-in (D44, D46) |
+| `GET /metrics` | VictoriaMetrics | Hub heartbeat and alarm counts (no presence, D48) |
 | Drill | hub page | "Test alarm" at a chosen level, always labelled as a drill |
 | `GET /healthz` | Docker | Health check (the image runs `lockdown-hub healthcheck`) |
-| `/api/…` (admin token) | scripts, until Phase 2 | Phase 1 API, below (P19) |
 
 Grafana's webhooks carry a bearer secret the hub generates and writes into each contact point; other callers get 401.
 
 ## Environment and commands
-Only connection details and secrets (D7); every variable is listed in `install.md`: `LOCKDOWN_HUB_URL`, `LOCKDOWN_PUBLIC_URL`, `GRAFANA_URL`/`GRAFANA_TOKEN`, `HA_URL`/`HA_TOKEN`, `MQTT_URL` (+ `MQTT_USERNAME`/`MQTT_PASSWORD`), `TZ`, `LOCKDOWN_LISTEN`, `LOCKDOWN_DATA`, `RUST_LOG`. Anything not configured is logged and skipped, so the hub still starts.
+Only connection details and secrets (D7); every variable is listed in `install.md`: `LOCKDOWN_HUB_URL`, `LOCKDOWN_PUBLIC_URL`, `GRAFANA_URL`/`GRAFANA_TOKEN`, `HA_URL`/`HA_TOKEN`, `MQTT_URL` (+ `MQTT_USERNAME`/`MQTT_PASSWORD`), `OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_CLIENT_SECRET`, `LOCKDOWN_ADMIN_GROUP`, `OIDC_GROUPS_CLAIM`, `TZ`, `LOCKDOWN_LISTEN`, `LOCKDOWN_DATA`, `RUST_LOG`. Anything not configured is logged and skipped, so the hub still starts.
 
 | Command | Does |
 |---|---|
 | `lockdown-hub` / `lockdown-hub serve` | Runs the hub |
-| `lockdown-hub token` | Prints the Phase 1 API token |
 | `lockdown-hub healthcheck` | Exits 0 if `/healthz` answers (the image has no shell or curl) |
 
-## Phase 1 API (P19)
-Every call needs `Authorization: Bearer <token>`. Phase 2's sign-in replaces the token.
+There's no API for people to call: everything is done on the hub page (D44).
 
-| Call | Does |
-|---|---|
-| `GET /api/alarms` | Active and recent alarms |
-| `GET /api/alarms/<id>` | One alarm with its acks, timeline events and deliveries |
-| `POST /api/alarms/<id>/actions` | `{"person": "sam", "action": "ack", "note": "…"}`. Actions: `ack`, `unack`, `snooze` (`until`, Unix ms), `escalate_now`, `all_clear` (`reason`: `Fixed`, `FalseAlarm`, `PlannedWork`, `Duplicate`, `Other`; `details`), `reopen`, `note` |
-| `POST /api/drill` | `{"level": "critical", "route": "household"}` |
-| `GET /api/people`, `PUT /api/people/<id>` | People with their current presence; create or change one |
-| `GET /api/chains`, `PUT /api/chains/<slug>` | Chains; save one and sync its Grafana contact point |
-| `POST /api/chains/<slug>/preview` | Who the chain would reach right now: `{"level": "warning", "person": "dylan"}` |
-| `POST /api/sync` | Sync contact points, re-read the policy tree and reconcile now |
-
-The read-only page at `/` lists active and recent alarms, and `/alarms/<id>` (the link in every push) shows the timeline.
-
-## Hub web page (D33)
-Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPhone home screen). Server-rendered, with live updates.
+## Hub web page (D33, D44)
+Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPhone home screen). Server-rendered with askama templates and a little plain JavaScript (P27); pages that show alarms reload themselves when alarm state changes (SSE on `/live`). Every time shown is 12-hour AM/PM.
 
 | Page | What it does |
 |---|---|
-| **Alarms** | Active alarms with live updates: level, route and current step, ack status per person, how long it's been active, action buttons (opening confirmation sheets). Summary chips by level, plus "waiting" for chains that are holding an alarm |
-| **Alarm detail** | Full timeline (`alarm-lifecycle.md`), every delivery, and notes |
-| **History** | Past alarms, filterable by alarm, person and level. Time to ack, time to resolve, and which alarms fire most often |
-| **Chains** | The **chain builder**: dropdowns for audience, presence filter and channel; add or reorder fallbacks; choose what happens if nobody matches. A **live preview of who it would reach right now**. "Save and sync" creates or updates the Grafana contact point. "Send a test". "Duplicate" |
-| **People** | Name, HA person entity, iPhone notify service, roles (admin/member), login |
-| **Devices** | Paired agents: owner, last seen, version, whether a Stream Deck is attached. Generate a pairing code; revoke a device |
+| **Alarms** `/` | Active alarms: level, drill tag, state, route and current step, each notified person's ack, how long it's been active, action buttons. Chips count alarms by level, plus "waiting" for chains holding an alarm |
+| **Alarm** `/alarms/<id>` | The card, the full timeline (`alarm-lifecycle.md`), every delivery with its result, and the labels. iPhone pushes link here |
+| **Confirmation sheet** `/alarms/<id>/<action>` | Says exactly what will happen ("Step 2 (Whoever's home, due at 2:24 AM) is cancelled. Sam keeps getting repeats…"), takes a note (or the required reason for All clear, or the snooze length). Enter confirms, Esc cancels |
+| **History** | Past alarms filtered by level, person and period, with time to ack, time to resolve, how each ended, and which alarms fire most often |
+| **Chains** | The chain builder: audience, filter and device per target; add, remove and reorder fallbacks; what happens if nobody matches; a preview of who it would reach right now at a chosen level, `$person` and `$backup`. "Save and sync" updates the Grafana contact point. Duplicate, "Send a test" (a drill through this chain alone) and Delete (if no route uses it) |
+| **Routes** | Each route's steps as read from Grafana (when, chain, repeat), plus the hub-side settings Grafana can't hold: raise the level at a step, and the ack timeout (P20) |
+| **People** | Everyone, their phone's notify service, and what their Home Assistant entities say right now. The person page picks **any** HA entity for home, awake and in-a-meeting, and which states count as "yes", showing the entity's current state and the result as you type (D45). "Send a test push" |
+| **Settings** | Connection status for Home Assistant, MQTT and Grafana; "Sync with Grafana now"; start a drill at any level and route; desktop computers (Phase 3) |
 | **Audit log** | Who changed what, and when |
-| **Settings** | History retention (1 year by default), presence thresholds, drill |
 
-Sign-in (P11): a password per person with "remember this device". Everyone can act on alarms; only admins can edit chains, people, devices and settings.
+**Sign-in (D46, D49):** "Sign in" goes to Dylan's OIDC provider (authorization code flow with PKCE). Anyone the provider signs in may use the hub. The first time, the hub links the provider's account to a hub person: automatically when the account's username, name or email matches exactly one person nobody has signed in as, otherwise it asks "Which person are you?" (or adds them as a new person) (P28). Members of the provider's `lockdown-admin` group (`LOCKDOWN_ADMIN_GROUP`) are admins, re-read at every sign-in. Everyone can act on alarms; only admins can edit chains, routes, other people and settings, and people can edit their own presence entities. Sessions last a year (P29).
+
+**Desktop agents (D47, Phase 3):** an agent signs in through the same provider in the system browser, then gets its own long-lived device token from the hub, stored in the `devices` table (only its hash). The Devices section of Settings will list and revoke them.
 
 ## SQLite schema (D34)
 `crates/hub/migrations/`. Times are Unix milliseconds.
 
 | Table | Key columns |
 |---|---|
-| `people` | id (matches the `person` label), name, ha_person_entity, ha_notify_service, ha_awake_entity (on = a Focus is on), ha_calendar_entity (on = in a meeting), roles, password_hash |
+| `people` | id (matches the `person` label), name, ha_person_entity (the HA person it was imported from), ha_notify_service, ha_home_entity + home_states, ha_awake_entity + awake_states, ha_calendar_entity + meeting_states (any entity, and the comma-separated states that mean yes, D45), roles (from the OIDC group at sign-in), oidc_subject (the provider's `sub`, set at first sign-in) |
 | `devices` | id, person_id, kind (`agent`), name, os, token_hash, paired_at, last_seen_at, version, has_stream_deck |
-| `presence` | person_id, home, at_computer, awake, free, in_meeting, mic_active, updated_at (current state; NULL = unknown) |
+| `presence` | person_id, home, at_computer, awake, free, in_meeting, updated_at (current state; NULL = unknown) |
 | `presence_log` | person_id, field, value, at (changes) |
 | `chains` | id, slug, name, targets_json, if_nobody, grafana_contact_point_uid, synced_at, builtin |
 | `route_settings` | route, ack_timeout_minutes, raises_json (`{"3": 4}`: step 3 raises to Level 4) (P20) |
@@ -75,8 +62,9 @@ Sign-in (P11): a password per person with "remember this device". Everyone can a
 | `alarm_events` | id, alarm_id, at, actor_person_id (null if automatic), device_id, action (`triggered`, `step`, `ack`, `unack`, `snooze`, `escalate`, `raise`, `all_clear`, `reopen`, `note`, `resolved`, `rerouted`), reason, note, data_json |
 | `deliveries` | id, alarm_id, person_id, device_id, channel (`phone`/`desktop`), step, level, kind (`push`/`desktop`/`repeat`/`all_clear`), sent_at, outcome, error |
 | `timers` | id, alarm_id, kind (`step`/`repeat`/`snooze_end`/`ack_timeout`/`follow`), step, due_at, data_json: the persisted escalation schedule |
+| `sessions` | token_hash, person_id, created_at, expires_at (sign-in cookies; only the hash is stored) |
 | `audit_log` | id, at, person_id, entity, entity_id, change_json |
-| `settings` | key, value (includes the webhook secret and API token) |
+| `settings` | key, value (includes the webhook secret) |
 
 Migrations use `sqlx`. A nightly `VACUUM INTO` writes a backup copy into `/data/backups`, and retention pruning runs daily (both Phase 5).
 

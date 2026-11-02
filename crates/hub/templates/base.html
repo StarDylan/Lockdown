@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+<title>{{ l.title }} · Lockdown</title>
+</head>
+<body{% if l.live %} data-live{% endif %}>
+<header class="top">
+  <a class="brand" href="/">Lockdown</a>
+  <nav>
+    <a href="/"{% if l.nav == "alarms" %} aria-current="page"{% endif %}>Alarms</a>
+    <a href="/history"{% if l.nav == "history" %} aria-current="page"{% endif %}>History</a>
+    <a href="/chains"{% if l.nav == "chains" %} aria-current="page"{% endif %}>Chains</a>
+    <a href="/routes"{% if l.nav == "routes" %} aria-current="page"{% endif %}>Routes</a>
+    <a href="/people"{% if l.nav == "people" %} aria-current="page"{% endif %}>People</a>
+    <a href="/settings"{% if l.nav == "settings" %} aria-current="page"{% endif %}>Settings</a>
+  </nav>
+  <form method="post" action="/sign-out" class="me">
+    <span>{{ l.user_name }}{% if l.is_admin %} · admin{% endif %}</span>
+    <button class="link">Sign out</button>
+  </form>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -21,6 +21,14 @@ pub struct Sync {
     /// How Grafana reaches the hub, e.g. `http://lockdown-hub:8080`.
     pub hub_url: String,
     pub webhook_secret: String,
+    /// The last round with Grafana, for the Settings page.
+    pub status: std::sync::Mutex<SyncStatus>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct SyncStatus {
+    pub last_ok: Option<crate::time::Millis>,
+    pub last_error: Option<(crate::time::Millis, String)>,
 }
 
 impl Sync {
@@ -42,6 +50,12 @@ impl Sync {
         let uid = self.grafana.upsert_contact_point(&cp).await?;
         db::mark_chain_synced(&self.engine.db, &c.slug, &uid, self.engine.clock.now()).await?;
         Ok(())
+    }
+
+    pub async fn delete_chain(&self, slug: &str) -> Result<()> {
+        self.grafana
+            .delete_contact_point(&contact_point_uid(slug))
+            .await
     }
 
     /// Adds the ready-made routes to Grafana's policy tree once. After that
@@ -89,7 +103,10 @@ impl Sync {
             if !setup_done {
                 match self.setup().await {
                     Ok(()) => setup_done = true,
-                    Err(e) => tracing::warn!("Grafana setup: {e:#} (retrying in 30 s)"),
+                    Err(e) => {
+                        tracing::warn!("Grafana setup: {e:#} (retrying in 30 s)");
+                        self.record(Some(format!("{e:#}")));
+                    }
                 }
             }
             if setup_done && tick % 2 == 0 {
@@ -97,11 +114,25 @@ impl Sync {
                     tracing::warn!("reading Grafana's policy tree: {e:#}");
                 }
             }
-            if let Err(e) = self.reconcile().await {
-                tracing::warn!("reconciling with Grafana: {e:#}");
+            match self.reconcile().await {
+                Ok(()) if setup_done => self.record(None),
+                Ok(()) => {}
+                Err(e) => {
+                    tracing::warn!("reconciling with Grafana: {e:#}");
+                    self.record(Some(format!("{e:#}")));
+                }
             }
             tick += 1;
             tokio::time::sleep(Duration::from_secs(30)).await;
+        }
+    }
+
+    pub fn record(&self, error: Option<String>) {
+        let now = self.engine.clock.now();
+        let mut s = self.status.lock().unwrap();
+        match error {
+            None => s.last_ok = Some(now),
+            Some(e) => s.last_error = Some((now, e)),
         }
     }
 

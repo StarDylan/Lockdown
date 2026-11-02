@@ -6,7 +6,6 @@ mod defaults;
 mod engine;
 mod grafana;
 mod ha;
-mod http;
 mod metrics;
 mod mqtt;
 mod notify;
@@ -15,6 +14,7 @@ mod presence;
 mod routing;
 mod sync;
 mod time;
+mod web;
 
 #[cfg(test)]
 mod engine_tests;
@@ -37,6 +37,7 @@ struct Config {
     grafana: Option<(String, String)>,
     ha: Option<(String, String)>,
     mqtt: Option<mqtt::MqttConfig>,
+    oidc: Option<web::OidcConfig>,
 }
 
 fn env(key: &str) -> Option<String> {
@@ -68,6 +69,26 @@ impl Config {
             hub_url,
             grafana: both("GRAFANA_URL", "GRAFANA_TOKEN")?,
             ha: both("HA_URL", "HA_TOKEN")?,
+            oidc: match (
+                env("OIDC_ISSUER"),
+                env("OIDC_CLIENT_ID"),
+                env("OIDC_CLIENT_SECRET"),
+            ) {
+                (Some(issuer), Some(client_id), Some(client_secret)) => Some(web::OidcConfig {
+                    issuer,
+                    client_id,
+                    client_secret,
+                    admin_group: env("LOCKDOWN_ADMIN_GROUP")
+                        .unwrap_or_else(|| "lockdown-admin".into()),
+                    groups_claim: env("OIDC_GROUPS_CLAIM").unwrap_or_else(|| "groups".into()),
+                }),
+                (None, None, None) => None,
+                _ => {
+                    return Err(anyhow!(
+                        "set OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET together"
+                    ))
+                }
+            },
             mqtt: env("MQTT_URL").map(|url| mqtt::MqttConfig {
                 url,
                 username: env("MQTT_USERNAME"),
@@ -89,6 +110,9 @@ impl GrafanaOps for NoGrafana {
         Err(anyhow!("GRAFANA_URL is not set"))
     }
     async fn upsert_contact_point(&self, _: &ContactPoint) -> Result<String> {
+        Err(anyhow!("GRAFANA_URL is not set"))
+    }
+    async fn delete_contact_point(&self, _: &str) -> Result<()> {
         Err(anyhow!("GRAFANA_URL is not set"))
     }
     async fn active_alerts(&self) -> Result<Vec<ActiveAlert>> {
@@ -114,7 +138,6 @@ async fn open_db(cfg: &Config) -> Result<sqlx::SqlitePool> {
 async fn serve(cfg: Config) -> Result<()> {
     let pool = open_db(&cfg).await?;
     let webhook_secret = db::secret(&pool, "webhook_secret").await?;
-    let api_token = db::secret(&pool, "api_token").await?;
 
     let grafana: Arc<dyn GrafanaOps> = match &cfg.grafana {
         Some((url, token)) => Arc::new(GrafanaClient::new(url, token)?),
@@ -125,17 +148,21 @@ async fn serve(cfg: Config) -> Result<()> {
             Arc::new(NoGrafana)
         }
     };
-    let (notifier, ha_conn) = match &cfg.ha {
+    let (notifier, ha_conn, ha_cache) = match &cfg.ha {
         Some((url, token)) => {
-            let (n, c) = ha::channel(url, token)?;
-            (n, Some(c))
+            let (n, c, cache) = ha::channel(url, token)?;
+            cache
+                .configured
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+            (n, Some(c), cache)
         }
         None => {
             tracing::warn!("HA_URL/HA_TOKEN not set: no presence and no iPhone pushes");
-            let (n, _c) = ha::channel("http://unset", "")?;
-            (n, None)
+            let (n, _c, cache) = ha::channel("http://unset", "")?;
+            (n, None, cache)
         }
     };
+    let grafana_configured = cfg.grafana.is_some();
 
     let engine = Engine::new(
         pool,
@@ -153,15 +180,18 @@ async fn serve(cfg: Config) -> Result<()> {
         grafana,
         hub_url: cfg.hub_url.clone(),
         webhook_secret: webhook_secret.clone(),
+        status: Default::default(),
     });
 
     if let Some(c) = ha_conn {
         tokio::spawn(c.run(engine.clone()));
     }
+    let mqtt_connected = Arc::new(std::sync::atomic::AtomicBool::new(false));
     if let Some(m) = cfg.mqtt {
         let engine = engine.clone();
+        let connected = mqtt_connected.clone();
         tokio::spawn(async move {
-            if let Err(e) = mqtt::run(m, engine).await {
+            if let Err(e) = mqtt::run(m, engine, connected).await {
                 tracing::error!("MQTT stopped: {e:#}");
             }
         });
@@ -171,11 +201,23 @@ async fn serve(cfg: Config) -> Result<()> {
     tokio::spawn(sync.clone().run());
     tokio::spawn(scheduler(engine.clone()));
 
-    let app = http::router(Arc::new(http::AppState {
+    let oidc = match cfg.oidc {
+        Some(o) => Some(web::auth_client(o, &cfg.public_url)?),
+        None => {
+            tracing::warn!("OIDC_ISSUER/OIDC_CLIENT_ID/OIDC_CLIENT_SECRET not set: nobody can sign in to the hub page");
+            None
+        }
+    };
+    let app = web::router(Arc::new(web::AppState {
         engine,
         sync,
+        ha: ha_cache,
+        mqtt_connected,
+        grafana_configured,
         webhook_secret,
-        api_token,
+        public_url: cfg.public_url.clone(),
+        oidc,
+        logins: Default::default(),
     }));
     let listener = tokio::net::TcpListener::bind(&cfg.listen)
         .await
@@ -247,14 +289,9 @@ async fn main() -> Result<()> {
     let cfg = Config::from_env()?;
     match std::env::args().nth(1).as_deref() {
         None | Some("serve") => serve(cfg).await,
-        Some("token") => {
-            let pool = open_db(&cfg).await?;
-            println!("{}", db::secret(&pool, "api_token").await?);
-            Ok(())
-        }
         Some("healthcheck") => healthcheck(&cfg).await,
         Some(other) => Err(anyhow!(
-            "unknown command {other:?}; use serve, token or healthcheck"
+            "unknown command {other:?}; use serve or healthcheck"
         )),
     }
 }

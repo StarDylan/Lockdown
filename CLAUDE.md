@@ -1,6 +1,6 @@
 # Notes for agents working on Lockdown
 
-The owner is Dylan. The plan came from a long design conversation, and every decision from it is recorded in `docs/decisions.md`. Phase 1 (the hub core, `crates/hub`) is built; `docs/roadmap.md` says what's left. All docs live in `docs/` (D37); this file stays at the root because Claude Code reads it here.
+The owner is Dylan. The plan came from a long design conversation, and every decision from it is recorded in `docs/decisions.md`. Phases 1 and 2 (the hub core and its web page, `crates/hub`) are built; `docs/roadmap.md` says what's left. Work directly on `main` (D50). All docs live in `docs/` (D37); this file stays at the root because Claude Code reads it here.
 
 ## Before you write code
 1. Read `docs/decisions.md`. Decisions marked **Owner** come from Dylan and must not be changed without asking. Decisions marked **Proposed** are the planning agent's recommendations that Dylan hasn't explicitly confirmed. Follow them unless you find a concrete reason not to, and if you change one, say so.
@@ -9,17 +9,20 @@ The owner is Dylan. The plan came from a long design conversation, and every dec
 
 ## Non-negotiables
 - **Grafana-first.** Every alarm comes from a Grafana alert rule. The only other way to raise one is the hub's drill/test feature, and drills are always labelled as drills.
-- **Configuration is done in a GUI, not config files.** Grafana owns rules, levels, routes, quiet hours and silences. The hub page owns people, devices and chains. Home Assistant owns light behaviour. The compose file (`compose.sample.yml` is the sample) holds only connection details and secrets.
+- **Everything a person does happens in a GUI: no config files and no API calls (D44).** Grafana owns rules, levels, routes, quiet hours and silences. The hub page owns people, devices and chains. Home Assistant owns light behaviour. The compose file (`compose.sample.yml` is the sample) holds only connection details and secrets.
 - **Safety rules** (`docs/routing.md` § Safety rules) can't be overridden by any route, chain or setting. Test them.
 - **Desktop agent resource budget** (`docs/desktop-agent.md`): under 15 MB idle memory, about 0% idle CPU, one network connection, no web view, Electron, Node or Python. It is checked by hand on the Mac and the Windows PC; the desktop agents don't run in CI (D43).
 - **The Stream Deck plugin talks only to the local agent**, never to the hub.
 - **12-hour AM/PM times** everywhere a person sees a time: UI, pushes, docs and examples.
+- **Presence comes from Home Assistant** (any entity, D45). The desktop agents report only computer signals: online, in use, alarms showing (D48). No mic or camera.
+- **Sign-in is OIDC** (D46); admins are the `lockdown-admin` group (D49).
 - **Rust** for the hub and the desktop agent. The Stream Deck plugin is TypeScript because Elgato's SDK requires it.
 - Nothing faces the internet. Mosquitto stays on the internal Docker network. The hub's port is reachable only on the LAN and the tailnet.
 
 ## Building and testing
+- **Keep every file under 300 lines** (D51). Split by responsibility into a module directory when one grows (see `crates/hub/src/engine/`).
 - `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` must pass; CI (`.woodpecker/hub.yaml`) runs all three, then builds and pushes the image with Dylan's `zot-publish` plugin.
-- Engine behaviour is tested in `crates/hub/src/engine_tests.rs` against fake Grafana and Home Assistant with a hand-moved clock. Add a scenario there for any new routing or lifecycle behaviour.
+- Engine behaviour is tested in `crates/hub/src/engine_tests/` against fake Grafana and Home Assistant with a hand-moved clock. Add a scenario there for any new routing or lifecycle behaviour.
 - `docker build -f crates/hub/Dockerfile .` builds the image from the repo root.
 
 ## People in examples

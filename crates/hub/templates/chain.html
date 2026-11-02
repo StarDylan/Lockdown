@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/chains">← Chains</a></p>
+<h1>{% if is_new %}New chain{% else %}{{ f.name }}{% endif %}</h1>
+{% if let Some(m) = message %}<p class="notice">{{ m }}</p>{% endif %}
+<form method="post" action="/chains/{{ f.slug }}" class="stack">
+<button class="sr-only" name="op" value="preview" tabindex="-1" aria-hidden="true">Update</button>
+<fieldset class="card"{% if !l.is_admin %} disabled{% endif %}>
+  <label>Name {% if is_new %}<input name="name" value="{{ f.name }}" required autofocus>{% else %}<input name="name" value="{{ f.name }}" readonly><span class="muted small">Names can't change once Grafana uses the contact point; duplicate to rename.</span>{% endif %}</label>
+  <input type="hidden" name="n" value="{{ f.targets.len() }}">
+  <h3>Targets, in order <span class="muted small">(the first one that reaches anyone wins)</span></h3>
+  <ol class="targets">
+  {% for t in f.targets %}
+    <li class="row">
+      <select name="aud_{{ loop.index0 }}" aria-label="Who">{% for (v, n) in o.audiences %}<option value="{{ v }}"{% if *v == t.audience %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+      <select name="filter_{{ loop.index0 }}" aria-label="Filter">{% for (v, n) in o.filters %}<option value="{{ v }}"{% if *v == t.filter %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+      <select name="channel_{{ loop.index0 }}" aria-label="Device">{% for (v, n) in o.channels %}<option value="{{ v }}"{% if *v == t.channel %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+      {% if !loop.first %}<button name="op" value="up-{{ loop.index0 }}" title="Move up">↑</button>{% endif %}
+      <button name="op" value="remove-{{ loop.index0 }}" title="Remove">✕</button>
+    </li>
+  {% endfor %}
+  </ol>
+  <p><button name="op" value="add">Add a fallback target</button></p>
+  <label>If nobody matches
+    <select name="if_nobody">{% for (v, n) in o.if_nobody %}<option value="{{ v }}"{% if *v == f.if_nobody %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+  </label>
+  <p class="muted small">Safety rules still apply: Level 4 reaches everyone, and Level 3+ never waits or is skipped.</p>
+</fieldset>
+
+<fieldset class="card">
+  <legend>Who it would reach right now</legend>
+  <div class="row">
+    <label>Level <select name="preview_level">{% for (v, n) in o.levels %}<option value="{{ v }}"{% if *v == f.preview_level %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <label>$person <select name="preview_person"><option value="">—</option>{% for (v, n) in o.people %}<option value="{{ v }}"{% if *v == f.preview_person %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <label>$backup <select name="preview_backup"><option value="">—</option>{% for (v, n) in o.people %}<option value="{{ v }}"{% if *v == f.preview_backup %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <button name="op" value="preview">Update preview</button>
+  </div>
+  <p>{{ outcome }}</p>
+  {% if preview.is_empty() %}<p class="warn">Nobody.</p>{% else %}<ul>{% for p in preview %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+</fieldset>
+
+{% if l.is_admin %}
+<div class="actions">
+  <button class="primary" name="op" value="save">Save and sync</button>
+  {% if !is_new %}<button name="op" value="duplicate">Duplicate</button>{% endif %}
+</div>
+{% endif %}
+</form>
+
+{% if !is_new %}
+<section class="card">
+  <h2>Send a test</h2>
+  <p class="muted">Sends a drill through this chain alone. It's labelled DRILL everywhere.</p>
+  <form method="post" action="/chains/{{ f.slug }}/test" class="row">
+    <select name="level">{% for (v, n) in o.levels %}<option value="{{ v }}"{% if v == "notice" %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    <button>Send test</button>
+  </form>
+  {% if l.is_admin && !builtin %}
+  <form method="post" action="/chains/{{ f.slug }}/delete" data-confirm="Delete this chain and its Grafana contact point?">
+    <button class="danger"{% if !used_by.is_empty() %} disabled title="Used by {{ used_by.join(", ") }}"{% endif %}>Delete chain</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

@@ -29,21 +29,28 @@ Copy the service from [`compose.sample.yml`](../compose.sample.yml) into the com
 | `LOCKDOWN_PUBLIC_URL` | `http://lockdown.example.ts.net:8080` | How phones and browsers reach the hub page; links in pushes use it |
 | `GRAFANA_URL`, `GRAFANA_TOKEN` | `http://grafana:3000` | Grafana and a service-account token (step 3) |
 | `HA_URL`, `HA_TOKEN` | `http://homeassistant:8123` | Home Assistant and a long-lived access token from an **admin** user |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | `https://id.example.com` | Your OIDC provider and the client you create for Lockdown (step 3) |
+| `LOCKDOWN_ADMIN_GROUP` | `lockdown-admin` (default) | Members of this group can change settings |
+| `OIDC_GROUPS_CLAIM` | `groups` (default) | The claim that lists a person's groups |
 | `MQTT_URL` | `mqtt://mosquitto:1883` | Mosquitto on the internal network. Credentials can go in the URL or in `MQTT_USERNAME` / `MQTT_PASSWORD`; leave them out for an anonymous broker |
 | `LOCKDOWN_LISTEN`, `LOCKDOWN_DATA` | `0.0.0.0:8080`, `/data` | Defaults; rarely changed |
 | `RUST_LOG` | `lockdown_hub=debug` | Log detail |
 
-The hub starts without Grafana, HA or MQTT configured and logs what's missing, which helps when setting up one piece at a time.
+The hub starts without Grafana, HA, MQTT or OIDC configured and logs what's missing, which helps when setting up one piece at a time.
 
 Publish the port only on the Docker host's LAN address and its tailnet address, never on a public interface. Mosquitto stays on the internal network (D9).
 
-The API token for Phase 1 (until the hub page has sign-in):
+## 3. Sign-in (OIDC)
 
-```bash
-docker exec lockdown-hub lockdown-hub token
-```
+Everything is set up on the hub page, and the page signs people in with your OIDC provider (D46).
 
-## 3. Grafana (13.0.2)
+1. In the provider, add a client for Lockdown: a confidential client (client secret), authorization code flow, redirect URI **`<LOCKDOWN_PUBLIC_URL>/auth/callback`** (for example `http://lockdown.example.ts.net:8080/auth/callback`; the Settings page shows the exact one). Scopes `openid profile email groups`.
+2. Make sure the ID token or userinfo includes the person's groups in a `groups` claim (or set `OIDC_GROUPS_CLAIM`), and create a `lockdown-admin` group with yourself in it.
+3. Set `OIDC_ISSUER` (the URL the discovery document hangs off, without `/.well-known/…`), `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, and restart the hub.
+
+Anyone the provider signs in can use the hub. The first time someone signs in, the hub links them to a person: automatically if their username, name or email matches one person, otherwise it asks who they are. Members of `lockdown-admin` can change chains, routes, people and settings; everyone can act on alarms. The provider must be reachable over **HTTPS**: the hub trusts the ID token because it comes straight from the token endpoint over TLS (OIDC Core 3.1.3.7).
+
+## 4. Grafana (13.0.2)
 
 1. **Administration > Users and access > Service accounts > Add service account**, role **Admin** (or Editor with the alerting provisioning permissions), then **Add service account token**. Put the token in `GRAFANA_TOKEN`.
 2. Start the hub. Within 30 seconds it:
@@ -53,9 +60,9 @@ docker exec lockdown-hub lockdown-hub token
 
 The hub reconciles with Grafana's active alerts on startup and every 30 s, so a missed webhook never loses an alarm.
 
-## 4. VictoriaMetrics: scrape the hub
+## 5. VictoriaMetrics: scrape the hub
 
-Add the hub to VictoriaMetrics' scrape config (`-promscrape.config`, or vmagent's), so Grafana can read presence and the heartbeat (D40):
+Add the hub to VictoriaMetrics' scrape config (`-promscrape.config`, or vmagent's), so Grafana can see the hub's heartbeat and alarm counts (D40):
 
 ```yaml
 scrape_configs:
@@ -65,7 +72,7 @@ scrape_configs:
       - targets: ["lockdown-hub:8080"]
 ```
 
-Metrics: `lockdown_hub_up`, `lockdown_presence_home`, `lockdown_presence_awake`, `lockdown_presence_in_meeting`, `lockdown_presence_mic_active`, `lockdown_presence_free`, `lockdown_presence_at_computer` (all with a `person` label), and `lockdown_alarms_active{level,state}`.
+Metrics: `lockdown_hub_up` and `lockdown_alarms_active{level,state}`. Presence isn't here: it lives in Home Assistant, and what the desktop agents report (Phase 3) is published to HA over MQTT, so it reaches VictoriaMetrics the same way as the rest of your HA data (D48).
 
 ### Hub heartbeat rule (user story 12)
 
@@ -74,9 +81,13 @@ A Grafana rule on the VictoriaMetrics data source, sent to the **existing email 
 - Query: `sum(count_over_time(lockdown_hub_up[2m])) or vector(0)`, alert when it's **below 1**. (It always returns a value, so Grafana never sees "no data" while the hub is healthy.)
 - No `severity` label, so it skips the Lockdown policy and follows your existing email routing.
 
-## 5. Home Assistant
+## 6. Home Assistant
 
-- **People** are imported from HA's `person.*` entities the first time the hub connects. Each gets the notify service `mobile_app_<device>` and the awake sensor `binary_sensor.<device>_focus` from the person's first device tracker, and HA administrators become hub admins. Check them with `GET /api/people` and change them with `PUT /api/people/<id>` (the hub page takes this over in Phase 2).
+- **People** are imported from HA's `person.*` entities the first time the hub connects, with the notify service `mobile_app_<device>` and the awake sensor `binary_sensor.<device>_focus` guessed from the person's first device tracker. Check and change them on the **People** page.
+- **Presence** can come from **any** HA entity (D45). On each person's page, pick an entity for *Home*, *Awake* and *In a meeting*, and the states that count as "yes" (`home`, `on`, `off`…). The page shows what the entity says right now and what that means, so you can see whether it works. Use "Send a test push" to check the phone.
+  - *Home*: `person.dylan` (`home`) works out of the box.
+  - *Awake*: the iPhone Focus sensor is `off` when no Focus is on, but any Focus (Work too) turns it on. An `input_boolean` or a sleep sensor you trust is better.
+  - *In a meeting*: see below.
 - **MQTT discovery** adds `sensor.lockdown_level`, `sensor.lockdown_active_count`, `binary_sensor.lockdown_hub` and `switch.lockdown_drill_mode` under a "Lockdown" device.
 - **Lights**: [`homeassistant/lights-by-level.yaml`](../homeassistant/lights-by-level.yaml) is an example automation (Level 3 flashes amber, Level 4 solid red, restored when clear). Paste it into the automation editor's YAML view and change the lights.
 - **Hub offline**: [`homeassistant/hub-offline.yaml`](../homeassistant/hub-offline.yaml) pushes straight to the admin's iPhone when the hub's last-will fires.
@@ -84,38 +95,12 @@ A Grafana rule on the VictoriaMetrics data source, sent to the **existing email 
 ### Work calendar (D42)
 
 1. Add HA's **Google Calendar** integration and choose the work calendar. It creates an entity like `calendar.work`, which is `on` during an event.
-2. Set that entity as the person's calendar:
+2. On your People page, set *In a meeting* to `calendar.work`, counting `on` as yes.
 
-   ```bash
-   curl -X PUT http://lockdown-hub:8080/api/people/dylan \
-     -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-     -d '{"name":"Dylan","ha_person_entity":"person.dylan","ha_notify_service":"mobile_app_dylans_iphone","ha_awake_entity":"binary_sensor.dylans_iphone_focus","ha_calendar_entity":"calendar.work","roles":["admin","member"]}'
-   ```
+All-day events also turn a calendar entity `on`. If the calendar has those, build a template binary sensor in HA that ignores them, and pick that instead.
 
-   All-day events also turn a calendar entity `on`. If the calendar has those, point `ha_calendar_entity` at a template binary sensor that ignores them instead.
+## 7. Try it
 
-### Missed-meeting rule (user story 2)
-
-On the VictoriaMetrics data source, labels `severity=warning`, `route=personal`, `person=dylan`:
-
-```
-lockdown_presence_in_meeting{person="dylan"} == 1
-  and on(person) lockdown_presence_mic_active{person="dylan"} == 0
-```
-
-with a 2-minute pending period. `lockdown_presence_mic_active` comes from the desktop agent, so this rule starts working in Phase 3.
-
-## 6. Try it
-
-On a computer that can reach the hub:
-
-```bash
-TOKEN=$(docker exec lockdown-hub lockdown-hub token)
-```
-
-```bash
-curl -X POST http://lockdown-hub:8080/api/drill -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' -d '{"level":"warning"}'
-```
-
-Every phone gets a push marked DRILL. Open the hub page to see it, and acknowledge from the iPhone.
+1. Open the hub page and sign in.
+2. **Settings › Test alarm**: choose a level and route and press **Start drill**. Every phone it reaches gets a push marked DRILL.
+3. Acknowledge it from the iPhone or the page, then press **All clear**.

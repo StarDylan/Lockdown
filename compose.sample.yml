@@ -30,6 +30,15 @@ services:
       HA_URL: http://homeassistant:8123
       HA_TOKEN: ${LOCKDOWN_HA_TOKEN}
 
+      # Sign-in for the hub page, from your OIDC provider. Redirect URI:
+      # <LOCKDOWN_PUBLIC_URL>/auth/callback. See docs/install.md.
+      OIDC_ISSUER: https://id.example.com
+      OIDC_CLIENT_ID: lockdown
+      OIDC_CLIENT_SECRET: ${LOCKDOWN_OIDC_SECRET}
+      # Members of this group can change settings (default lockdown-admin).
+      # LOCKDOWN_ADMIN_GROUP: lockdown-admin
+      # OIDC_GROUPS_CLAIM: groups
+
       # Mosquitto on the internal network (D9). Leave the username and
       # password out if your broker allows anonymous clients.
       MQTT_URL: mqtt://mosquitto:1883

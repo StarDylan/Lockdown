@@ -183,7 +183,11 @@ async fn drill_command(engine: &Engine, payload: &str) -> Result<()> {
     Ok(())
 }
 
-pub async fn run(cfg: MqttConfig, engine: Arc<Engine>) -> Result<()> {
+pub async fn run(
+    cfg: MqttConfig,
+    engine: Arc<Engine>,
+    connected: Arc<std::sync::atomic::AtomicBool>,
+) -> Result<()> {
     let (client, mut events) = AsyncClient::new(options(&cfg)?, 64);
 
     // Publish whenever alarm state changes.
@@ -206,6 +210,7 @@ pub async fn run(cfg: MqttConfig, engine: Arc<Engine>) -> Result<()> {
     loop {
         match events.poll().await {
             Ok(Event::Incoming(Packet::ConnAck(_))) => {
+                connected.store(true, std::sync::atomic::Ordering::SeqCst);
                 tracing::info!("connected to MQTT");
                 for (topic, cfg) in discovery() {
                     client
@@ -231,6 +236,7 @@ pub async fn run(cfg: MqttConfig, engine: Arc<Engine>) -> Result<()> {
             }
             Ok(_) => {}
             Err(e) => {
+                connected.store(false, std::sync::atomic::Ordering::SeqCst);
                 tracing::warn!("MQTT connection: {e}");
                 tokio::time::sleep(Duration::from_secs(5)).await;
             }

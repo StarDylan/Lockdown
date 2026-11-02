@@ -70,6 +70,14 @@ Dylan's answers to the open questions, given when Phase 1 started.
 | D41 | **Grafana 13.0.2.** It can be updated if needed. | Owner |
 | D42 | **Work meetings are in a Google Calendar, ideally handled by HA** (its Google Calendar integration). The hub reads the calendar entity through HA. | Owner |
 | D43 | **The desktop agents don't run in CI.** Dylan's CI has no macOS runner, only Windows. The resource budget (D36) still applies and is checked by hand on the Mac and the Windows PC. This replaces the GitHub Actions budget check in the original plan. | Owner |
+| D44 | **Everything is done in the hub page; nothing needs an API call.** The Phase 1 JSON API and its admin token are gone. Replaces P19. | Owner |
+| D45 | **Presence comes from any Home Assistant entity Dylan picks** (binary sensor, input boolean, person, calendar…), with the states that count as "yes", per person and per signal (home, awake, in a meeting). Replaces P18. | Owner |
+| D46 | **Sign-in to the hub page uses Dylan's own OIDC provider.** Anyone the provider signs in may use the hub. Replaces the passwords in P11. | Owner |
+| D47 | **Desktop agents sign in through OIDC too, then get a long-lived token of their own.** Replaces the 6-digit pairing code in P11. | Owner |
+| D48 | **Only computer signals come from the agents**: the computer is on (agent online), someone is using it, which alarms it's showing. **Everything else comes from Home Assistant.** What the agents report is published to HA over MQTT, so HA, VictoriaMetrics and Grafana see it from HA; the hub's `/metrics` keeps only its heartbeat and alarm counts. **Mic and camera aren't used at all** (a meeting can be joined from a phone). "Free" means only "not in a meeting", from one HA entity. Replaces P26. | Owner |
+| D49 | **Admins are members of the OIDC group `lockdown-admin`**, configurable with the `LOCKDOWN_ADMIN_GROUP` env var. | Owner |
+| D50 | **Work directly on `main`** for now; nothing is production-critical yet. | Owner |
+| D51 | **Keep files under 300 lines.** | Owner |
 
 ## Proposed by the planning agent
 
@@ -85,7 +93,7 @@ Dylan's answers to the open questions, given when Phase 1 started.
 | P8 | **Ready-made chains and routes** are created on first start (listed in `routing.md`). | Works out of the box |
 | P9 | **Safety rules** that no route can break (listed in `routing.md`). | Safety |
 | P10 | **An acked but unresolved Level 3 alarm keeps an amber frame and bar**, mirroring D31. It can be turned off per level in the agent's settings. | Consistent with D31 |
-| P11 | **Hub page sign-in**: each person has a password and "remember this device"; roles are admin and member. **Desktop agents pair with a 6-digit code** from the Devices page. | D18 needs to know who acked |
+| P11 | *(Superseded by D46 and D47.)* **Hub page sign-in**: each person has a password and "remember this device"; roles are admin and member. **Desktop agents pair with a 6-digit code** from the Devices page. | D18 needs to know who acked |
 | P12 | **The All clear reason is required** (Fixed / False alarm / Planned work / Duplicate / Other). Every other action's note is optional. **The fastest emergency paths need no typing**: the CODE RED "I understand." button and the iPhone Acknowledge button. | D27, balanced against speed in an emergency |
 | P13 | **Self-monitoring**: the hub's MQTT last-will lets an HA automation push "hub offline" directly. A Grafana "hub heartbeat missing" rule goes to the **existing email contact point**. On startup the hub reconciles with Grafana's list of active alerts. | A silent alarm system is worse than none |
 | P14 | A **Grafana dashboard** remains optional, built on the hub's `/metrics`. The hub page's History is now the main way to look back. | D29, D33 |
@@ -97,13 +105,23 @@ Dylan's answers to the open questions, given when Phase 1 started.
 | P15 | The hub's routes live under **one top-level "Lockdown" policy matching `severity=~"info\|notice\|warning\|critical\|emergency"`**, inserted first in the policy tree. `household` matches `route=~"\|household"`, so alarms without a route label go there. The hub inserts it once (first start); after that it only reads it, and deleting it is respected. | Existing rules without a Lockdown severity keep going to Dylan's email. Stories 8 and 10 need only `severity` |
 | P16 | **An alarm is identified by a hash of its labels** (excluding Grafana's internal `__…__` labels), not by Grafana's fingerprint. Grafana's fingerprint is stored too. | The webhook and the active-alerts API may not agree on fingerprints; labels are the same in both |
 | P17 | **People are imported from HA `person.*` entities** the first time the hub sees them: notify service `mobile_app_<device>` and awake sensor `binary_sensor.<device>_focus` from the first device tracker; HA administrators get the admin role. All of it can be changed later (Phase 2 page; Phase 1 API). | No typing to get started (D7) |
-| P18 | **"Awake" means the iOS Focus sensor is off.** HA's Focus sensor doesn't say which Focus is on, so any Focus (Work too) counts as not awake. Each person's awake entity can point at something better, e.g. an input boolean or sleep sensor. | It's what HA offers |
-| P19 | Until Phase 2 adds sign-in, the hub has a **JSON API protected by an admin token** (`lockdown-hub token` prints it) and a **read-only page** (alarm list and timeline). | Stories 7 and 9 need All clear before the page exists |
+| P18 | *(Superseded by D45.)* **"Awake" means the iOS Focus sensor is off.** HA's Focus sensor doesn't say which Focus is on, so any Focus (Work too) counts as not awake. Each person's awake entity can point at something better, e.g. an input boolean or sleep sensor. | It's what HA offers |
+| P19 | *(Superseded by D44.)* Until Phase 2 adds sign-in, the hub has a **JSON API protected by an admin token** (`lockdown-hub token` prints it) and a **read-only page** (alarm list and timeline). | Stories 7 and 9 need All clear before the page exists |
 | P20 | A step's **raise** and a route's **ack timeout** are hub settings (`route_settings` table), since Grafana's policies can't hold them. The ready-made `critical` route's step 3 raises to Level 4. | `routing.md` § Building blocks |
 | P21 | **Level 4 repeats at least every minute**, whatever the route's repeat interval. | `routing.md` § Levels |
 | P22 | **Quiet hours** (mute timings) are respected through Grafana: reconciliation skips muted alerts below Level 4. Hub-run later steps and repeats **don't yet check mute timings**. | To finish in Phase 1; see the roadmap |
 | P23 | An **All clear silence lasts until the source recovers, at most 30 days**. While a resolved alarm's source still fires (All clear, or an acked `kind=event`), Grafana firing the same series doesn't start a new alarm. | `alarm-lifecycle.md` |
 | P24 | `switch.lockdown_drill_mode`: **on starts a Level 3 drill, off clears every drill.** `lockdown/state` carries `drill: true` while a drill is active, so light automations can tell. | The switch was listed without a meaning |
 | P25 | **Container image: a static musl binary on distroless** (about 15 MB, runs as non-root), with a `healthcheck` subcommand for Docker's HEALTHCHECK. | D6, D36 |
-| P26 | The missed-meeting rule uses **only the hub's metrics** (`lockdown_presence_in_meeting`, `lockdown_presence_mic_active`), so it doesn't depend on how HA's calendar is named in VictoriaMetrics. | D40, D42 |
+| P26 | *(Superseded by D48.)* The missed-meeting rule uses **only the hub's metrics** (`lockdown_presence_in_meeting`, `lockdown_presence_mic_active`), so it doesn't depend on how HA's calendar is named in VictoriaMetrics. | D40, D42 |
+
+## Proposed while building the hub page
+
+| # | Proposal | Why |
+|---|---|---|
+| P27 | The page is **askama templates plus a little plain JavaScript** (live reload over SSE, Enter/Esc on sheets, the entity pickers' "right now"), instead of htmx. Every page also works without JavaScript; the chain builder's buttons are plain form posts. | Nothing to vendor or build; P1's goal (no JS build step, one binary) is kept |
+| P28 | **First sign-in links the account to a person**: automatically when the provider's username, name or email matches exactly one person nobody signs in as, otherwise the person picks themselves or is added as new. Admins can unlink a sign-in. | D46 lets anyone in, but acks need a person (D18) |
+| P29 | **Sessions last a year** (a cookie holding a random token; only its hash is stored). Roles are re-read from the provider's groups at every sign-in. | Phones on the home screen shouldn't keep asking |
+| P30 | The hub **checks the ID token's issuer, audience, expiry and nonce but not its signature**, because it comes straight from the token endpoint over TLS (OIDC Core 3.1.3.7). This needs the provider on HTTPS. | Avoids a JWT/JWKS dependency |
+| P31 | People can edit **their own** presence entities and phone; admins edit everyone. | Small household; still keeps chains and routes to admins |
 

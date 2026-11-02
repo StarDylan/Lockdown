@@ -10,9 +10,9 @@ Rule "Fridge too warm": above 6 °C for 10 min, `severity=warning`. Repeats hour
 - 7:21 PM The fridge is back to 4.8 °C, Grafana resolves it, and the "All clear" push goes out.
 
 ## 2. Dylan is missing a meeting (Level 2, `route=personal`, `person=dylan`)
-Rule: Dylan's calendar shows a meeting in progress, and Dylan's mic hasn't been used for 2 min.
+Rule (proposed, see the roadmap's open questions): Dylan's calendar shows a meeting in progress, and Dylan's computer has been idle for 2 min (the agent's "in use" entity in HA). The mic isn't used (D48).
 - 2:02 PM The rule fires. Dylan is at the Mac, so the toast appears there ("where you are") and the iPhone stays quiet. Sam isn't notified but can see it in the list.
-- 2:03 PM Dylan joins the call, the mic turns on, the rule resolves, and the alarm clears.
+- 2:03 PM Dylan sits down and joins the call, the computer is in use again, the rule resolves, and the alarm clears.
 
 ## 3. The printer is out of paper (Level 1, `route=desk-first`)
 - 10:02 AM The rule fires. Dylan is active at the Mac; Sam's PC has been idle 40 min. Only Dylan's Mac shows a toast.
@@ -77,7 +77,7 @@ Rule checked every 10 s with no pending period. No route label is needed.
 | Fridge above 6 °C | household | 2 | Temperature |
 | Garage door open after 10:00 PM | home | 2 | Garage door + time |
 | Front door unlocked and nobody home | household | 2 | Lock + home/away |
-| Missed meeting | personal | 2 | Calendar + mic/camera |
+| Missed meeting | personal | 2 | Calendar + computer in use (proposed) |
 | Medication not taken by 9:00 AM | with-backup | 2 | Pill box contact sensor |
 | NAS disk failing, backup failed | admin | 1 | Server metrics |
 | Washer finished | home-wait | 1 | Smart plug power (`kind=event`) |

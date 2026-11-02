@@ -15,7 +15,7 @@ The desktop agents don't run in CI (D43). The budget is checked by hand: leave t
 - **Tray and menu** use native OS controls (`tray-icon`/`muda`).
 - **Windows are created only when needed and then destroyed**: the toast, hazard popup, CODE RED takeover, frame and bar, action sheets and settings, all drawn with **Slint**.
 - **The hub pushes; the agent never polls it.** If the hub is down, it retries with growing gaps of up to 60 s.
-- **OS events instead of polling**: screen lock, sleep and wake, and mic or camera use. Only idle time is polled, with a cheap system call every 30 s.
+- **OS events instead of polling**: screen lock, sleep and wake. Only idle time is polled, with a cheap system call every 30 s.
 - **Presence is sent only when it changes.**
 - **Audio device opened only while an alarm is sounding.** The sound is built into the binary.
 - **Sleep**: close the connection; on wake, reconnect once and catch up.
@@ -30,16 +30,19 @@ The desktop agents don't run in CI (D43). The budget is checked by hand: leave t
 - **Windows**: the bar reserves its own strip at the top of the screen like a docked taskbar (AppBar), so maximised windows fit below it.
 - **macOS**: apps can't reserve screen space, so the bar floats below the menu bar and can collapse to a small red pill. The frame always stays. Drawing over full-screen apps needs the right window level and collection behaviour, plus Accessibility permission.
 - **Tray list**: active alarms, with the icon showing the count in the colour of the highest level. Actions open the confirmation sheets. "Open hub page".
-- **Settings window**: hub address (LAN or Tailscale name), pairing code, alert style per level.
+- **Settings window**: hub address (LAN or Tailscale name), "Sign in" (opens the OIDC provider in the browser; the hub then gives this computer its own long-lived token, D47), alert style per level.
 - Times are shown in **12-hour AM/PM** (D32).
 
-## Presence it reports
+## What it reports (D48)
+Only what the computer knows. Everything else about people comes from Home Assistant.
+
 | Signal | macOS source | Windows source |
 |---|---|---|
-| At a computer | Idle time (IOKit HID idle) + screen lock notifications | `GetLastInputInfo` + session lock notifications |
-| Mic / camera in use | CoreAudio "device is running somewhere" listener; camera via CoreMediaIO | Audio session notifications / capability-access state |
+| Online | The agent's connection to the hub | Same |
+| Someone is using it | Idle time (IOKit HID idle) + screen lock notifications | `GetLastInputInfo` + session lock notifications |
+| Alarms showing | What the agent has on screen (toast, popup, takeover, bar) | Same |
 
-"At a computer" means input in the last 5 min and the screen unlocked.
+"Someone is using it" means input in the last 5 min and the screen unlocked. The hub publishes these to Home Assistant as MQTT discovery entities per computer, so automations, VictoriaMetrics and Grafana see them through HA. Mic and camera aren't watched.
 
 ## Stream Deck plugin (D30, D35)
 - **Talks only to the local agent**, over a localhost WebSocket. The port and key are in a file in the agent's config directory that only the user can read. There's no network request to the hub, no separate pairing and no login.
