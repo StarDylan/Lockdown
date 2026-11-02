@@ -7,7 +7,6 @@ impl Engine {
         let level = alarm.level();
         let drill = if alarm.is_drill { "DRILL · " } else { "" };
         let title = match (kind, level) {
-            (PushKind::AllClear, _) => format!("{drill}All clear · {}", alarm.title),
             (_, Level::Emergency) => format!("{drill}CODE RED · {}", alarm.title),
             _ => format!("{drill}{}", alarm.title),
         };
@@ -19,7 +18,6 @@ impl Engine {
             .unwrap_or_else(|| level.to_string());
         let now = self.now();
         let message = match kind {
-            PushKind::AllClear => format!("Resolved at {}", clock_time(now)),
             _ if now - alarm.fired_at > SETTLE => format!(
                 "{detail} · since {} ({} ago)",
                 clock_time(alarm.fired_at),
@@ -58,7 +56,6 @@ impl Engine {
                 let dkind = match kind {
                     PushKind::Alert => "push",
                     PushKind::Repeat => "repeat",
-                    PushKind::AllClear => "all_clear",
                     PushKind::Test => "test",
                 };
                 ("phone", None, self.notifier.push(&msg).await, dkind)

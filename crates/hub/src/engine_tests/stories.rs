@@ -40,9 +40,21 @@ async fn story_1_fridge_door() {
     let a = w.alarm(id).await;
     assert_eq!(a.state(), AlarmState::Resolved);
     assert_eq!(a.resolved_by.as_deref(), Some("grafana"));
-    let p = w.ha.take();
-    assert_eq!(who(&p), ["dylan", "sam"]);
-    assert!(p.iter().all(|m| m.kind == PushKind::AllClear));
+    // No "all clear" push; both phones' alerts are taken away.
+    assert!(w.ha.take().is_empty());
+    let mut cleared: Vec<String> =
+        w.ha.cleared
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(s, _)| s.clone())
+            .collect();
+    cleared.sort();
+    cleared.dedup();
+    assert_eq!(
+        cleared,
+        ["mobile_app_dylans_iphone", "mobile_app_sams_iphone"]
+    );
 }
 
 #[tokio::test]

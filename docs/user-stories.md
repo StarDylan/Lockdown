@@ -7,7 +7,7 @@ Rule "Fridge too warm": above 6 °C for 10 min, `severity=warning`. Repeats hour
 - 6:42 PM The door is left slightly open.
 - 7:03 PM The rule fires. Both iPhones get a time-sensitive push. Both computers show a toast. The lights don't change.
 - 7:05 PM Sam acks and closes the door. Sam's repeats stop; Dylan still gets the hourly repeat until Dylan acks.
-- 7:21 PM The fridge is back to 4.8 °C, Grafana resolves it, and the "All clear" push goes out.
+- 7:21 PM The fridge is back to 4.8 °C, Grafana resolves it, and its alerts disappear from the phones.
 
 ## 2. Dylan is missing a meeting (Level 3, `route=personal`, `person=dylan`)
 Rule (proposed, see the roadmap's open questions): Dylan's calendar shows a meeting in progress, and Dylan's computer has been idle for 2 min (the agent's "in use" entity in HA). The mic isn't used (D48).
@@ -45,7 +45,7 @@ Rule checked every 10 s with no pending period. No route label is needed.
 - 5:31:15 PM The rule fires. 5:31:16 PM All lights go red, every iPhone plays a critical alert, and both computers show the CODE RED takeover with sound.
 - 5:31:40 PM Dylan clicks "I understand." The takeover closes, the red frame and bar stay, and Dylan's phone stops. Sam's PC is still in takeover.
 - 5:32:10 PM Sam acks from the iPhone, and Sam's PC drops to the frame and bar.
-- 5:38 PM The sensor clears. Frames and bars disappear, the lights go back to how they were, and the "All clear" push goes out.
+- 5:38 PM The sensor clears. Frames and bars disappear, the lights go back to how they were, and its alerts disappear from the phones.
 
 ## 9. Defrosting the freezer, and a false alarm
 - Saturday 10:00 AM Dylan silences "Freezer too warm" in Grafana for 3 h. Nothing fires.

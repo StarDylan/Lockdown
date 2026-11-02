@@ -31,10 +31,8 @@ fn interruption_levels_by_level() {
     assert_eq!(il(Level::Notice, PushKind::Alert), "passive");
     assert_eq!(il(Level::Warning, PushKind::Alert), "time-sensitive");
     assert_eq!(il(Level::Emergency, PushKind::Repeat), "critical");
-    assert_eq!(il(Level::Emergency, PushKind::AllClear), "passive");
-    assert!(
-        push_service_data(&msg(Level::Warning, PushKind::AllClear))["data"]["actions"].is_null()
-    );
+    assert_eq!(il(Level::Emergency, PushKind::Test), "passive");
+    assert!(push_service_data(&msg(Level::Warning, PushKind::Test))["data"]["actions"].is_null());
 }
 
 #[test]

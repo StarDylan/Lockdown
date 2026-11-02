@@ -114,7 +114,7 @@ pub fn channel(base_url: &str, token: &str) -> Result<(HaNotifier, HaConnection,
 pub fn push_service_data(msg: &PushMessage) -> Value {
     let mut push = json!({});
     let interruption = match (&msg.kind, msg.level) {
-        (PushKind::AllClear | PushKind::Test, _) => "passive",
+        (PushKind::Test, _) => "passive",
         (_, Level::Info | Level::Notice) => "passive",
         (_, Level::Warning) => "time-sensitive",
         // Critical alerts sound through silent mode and Focus (D8).
@@ -130,7 +130,7 @@ pub fn push_service_data(msg: &PushMessage) -> Value {
         "url": msg.url,
         "push": push,
     });
-    if !matches!(msg.kind, PushKind::AllClear | PushKind::Test) {
+    if msg.kind != PushKind::Test {
         data["actions"] = json!([
             { "action": ack_action(msg.alarm_id, &msg.person_id), "title": "Acknowledge" },
             {

@@ -38,7 +38,7 @@
 3. The hub records the alarm (keyed by Grafana's fingerprint), works out its level, and resolves the chain into people and devices *right now*, using presence.
 4. Pushes go through HA (critical alerts for Level 4+, with Acknowledge / Ack with note buttons). Desktop alerts go over the agent WebSocket. Lights react to the retained `lockdown/state` on MQTT.
 5. The hub runs repeats and later steps from the policy definitions (P6). It skips people who have acked, and skips later steps once anyone has acked.
-6. The alarm ends when Grafana sends `resolved` or someone presses **All clear**. All clear also creates a Grafana silence until the source recovers. Screens clear, the lights go back to how they were, and an "All clear" push goes to the people who were notified.
+6. The alarm ends when Grafana sends `resolved` or someone presses **All clear**. All clear also creates a Grafana silence until the source recovers. Screens clear, the lights go back to how they were, and its alerts are removed from the phones of the people who were notified, without a new push (D53).
 
 ## Who owns what
 Each kind of setting is edited in exactly one place.

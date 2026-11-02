@@ -13,7 +13,6 @@ use std::sync::RwLock;
 pub enum PushKind {
     Alert,
     Repeat,
-    AllClear,
     /// "Send a test push" on the People page: quiet, no buttons.
     Test,
 }

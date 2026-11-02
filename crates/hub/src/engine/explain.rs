@@ -244,7 +244,7 @@ impl Engine {
                 );
                 if !notified.is_empty() {
                     out.push(format!(
-                        "An \"All clear\" push goes to {}.",
+                        "Its alerts are removed from the phones of {}; no new push is sent.",
                         Self::list_names(&notified)
                     ));
                 }

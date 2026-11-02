@@ -61,7 +61,7 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 | `alarms` | id, label_key (hash of the labels, P16), grafana_fingerprint, alertname, title, labels_json, annotations_json, level, original_level, route, kind, person, backup, depends, state (`triggered`/`acknowledged`/`resolved`), current_step, held (quiet for `depends`), waiting, is_drill, source_firing, repeat_interval_ms, fired_at, first_acked_at, resolved_at, resolved_by (`grafana`/`all_clear`/`event_ack`), silence_id |
 | `alarm_acks` | alarm_id, person_id, acked_at, device_id (current per-person ack state; cleared by Mark as triggered) |
 | `alarm_events` | id, alarm_id, at, actor_person_id (null if automatic), device_id, action (`triggered`, `step`, `ack`, `unack`, `snooze`, `escalate`, `raise`, `all_clear`, `reopen`, `note`, `resolved`, `rerouted`), reason, note, data_json |
-| `deliveries` | id, alarm_id, person_id, device_id, channel (`phone`/`desktop`), step, level, kind (`push`/`desktop`/`repeat`/`all_clear`), sent_at, outcome, error |
+| `deliveries` | id, alarm_id, person_id, device_id, channel (`phone`/`desktop`), step, level, kind (`push`/`desktop`/`repeat`/`test`; older rows may say `all_clear`), sent_at, outcome, error |
 | `timers` | id, alarm_id, kind (`step`/`repeat`/`snooze_end`/`ack_timeout`/`follow`), step, due_at, data_json: the persisted escalation schedule |
 | `sessions` | token_hash, person_id, created_at, expires_at (sign-in cookies; only the hash is stored) |
 | `audit_log` | id, at, person_id, entity, entity_id, change_json |

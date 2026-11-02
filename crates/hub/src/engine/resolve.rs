@@ -87,16 +87,14 @@ impl Engine {
             );
         }
 
-        // "All clear" push to everyone who was alerted.
-        let resolved = db::alarm(&self.db, alarm.id)
-            .await?
-            .context("alarm vanished")?;
+        // No "all clear" push: its alerts just disappear from phones.
         let people = db::people(&self.db).await?;
         for id in self.notified(alarm.id).await? {
-            if let Some(p) = people.iter().find(|p| p.id == id) {
-                let ep = Endpoint::Phone { person: id.clone() };
-                self.send(&resolved, p, &ep, resolved.current_step, PushKind::AllClear)
-                    .await?;
+            let service = people.iter().find(|p| p.id == id);
+            if let Some(service) = service.and_then(|p| p.ha_notify_service.as_deref()) {
+                if let Err(e) = self.notifier.clear_push(service, alarm.id).await {
+                    tracing::debug!("clear push failed: {e:#}");
+                }
             }
         }
 

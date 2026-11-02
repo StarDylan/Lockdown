@@ -79,6 +79,7 @@ Dylan's answers to the open questions, given when Phase 1 started.
 | D50 | **Work directly on `main`** for now; nothing is production-critical yet. | Owner |
 | D51 | **Keep files under 300 lines.** | Owner |
 | D52 | **Levels run 1 to 5**, not 0 to 4: Level 5 Emergency is the top. Grafana rules keep using the `severity` names, so only stored numbers move (migration `0003`); MQTT's `sensor.lockdown_level` is still 0 when nothing is active. | Owner |
+| D53 | **No "all clear" push.** When an alarm resolves, its alerts are removed from the phones it reached (by tag), and nothing new is sent. | Owner |
 
 ## Proposed by the planning agent
 
