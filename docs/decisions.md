@@ -57,6 +57,19 @@ Decisions are listed in the order they were made.
 | D35 | **The Stream Deck plugin gets its data from the desktop agent**, with no duplicate network requests. | Owner |
 | D36 | **Desktop agents must be lightweight**, with careful attention to resource use. | Owner |
 
+## Build and deployment
+
+Dylan's answers to the open questions, given when Phase 1 started.
+
+| # | Decision | Source |
+|---|---|---|
+| D37 | **All docs live in `docs/`.** The README moved to `docs/README.md` (GitHub shows it on the repo page). `CLAUDE.md` stays at the root because that's where Claude Code reads it. | Owner |
+| D38 | **Docker network and container names, and whether Mosquitto needs a login, are Dylan's to set.** The repo ships only a sample, `compose.sample.yml`. | Owner |
+| D39 | **Images are built and pushed by Woodpecker CI** using Dylan's plugins (`StarDylan/Woodpecker-CI-Plugins`: `zot-publish`, `s3-cache`), to the zot registry. | Owner |
+| D40 | **HA data reaches Grafana through VictoriaMetrics**, which ingests from HA and which Grafana reads. VictoriaMetrics also scrapes the hub's `/metrics`. | Owner |
+| D41 | **Grafana 13.0.2.** It can be updated if needed. | Owner |
+| D42 | **Work meetings are in a Google Calendar, ideally handled by HA** (its Google Calendar integration). The hub reads the calendar entity through HA. | Owner |
+
 ## Proposed by the planning agent
 
 | # | Proposal | Why |
@@ -75,3 +88,21 @@ Decisions are listed in the order they were made.
 | P12 | **The All clear reason is required** (Fixed / False alarm / Planned work / Duplicate / Other). Every other action's note is optional. **The fastest emergency paths need no typing**: the CODE RED "I understand." button and the iPhone Acknowledge button. | D27, balanced against speed in an emergency |
 | P13 | **Self-monitoring**: the hub's MQTT last-will lets an HA automation push "hub offline" directly. A Grafana "hub heartbeat missing" rule goes to the **existing email contact point**. On startup the hub reconciles with Grafana's list of active alerts. | A silent alarm system is worse than none |
 | P14 | A **Grafana dashboard** remains optional, built on the hub's `/metrics`. The hub page's History is now the main way to look back. | D29, D33 |
+
+## Proposed while building Phase 1
+
+| # | Proposal | Why |
+|---|---|---|
+| P15 | The hub's routes live under **one top-level "Lockdown" policy matching `severity=~"info\|notice\|warning\|critical\|emergency"`**, inserted first in the policy tree. `household` matches `route=~"\|household"`, so alarms without a route label go there. The hub inserts it once (first start); after that it only reads it, and deleting it is respected. | Existing rules without a Lockdown severity keep going to Dylan's email. Stories 8 and 10 need only `severity` |
+| P16 | **An alarm is identified by a hash of its labels** (excluding Grafana's internal `__…__` labels), not by Grafana's fingerprint. Grafana's fingerprint is stored too. | The webhook and the active-alerts API may not agree on fingerprints; labels are the same in both |
+| P17 | **People are imported from HA `person.*` entities** the first time the hub sees them: notify service `mobile_app_<device>` and awake sensor `binary_sensor.<device>_focus` from the first device tracker; HA administrators get the admin role. All of it can be changed later (Phase 2 page; Phase 1 API). | No typing to get started (D7) |
+| P18 | **"Awake" means the iOS Focus sensor is off.** HA's Focus sensor doesn't say which Focus is on, so any Focus (Work too) counts as not awake. Each person's awake entity can point at something better, e.g. an input boolean or sleep sensor. | It's what HA offers |
+| P19 | Until Phase 2 adds sign-in, the hub has a **JSON API protected by an admin token** (`lockdown-hub token` prints it) and a **read-only page** (alarm list and timeline). | Stories 7 and 9 need All clear before the page exists |
+| P20 | A step's **raise** and a route's **ack timeout** are hub settings (`route_settings` table), since Grafana's policies can't hold them. The ready-made `critical` route's step 3 raises to Level 4. | `routing.md` § Building blocks |
+| P21 | **Level 4 repeats at least every minute**, whatever the route's repeat interval. | `routing.md` § Levels |
+| P22 | **Quiet hours** (mute timings) are respected through Grafana: reconciliation skips muted alerts below Level 4. Hub-run later steps and repeats **don't yet check mute timings**. | To finish in Phase 1; see the roadmap |
+| P23 | An **All clear silence lasts until the source recovers, at most 30 days**. While a resolved alarm's source still fires (All clear, or an acked `kind=event`), Grafana firing the same series doesn't start a new alarm. | `alarm-lifecycle.md` |
+| P24 | `switch.lockdown_drill_mode`: **on starts a Level 3 drill, off clears every drill.** `lockdown/state` carries `drill: true` while a drill is active, so light automations can tell. | The switch was listed without a meaning |
+| P25 | **Container image: a static musl binary on distroless** (about 15 MB, runs as non-root), with a `healthcheck` subcommand for Docker's HEALTHCHECK. | D6, D36 |
+| P26 | The missed-meeting rule uses **only the hub's metrics** (`lockdown_presence_in_meeting`, `lockdown_presence_mic_active`), so it doesn't depend on how HA's calendar is named in VictoriaMetrics. | D40, D42 |
+

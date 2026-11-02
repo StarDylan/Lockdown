@@ -1,0 +1,102 @@
+# Tests the Rust workspace, then builds the lockdown-hub image and pushes it
+# to the zot registry as <registry>/lockdown/hub, using the plugins from
+# StarDylan/Woodpecker-CI-Plugins. Pull requests build the image without
+# pushing (no secrets needed for that part).
+when:
+  - event: [push, tag, manual]
+    branch: main
+  - event: tag
+  - event: pull_request
+
+variables:
+  - &zot
+    registry:
+      from_secret: registry
+    author:
+      from_secret: image_author
+    username:
+      from_secret: zot_ci_username
+    password:
+      from_secret: zot_ci_password
+  - &cache
+    endpoint:
+      from_secret: cache_s3_endpoint
+    access_key:
+      from_secret: cache_s3_access_key
+    secret_key:
+      from_secret: cache_s3_secret_key
+  - &image
+    image: lockdown/hub
+    title: lockdown-hub
+    description: Lockdown hub - Grafana-driven home alarm routing, escalation and history
+    dockerfile: crates/hub/Dockerfile
+    cache_dir: .kaniko-cache
+    watch:
+      - crates/**
+      - Cargo.toml
+      - Cargo.lock
+      - .woodpecker/hub.yaml
+
+steps:
+  - name: restore-cache
+    image: zot.nyx.starink.com/plugins/s3-cache
+    settings:
+      <<: *cache
+      mode: restore
+      preset: rust
+
+  - name: restore-image-cache
+    image: zot.nyx.starink.com/plugins/s3-cache
+    settings:
+      <<: *cache
+      mode: restore
+      preset: kaniko
+      root: crates/hub
+
+  - name: check
+    image: rust:1.97-slim
+    depends_on: [restore-cache]
+    commands:
+      # caches must live in the workspace, the only directory steps share
+      - export CARGO_HOME="$CI_WORKSPACE/.cargo-home" PATH="/usr/local/cargo/bin:$PATH"
+      - rustup component add rustfmt clippy
+      - cargo fmt --all --check
+      - cargo clippy --all-targets --locked -- -D warnings
+      - cargo test --locked
+
+  - name: save-cache
+    image: zot.nyx.starink.com/plugins/s3-cache
+    depends_on: [check]
+    settings:
+      <<: *cache
+      mode: save
+      preset: rust
+
+  - name: publish
+    image: zot.nyx.starink.com/plugins/zot-publish
+    depends_on: [check, restore-image-cache]
+    settings:
+      <<: [*zot, *image]
+    when:
+      - event: [push, tag, manual]
+
+  - name: build-check
+    image: zot.nyx.starink.com/plugins/zot-publish
+    depends_on: [check, restore-image-cache]
+    settings:
+      <<: *image
+      dry_run: true
+    when:
+      - event: pull_request
+
+  # s3-cache only saves on the default branch, so PRs never write the cache.
+  - name: save-image-cache
+    image: zot.nyx.starink.com/plugins/s3-cache
+    depends_on: [publish]
+    settings:
+      <<: *cache
+      mode: save
+      preset: kaniko
+      root: crates/hub
+    when:
+      - event: [push, tag, manual]

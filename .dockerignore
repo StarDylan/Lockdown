@@ -1,0 +1,7 @@
+target
+.git
+.s3-cache
+.cargo-home
+.kaniko-cache
+data
+docs

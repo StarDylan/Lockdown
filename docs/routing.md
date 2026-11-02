@@ -54,16 +54,20 @@ Presence changes must hold for **2 minutes** before an alarm is rerouted, so ste
 | Whoever's awake, else everyone | awake · all devices → everyone · all devices | — | Overnight Level 3 |
 
 ## Ready-made routes (P8)
-| `route=` | Steps |
-|---|---|
-| `household` | right away: Everyone |
-| `personal` | right away: Person on the alarm |
-| `with-backup` | right away: Person on the alarm · after 30 min: Their backup |
-| `admin` | right away: Admin |
-| `home` | right away: Whoever's home |
-| `desk-first` | right away: At a computer, else phones at home |
-| `home-wait` | right away: Someone home, when they get there |
-| `critical` | right away: Admin · after 10 min: Whoever's home · after 20 min: Everyone, raised to Level 4 |
+Created once in Grafana's policy tree, under the Lockdown policy (P15). Repeat intervals come from the user stories; edit them in Grafana.
+
+| `route=` | Steps | Repeats until acked |
+|---|---|---|
+| `household` | right away: Everyone | hourly |
+| `personal` | right away: Person on the alarm | every 15 min |
+| `with-backup` | right away: Person on the alarm · after 30 min: Their backup | every 15 min |
+| `admin` | right away: Admin | hourly |
+| `home` | right away: Whoever's home | every 30 min |
+| `desk-first` | right away: At a computer, else phones at home | hourly |
+| `home-wait` | right away: Someone home, when they get there | hourly |
+| `critical` | right away: Admin · after 10 min: Whoever's home · after 20 min: Everyone, raised to Level 4 | every 2 min (every minute once at Level 4) |
+
+Level 4 always repeats at least every minute (P21). Level 0 is listed but never delivered.
 
 ## Safety rules (P9): no route, chain or setting can break these
 1. **Level 4 reaches everyone on every device.** Routes can add to it but never narrow it. Quiet hours, Focus, `wait` and `skip` don't apply.

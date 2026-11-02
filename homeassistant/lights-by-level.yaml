@@ -1,0 +1,53 @@
+# Example automation: lights follow the highest active Lockdown level, and
+# go back to how they were when it clears. Level 3 flashes amber, Level 4 is
+# solid red. Edit it in Home Assistant's automation editor (paste via
+# "Edit in YAML"), and change the light entities to yours.
+#
+# sensor.lockdown_level comes from the hub over MQTT discovery. It's 0 when
+# nothing is active; its attributes include `drill` and the active alarms.
+alias: Lockdown lights
+description: Red for Level 4, flashing amber for Level 3, restore when clear.
+triggers:
+  - trigger: state
+    entity_id: sensor.lockdown_level
+variables:
+  lights:
+    - light.hallway
+    - light.kitchen
+    - light.living_room
+  level: "{{ states('sensor.lockdown_level') | int(0) }}"
+  was: "{{ trigger.from_state.state | int(0) if trigger.from_state else 0 }}"
+actions:
+  - choose:
+      - conditions: "{{ level >= 3 and was < 3 }}"
+        sequence:
+          # Remember how the lights were, to restore them later.
+          - action: scene.create
+            data:
+              scene_id: lockdown_before
+              snapshot_entities: "{{ lights }}"
+    default: []
+  - choose:
+      - conditions: "{{ level >= 4 }}"
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              rgb_color: [255, 0, 0]
+              brightness_pct: 100
+      - conditions: "{{ level == 3 }}"
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: "{{ lights }}"
+            data:
+              rgb_color: [255, 150, 0]
+              brightness_pct: 100
+              flash: long
+      - conditions: "{{ level < 3 and was >= 3 }}"
+        sequence:
+          - action: scene.turn_on
+            target:
+              entity_id: scene.lockdown_before
+mode: queued

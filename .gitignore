@@ -1,0 +1,7 @@
+/target
+/.s3-cache
+/.cargo-home
+/.kaniko-cache
+/data
+*.db
+*.db-*

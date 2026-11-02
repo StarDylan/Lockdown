@@ -1,26 +1,31 @@
 # Roadmap
 
-## Proposed repo layout
+## Repo layout
 ```
 Cargo.toml                 # workspace
 crates/protocol/           # shared types: agent <-> hub messages, levels, alarm states
-crates/hub/                # lockdown-hub (axum, sqlx, rumqttc); templates/, migrations/
-crates/agent/              # desktop agent (tray-icon/muda, Slint)
-streamdeck/                # TypeScript Stream Deck plugin
-homeassistant/             # example light automations/blueprints, hub-offline automation
-deploy/docker-compose.yml  # hub service joining the existing network
-docs/
+crates/hub/                # lockdown-hub (axum, sqlx, rumqttc); migrations/, Dockerfile
+crates/agent/              # desktop agent (tray-icon/muda, Slint), Phase 3
+streamdeck/                # TypeScript Stream Deck plugin, Phase 4
+homeassistant/             # example light automations, hub-offline automation
+compose.sample.yml         # sample compose service (D38)
+.woodpecker/hub.yaml       # CI: test, build and push the hub image (D39)
+docs/                      # all docs (D37)
 ```
 
-## Phase 1: hub core (next)
-- [ ] Workspace, Dockerfile (multi-stage, small static image), compose snippet joining the existing network, `/data` volume.
-- [ ] SQLite schema and migrations (`hub.md`).
-- [ ] Grafana webhook ingest, alarm state machine, reconciliation with active alerts (startup and every 30 s).
-- [ ] Grafana API: create the ready-made chains as contact points and the ready-made routes (`routing.md`); read the policy tree; silences; annotations.
-- [ ] Escalation engine with hub-side timers (P6), safety rules, Follow and settle, ack timeout, snooze.
-- [ ] HA WebSocket: presence, Focus, calendars; iPhone pushes with Acknowledge / Ack with note; action events.
-- [ ] MQTT: discovery entities, retained `lockdown/state`, last-will.
-- [ ] `/metrics`, drill endpoint.
+## Phase 1: hub core (in progress)
+- [x] Workspace, Dockerfile (multi-stage, static musl on distroless, about 15 MB), sample compose service, `/data` volume.
+- [x] Woodpecker pipeline: fmt, clippy, tests, then `zot-publish` to `<registry>/lockdown/hub` (D39).
+- [x] SQLite schema and migrations (`hub.md`).
+- [x] Grafana webhook ingest, alarm state machine, reconciliation with active alerts (startup and every 30 s).
+- [x] Grafana API: create the ready-made chains as contact points and the ready-made routes (`routing.md`); read the policy tree; silences; annotations.
+- [x] Escalation engine with hub-side timers persisted in SQLite (P6), safety rules, Follow and settle, ack timeout, snooze, raise, `depends`, `kind=event`.
+- [x] HA WebSocket: presence, Focus, calendars; iPhone pushes with Acknowledge / Ack with note; action events; people imported from HA (P17).
+- [x] MQTT: discovery entities, retained `lockdown/state`, last-will, drill switch.
+- [x] `/metrics`, drill endpoint, Phase 1 JSON API and read-only page (P19).
+- [x] Tests: the safety rules, and engine scenarios for stories 1, 4, 5, 6, 7, 8 and 9, plus reconciliation, restarts, Mark as triggered, snooze, Reopen and `depends`.
+- [ ] Quiet hours for hub-run steps and repeats: read the policies' mute timings and hold below-Level-4 deliveries while one is active (P22).
+- [ ] Run against the real Grafana 13.0.2 and Home Assistant, and work through "Things to verify" below.
 - **Done when:** user stories 1, 5, 6, 7, 8 (phone + lights parts), 9 and 12 work end to end against the real Grafana and HA, and the safety rules have tests.
 
 ## Phase 2: hub web page
@@ -42,19 +47,20 @@ docs/
 - [ ] Status key, per-alarm keys, offline state; actions go through agent sheets.
 
 ## Phase 5: Home Assistant pieces and hardening
-- [ ] Example light automations and blueprints per level, with restore on resolve; hub-offline automation.
-- [ ] Grafana "hub heartbeat missing" rule sent to email; optional dashboard on `/metrics`.
-- [ ] Nightly backup, retention pruning, install docs.
+- [ ] Example light automations and blueprints per level, with restore on resolve; hub-offline automation. (First versions are in `homeassistant/`.)
+- [ ] Grafana "hub heartbeat missing" rule sent to email; optional dashboard on `/metrics`. (The rule is described in `install.md`.)
+- [ ] Nightly backup, retention pruning, install docs. (`install.md` covers Phase 1.)
 
 ## Open questions for Dylan
-1. The **names of the Docker network and the Grafana, HA and Mosquitto containers**, and whether **Mosquitto requires a username and password**.
-2. **How HA data reaches Grafana** (Prometheus, InfluxDB, something else), and whether a Prometheus-compatible scraper can read the hub's `/metrics` (needed for presence-based rules like "missed meeting").
-3. **Grafana version**, which affects provisioning API details.
-4. **Which calendar** holds work meetings, and whether it's already in HA.
-5. Confirm the **Proposed** items in `decisions.md`, especially P6 (hub-side timers) and P7 (HA WebSocket API).
+1. Confirm the **Proposed** items in `decisions.md`, especially P6 (hub-side timers), P7 (HA WebSocket API) and the new P15 (the Lockdown policy matches on `severity`) and P18 ("awake" means no Focus is on).
+
+2. `desktop-agent.md` has the agent's resource-budget check running on **GitHub Actions** macOS and Windows runners. With CI on Woodpecker (D39), do you have macOS and Windows Woodpecker agents, or should that one check stay on GitHub Actions?
+
+Answered when Phase 1 started (D37–D42): Docker names and the Mosquitto login are Dylan's to set, with a sample compose file in the repo; images go through Woodpecker CI; HA data reaches Grafana through VictoriaMetrics, which also scrapes the hub; Grafana is 13.0.2; work meetings are in a Google Calendar handled by HA.
 
 ## Things to verify while building
-- Grafana: the webhook payload (fingerprint, labels, status); whether the "managed by Lockdown" contact points can't be edited in the UI (provenance header); policy tree read/write via the provisioning API; silence create/expire; the smallest workable group wait and repeat interval.
+- Grafana 13.0.2: the webhook payload (fingerprint, labels, status); that the webhook's labels match the active-alerts API's apart from `__…__` labels (P16); that `route=~"|household"` matches alerts with no route label; whether the "managed by Lockdown" contact points can't be edited in the UI (provenance header); policy tree read/write via the provisioning API; silence create/expire; the smallest workable group wait and repeat interval.
 - HA: critical-alert payload for iOS (`push.interruption-level: critical` and/or `sound.critical`), `behavior: textInput` actions, Focus sensor availability, `mobile_app_notification_action` event shape.
 - Slint: transparent, click-through, always-on-top windows on both OSes; drawing over macOS full-screen Spaces.
 - The idle memory and CPU of tray-icon + Slint against the budget.
+- VictoriaMetrics: that it scrapes `lockdown-hub:8080/metrics` over the Docker network.
