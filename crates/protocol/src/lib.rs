@@ -12,11 +12,11 @@ use std::str::FromStr;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Level {
-    Info = 0,
-    Notice = 1,
-    Warning = 2,
-    Critical = 3,
-    Emergency = 4,
+    Info = 1,
+    Notice = 2,
+    Warning = 3,
+    Critical = 4,
+    Emergency = 5,
 }
 
 impl Level {
@@ -47,7 +47,7 @@ impl Level {
         }
     }
 
-    /// Name shown to people, e.g. "Level 3 Critical".
+    /// Name shown to people, e.g. "Level 4 Critical".
     pub fn display_name(self) -> &'static str {
         match self {
             Level::Info => "Info",
@@ -178,15 +178,16 @@ mod tests {
     fn levels_parse_from_labels_and_numbers() {
         assert_eq!("critical".parse::<Level>().unwrap(), Level::Critical);
         assert_eq!("EMERGENCY".parse::<Level>().unwrap(), Level::Emergency);
-        assert_eq!("2".parse::<Level>().unwrap(), Level::Warning);
+        assert_eq!("3".parse::<Level>().unwrap(), Level::Warning);
         assert!("fire".parse::<Level>().is_err());
     }
 
     #[test]
     fn levels_order_by_severity() {
         assert!(Level::Emergency > Level::Critical);
-        assert_eq!(Level::from_number(1), Some(Level::Notice));
-        assert_eq!(Level::Critical.to_string(), "Level 3 Critical");
+        assert_eq!(Level::from_number(2), Some(Level::Notice));
+        assert_eq!(Level::from_number(0), None);
+        assert_eq!(Level::Critical.to_string(), "Level 4 Critical");
     }
 
     #[test]

@@ -111,7 +111,7 @@ pub struct RouteDef {
 }
 
 /// Hub-side extras for the ready-made routes: (route, step that raises, level).
-pub const BUILTIN_RAISES: &[(&str, usize, u8)] = &[("critical", 3, 4)];
+pub const BUILTIN_RAISES: &[(&str, usize, u8)] = &[("critical", 3, 5)];
 
 pub fn builtin_routes() -> Vec<RouteDef> {
     let step = |chain: &str, delay_min: i64, repeat_min: i64| StepDef {

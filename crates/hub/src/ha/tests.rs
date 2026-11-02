@@ -9,7 +9,7 @@ fn msg(level: Level, kind: PushKind) -> PushMessage {
         level,
         kind,
         title: "Freezer failing".into(),
-        message: "Level 3 Critical · 2:14 AM".into(),
+        message: "Level 4 Critical · 2:14 AM".into(),
         url: "http://hub/alarms/9".into(),
         is_drill: false,
     }

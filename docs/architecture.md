@@ -36,7 +36,7 @@
 1. A Grafana rule fires. Urgent rules use a 10 s evaluation interval and no pending period.
 2. Grafana's policy tree matches the `route` label, and step 1's contact point (a hub chain) receives the webhook.
 3. The hub records the alarm (keyed by Grafana's fingerprint), works out its level, and resolves the chain into people and devices *right now*, using presence.
-4. Pushes go through HA (critical alerts for Level 3+, with Acknowledge / Ack with note buttons). Desktop alerts go over the agent WebSocket. Lights react to the retained `lockdown/state` on MQTT.
+4. Pushes go through HA (critical alerts for Level 4+, with Acknowledge / Ack with note buttons). Desktop alerts go over the agent WebSocket. Lights react to the retained `lockdown/state` on MQTT.
 5. The hub runs repeats and later steps from the policy definitions (P6). It skips people who have acked, and skips later steps once anyone has acked.
 6. The alarm ends when Grafana sends `resolved` or someone presses **All clear**. All clear also creates a Grafana silence until the source recovers. Screens clear, the lights go back to how they were, and an "All clear" push goes to the people who were notified.
 
@@ -66,7 +66,7 @@ Each kind of setting is edited in exactly one place.
 - **Scope in the policy tree**: the hub's routes sit under one policy matching the Lockdown `severity` values (P15), so Dylan's other alert rules are untouched.
 
 ## Home Assistant integration details
-- Through the **WebSocket API**: subscribe to `person.*` states (home/away), the iOS Companion Focus sensor (awake), and calendar entities. Work meetings come from a **Google Calendar through HA's Google Calendar integration** (D42); each person can have one calendar entity, which is `on` during an event. People are imported from HA's persons on first connect (P17). Call `notify.mobile_app_<device>` with `push.interruption-level: critical` (or `sound: {critical: 1, volume: 1.0}`) for Level 3+, and with actions `ACK` and `ACK_NOTE` (`behavior: textInput`). Listen for `mobile_app_notification_action` events.
+- Through the **WebSocket API**: subscribe to `person.*` states (home/away), the iOS Companion Focus sensor (awake), and calendar entities. Work meetings come from a **Google Calendar through HA's Google Calendar integration** (D42); each person can have one calendar entity, which is `on` during an event. People are imported from HA's persons on first connect (P17). Call `notify.mobile_app_<device>` with `push.interruption-level: critical` (or `sound: {critical: 1, volume: 1.0}`) for Level 4+, and with actions `ACK` and `ACK_NOTE` (`behavior: textInput`). Listen for `mobile_app_notification_action` events.
 - Through **MQTT discovery**: `sensor.lockdown_level` (highest active level), `sensor.lockdown_active_count`, `binary_sensor.lockdown_hub` (from the last-will), `switch.lockdown_drill_mode`.
-- **Lights**: HA automations that Dylan edits in the GUI react to `sensor.lockdown_level`, e.g. Level 3 flashes amber and Level 4 sets everything solid red. Lights go back to their previous scene when resolved. The repo ships example automations and blueprints.
+- **Lights**: HA automations that Dylan edits in the GUI react to `sensor.lockdown_level`, e.g. Level 4 flashes amber and Level 5 sets everything solid red. Lights go back to their previous scene when resolved. The repo ships example automations and blueprints.
 - **Hub offline**: an example HA automation on `binary_sensor.lockdown_hub` → off pushes straight to the admin's iPhone (P13).

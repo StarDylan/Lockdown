@@ -31,7 +31,7 @@ pub struct Card {
     pub state: String,
     /// triggered | acknowledged | resolved | waiting | held, for styling.
     pub state_key: &'static str,
-    /// "Critical", and the level number for "L3".
+    /// "Critical", and the level number for "L4".
     pub level_word: &'static str,
     pub drill: bool,
     pub acked_count: usize,

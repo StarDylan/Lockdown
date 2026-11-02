@@ -6,7 +6,7 @@
 :root {
   --bg: #f4f3f0; --panel: #fff; --fg: #17181a; --muted: #6b6e75; --line: #e2e0db; --edge: #c9c6bf;
   --link: #1f5fbf; --ok: #1f7a45; --warn: #9a6400; --error: #b42318; --stripe: #1b1b1b;
-  --l0: #8a8a8a; --l1: #2f6fae; --l2: #a86f00; --l3: #c4520c; --l4: #c41c1c;
+  --l1: #8a8a8a; --l2: #2f6fae; --l3: #a86f00; --l4: #c4520c; --l5: #c41c1c;
   --display: system-ui, -apple-system, "Segoe UI", sans-serif;
   --body: system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -16,13 +16,13 @@
   :root:not([data-theme="light"]) {
     --bg: #111214; --panel: #17181b; --fg: #ececec; --muted: #8d919a; --line: #26282d; --edge: #3a3d44;
     --link: #8ab4f8; --ok: #5bc489; --warn: #e2b04a; --error: #ff7a6e; --stripe: #111214;
-    --l1: #7fa9dc; --l2: #e2b04a; --l3: #f0883e; --l4: #ff5c5c; color-scheme: dark;
+    --l2: #7fa9dc; --l3: #e2b04a; --l4: #f0883e; --l5: #ff5c5c; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #111214; --panel: #17181b; --fg: #ececec; --muted: #8d919a; --line: #26282d; --edge: #3a3d44;
   --link: #8ab4f8; --ok: #5bc489; --warn: #e2b04a; --error: #ff7a6e; --stripe: #111214;
-  --l1: #7fa9dc; --l2: #e2b04a; --l3: #f0883e; --l4: #ff5c5c; color-scheme: dark;
+  --l2: #7fa9dc; --l3: #e2b04a; --l4: #f0883e; --l5: #ff5c5c; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 var(--body); }
@@ -50,9 +50,9 @@ code { overflow-wrap: anywhere; }
 
 /* The hazard strip: striped in the level's color while an alarm is
    active; a thin green line once it's resolved or all is clear. */
-.strip { height: 10px; --lv: var(--l0); background: repeating-linear-gradient(-45deg, var(--lv) 0 12px, var(--stripe) 12px 24px); }
-.lvl1 { --lv: var(--l1); } .lvl2 { --lv: var(--l2); } .lvl3 { --lv: var(--l3); } .lvl4 { --lv: var(--l4); }
-.lvl1 .strip { --lv: var(--l1); } .lvl2 .strip { --lv: var(--l2); } .lvl3 .strip { --lv: var(--l3); } .lvl4 .strip { --lv: var(--l4); }
+.strip { height: 10px; --lv: var(--l1); background: repeating-linear-gradient(-45deg, var(--lv) 0 12px, var(--stripe) 12px 24px); }
+.lvl2 { --lv: var(--l2); } .lvl3 { --lv: var(--l3); } .lvl4 { --lv: var(--l4); } .lvl5 { --lv: var(--l5); }
+.lvl2 .strip { --lv: var(--l2); } .lvl3 .strip { --lv: var(--l3); } .lvl4 .strip { --lv: var(--l4); } .lvl5 .strip { --lv: var(--l5); }
 .resolved .strip, .clear .strip { height: 3px; background: var(--ok); }
 
 /* Alarms list: a status headline, then rows grouped by what they need. */
@@ -120,8 +120,8 @@ blockquote { margin: 6px 0 0; padding: 2px 0 2px 12px; border-left: 2px solid va
 details.card > summary { font-weight: 600; color: var(--fg); }
 .notice { border-left: 3px solid var(--fg); padding: 6px 12px; background: var(--panel); }
 .tag { font-size: .75rem; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
-.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--l0); }
-.dot.lvl1 { background: var(--l1); } .dot.lvl2 { background: var(--l2); } .dot.lvl3 { background: var(--l3); } .dot.lvl4 { background: var(--l4); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--l1); }
+.dot.lvl2 { background: var(--l2); } .dot.lvl3 { background: var(--l3); } .dot.lvl4 { background: var(--l4); } .dot.lvl5 { background: var(--l5); }
 .actions, .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 10px; }
 .row > .grow { flex: 1 1 16rem; }
 .stack { display: flex; flex-direction: column; gap: 12px; }

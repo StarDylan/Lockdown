@@ -118,9 +118,9 @@ async fn page(
         Outcome::IfNobodyEveryone => "Nobody matches, so everyone's phones get it.".into(),
         Outcome::Waiting => "Nobody matches: the alarm waits until someone does.".into(),
         Outcome::Skipped => "Nobody matches: this step is skipped.".into(),
-        Outcome::EmergencyEveryone => "Level 4 always reaches everyone on every device.".into(),
+        Outcome::EmergencyEveryone => "Level 5 always reaches everyone on every device.".into(),
         Outcome::CriticalNeverWaits => {
-            "Nobody matches, and Level 3+ never waits: everyone's phones get it.".into()
+            "Nobody matches, and Level 4+ never waits: everyone's phones get it.".into()
         }
     };
     let builtin = db::chain_rows(&s.engine.db)

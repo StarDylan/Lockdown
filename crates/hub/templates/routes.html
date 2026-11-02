@@ -3,7 +3,7 @@
 <h1>Routes</h1>
 <p class="muted">A route is <em>when</em>: its steps, delays and repeats. Steps live in Grafana
 (Alerting › Notification policies, under the Lockdown policy); edit them there and they show up here within a minute.
-Quiet hours are Grafana mute timings on a step's policy (or inherited from its route); they hold everything below Level 4 until they end.
+Quiet hours are Grafana mute timings on a step's policy (or inherited from its route); they hold everything below Level 5 until they end.
 A rule picks a route with its <code>route</code> label; rules without one use <code>household</code>.</p>
 {% if !from_grafana %}<p class="warn">Grafana's policy tree hasn't been read yet, so these are the built-in routes.</p>{% endif %}
 {% if saved %}<p class="notice">Saved.</p>{% endif %}

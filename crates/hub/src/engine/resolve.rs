@@ -162,7 +162,7 @@ impl Engine {
             for a in &lockdown {
                 let level: Level = a.labels["severity"].parse().unwrap_or(Level::Warning);
                 // Respect silences (including All clear's). Quiet hours hold
-                // back everything below Level 4 (safety rule 1).
+                // back everything below Level 5 (safety rule 1).
                 if a.status.silenced() || (a.status.muted() && level < Level::Emergency) {
                     continue;
                 }

@@ -1,6 +1,6 @@
 //! Quiet hours for hub-run steps, repeats and Follow (P22). Grafana owns
-//! the mute timings; the hub reads them and holds deliveries below Level 4
-//! until the timing ends. Level 4 is never held (safety rule 1).
+//! the mute timings; the hub reads them and holds deliveries below Level 5
+//! until the timing ends. Level 5 is never held (safety rule 1).
 
 use super::*;
 use crate::quiet::Timings;

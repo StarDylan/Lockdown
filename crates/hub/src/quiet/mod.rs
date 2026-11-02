@@ -3,7 +3,7 @@
 //! before a hub-run step, repeat or Follow delivery.
 //!
 //! A step is quiet while one of its policy's mute timings is in effect, or
-//! while its policy has active timings and none of them is. Level 4 is
+//! while its policy has active timings and none of them is. Level 5 is
 //! never quiet (safety rule 1); the engine checks that, not this module.
 //!
 //! The fields follow Alertmanager's time intervals: every field that is

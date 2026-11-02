@@ -154,7 +154,7 @@ async fn publish_state(client: &AsyncClient, engine: &Engine) -> Result<()> {
     Ok(())
 }
 
-/// Turning the drill switch on starts a Level 3 drill; off clears every drill.
+/// Turning the drill switch on starts a Level 4 drill; off clears every drill.
 async fn drill_command(engine: &Engine, payload: &str) -> Result<()> {
     let by = Actor {
         via: Some("Home Assistant".into()),

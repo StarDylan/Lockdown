@@ -97,9 +97,9 @@ pub enum Outcome {
     IfNobodyEveryone,
     Waiting,
     Skipped,
-    /// Safety rule 1: Level 4 reaches everyone on every device.
+    /// Safety rule 1: Level 5 reaches everyone on every device.
     EmergencyEveryone,
-    /// Safety rule 2: Level 3+ never waits and is never skipped.
+    /// Safety rule 2: Level 4+ never waits and is never skipped.
     CriticalNeverWaits,
 }
 
@@ -203,7 +203,7 @@ fn finish(mut endpoints: Vec<Endpoint>, outcome: Outcome) -> Resolution {
 
 /// Works out who a chain reaches right now, then applies the safety rules.
 pub fn resolve(chain: &Chain, alarm: &AlarmCtx, people: &[PersonCtx]) -> Resolution {
-    // Safety rule 1: Level 4 reaches everyone on every device, whatever the
+    // Safety rule 1: Level 5 reaches everyone on every device, whatever the
     // chain says. Wait, skip, filters and channels don't apply.
     if alarm.level >= Level::Emergency {
         return finish(
@@ -226,7 +226,7 @@ pub fn resolve(chain: &Chain, alarm: &AlarmCtx, people: &[PersonCtx]) -> Resolut
 
     match chain.if_nobody {
         IfNobody::Everyone => finish(everyone_phones(people), Outcome::IfNobodyEveryone),
-        // Safety rule 2: Level 3 and up never wait and are never skipped.
+        // Safety rule 2: Level 4 and up never wait and are never skipped.
         _ if alarm.level >= Level::Critical => {
             finish(everyone_phones(people), Outcome::CriticalNeverWaits)
         }

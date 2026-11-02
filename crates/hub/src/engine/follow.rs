@@ -123,7 +123,7 @@ impl Engine {
     /// to anyone who now matches.
     pub(super) async fn follow_all(&self) -> Result<()> {
         let alarms: Vec<AlarmRow> = sqlx::query_as(&format!(
-            "SELECT {} FROM alarms WHERE state = 'triggered' AND held = 0 AND current_step > 0 AND level > 0",
+            "SELECT {} FROM alarms WHERE state = 'triggered' AND held = 0 AND current_step > 0 AND level > 1",
             db::ALARM_COLS
         ))
         .fetch_all(&self.db)

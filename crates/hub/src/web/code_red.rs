@@ -1,4 +1,4 @@
-//! CODE RED on the hub page (D31): while a Level 4 alarm is active, every
+//! CODE RED on the hub page (D31): while a Level 5 alarm is active, every
 //! page gets a red top bar and frame, and a takeover banner until the
 //! signed-in person has acknowledged it.
 
@@ -16,7 +16,7 @@ pub struct CodeRed {
     pub acked: bool,
 }
 
-/// Active Level 4 alarms (not held by `depends`), for this person.
+/// Active Level 5 alarms (not held by `depends`), for this person.
 pub async fn load(engine: &Engine, me: &str) -> Result<Vec<CodeRed>> {
     let mut out = vec![];
     for a in db::active_alarms(&engine.db).await? {

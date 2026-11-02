@@ -123,7 +123,7 @@ async fn story_7_freezer_at_2_am() {
     assert_eq!(
         a.level(),
         Level::Critical,
-        "no raise to Level 4 after an ack"
+        "no raise to Level 5 after an ack"
     );
     // Dylan keeps getting repeats until Dylan acks.
     assert!(w.ha.take().iter().all(|m| m.person_id == "dylan"));
@@ -186,7 +186,7 @@ async fn story_7_freezer_at_2_am() {
 #[tokio::test]
 async fn story_8_smoke_reaches_everyone_and_repeats_every_minute() {
     let w = world().await;
-    // Both away and asleep: Level 4 ignores it (safety rule 1).
+    // Both away and asleep: Level 5 ignores it (safety rule 1).
     w.away("dylan").await;
     w.away("sam").await;
     let id = w

@@ -5,16 +5,16 @@ Set with the Grafana rule label `severity`.
 
 | Level | `severity=` | Example | iPhone | Desktop | Lights |
 |---|---|---|---|---|---|
-| 0 Info | `info` | Backup finished | — | — | — |
-| 1 Notice | `notice` | NAS disk at 80% | Quiet (passive) push | Small toast, only when routed to desktop | — |
-| 2 Warning | `warning` | Fridge above 6 °C | Time-sensitive push | Toast | — |
-| 3 Critical | `critical` | Freezer failing, water leak | Critical alert (sounds through silent mode and Focus), repeats until acked | Hazard-striped popup; after ack, an **amber frame and bar** until resolved (P10) | Flashing amber |
-| 4 Emergency | `emergency` | Smoke, CO, intrusion | Critical alert to everyone, every minute | Full-screen **CODE RED** takeover on every monitor with sound; after ack, a **red frame and red top bar** until resolved (D31) | Solid red until resolved |
+| 1 Info | `info` | Backup finished | — | — | — |
+| 2 Notice | `notice` | NAS disk at 80% | Quiet (passive) push | Small toast, only when routed to desktop | — |
+| 3 Warning | `warning` | Fridge above 6 °C | Time-sensitive push | Toast | — |
+| 4 Critical | `critical` | Freezer failing, water leak | Critical alert (sounds through silent mode and Focus), repeats until acked | Hazard-striped popup; after ack, an **amber frame and bar** until resolved (P10) | Flashing amber |
+| 5 Emergency | `emergency` | Smoke, CO, intrusion | Critical alert to everyone, every minute | Full-screen **CODE RED** takeover on every monitor with sound; after ack, a **red frame and red top bar** until resolved (D31) | Solid red until resolved |
 
 ## Alarm labels (P3)
 | Label | Values | Meaning |
 |---|---|---|
-| `severity` | `info` `notice` `warning` `critical` `emergency` | Level 0–4 |
+| `severity` | `info` `notice` `warning` `critical` `emergency` | Level 1–4 |
 | `route` | the name of a route | Which Grafana policy (escalation recipe) to use. Defaults to `household` |
 | `person` | a hub person's ID | The person a personal alarm is for (`$person` in chains) |
 | `backup` | a hub person's ID | The backup for `with-backup` (`$backup` in chains) |
@@ -41,7 +41,7 @@ Set with the Grafana rule label `severity`.
 
 Presence changes must hold for **2 minutes** before an alarm is rerouted, so stepping away briefly doesn't bounce an alarm between devices.
 
-**Quiet hours** (P22) are Grafana mute timings on a step's policy, or on its route's policy, which the steps inherit. While one is in effect (or, for active timings, while none is), the hub holds that step's deliveries, repeats and re-alerts below Level 4, and sends them when quiet hours end. The Routes page shows each step's timings.
+**Quiet hours** (P22) are Grafana mute timings on a step's policy, or on its route's policy, which the steps inherit. While one is in effect (or, for active timings, while none is), the hub holds that step's deliveries, repeats and re-alerts below Level 5, and sends them when quiet hours end. The Routes page shows each step's timings.
 
 ## Ready-made chains (P8)
 | Chain | Targets, in order | If nobody | Typical use |
@@ -53,7 +53,7 @@ Presence changes must hold for **2 minutes** before an alarm is rerouted, so ste
 | Whoever's home | home · all devices → everyone · phone | — | Garage open at night |
 | At a computer, else phones at home | desk · desktop → home · phone → everyone · phone | wait | Printer out of paper |
 | Someone home, when they get there | home · phone | wait | Washer finished |
-| Whoever's awake, else everyone | awake · all devices → everyone · all devices | — | Overnight Level 3 |
+| Whoever's awake, else everyone | awake · all devices → everyone · all devices | — | Overnight Level 4 |
 
 ## Ready-made routes (P8)
 Created once in Grafana's policy tree, under the Lockdown policy (P15). Repeat intervals come from the user stories; edit them in Grafana.
@@ -67,13 +67,13 @@ Created once in Grafana's policy tree, under the Lockdown policy (P15). Repeat i
 | `home` | right away: Whoever's home | every 30 min |
 | `desk-first` | right away: At a computer, else phones at home | hourly |
 | `home-wait` | right away: Someone home, when they get there | hourly |
-| `critical` | right away: Admin · after 10 min: Whoever's home · after 20 min: Everyone, raised to Level 4 | every 2 min (every minute once at Level 4) |
+| `critical` | right away: Admin · after 10 min: Whoever's home · after 20 min: Everyone, raised to Level 5 | every 2 min (every minute once at Level 5) |
 
-Level 4 always repeats at least every minute (P21). Level 0 is listed but never delivered.
+Level 5 always repeats at least every minute (P21). Level 1 is listed but never delivered.
 
 ## Safety rules (P9): no route, chain or setting can break these
-1. **Level 4 reaches everyone on every device.** Routes can add to it but never narrow it. Quiet hours, Focus, `wait` and `skip` don't apply.
-2. **Level 3 and up never wait and are never skipped.** If a chain finds nobody, everyone's phones get it.
+1. **Level 5 reaches everyone on every device.** Routes can add to it but never narrow it. Quiet hours, Focus, `wait` and `skip` don't apply.
+2. **Level 4 and up never wait and are never skipped.** If a chain finds nobody, everyone's phones get it.
 3. **When presence is unknown, assume the noisier answer.** Unknown home status counts as home. A computer whose agent is offline counts as not in use, so the alarm falls through to phones.
 4. **Presence changes settle for 2 minutes** before an alarm is rerouted.
 5. **Every alarm shows in everyone's list**, whatever its route (D25). Routing decides who gets interrupted, not who can see it.

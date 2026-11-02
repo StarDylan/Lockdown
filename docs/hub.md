@@ -32,7 +32,7 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 
 | Page | What it does |
 |---|---|
-| **CODE RED** (every page) | While a Level 4 alarm is active: red top bar and frame, and a takeover with Acknowledge until you've acked it, then a slim red line until it's resolved (P33) |
+| **CODE RED** (every page) | While a Level 5 alarm is active: red top bar and frame, and a takeover with Acknowledge until you've acked it, then a slim red line until it's resolved (P33) |
 | **Alarms** `/` | A compact list, one row per active alarm (level badge, title, how long, how many have acknowledged, state), grouped into *Needs attention* and *Acknowledged or quiet*, with a quick Acknowledge on wide screens. The whole row opens the alarm. Chips count alarms by level, plus "waiting" for chains holding an alarm |
 | **Alarm** `/alarms/<id>` | Its own layout, so it never looks like the list: a breadcrumb, a header banded in the level's colour (striped for drills) with the title, state, started, route and step, next step due, acknowledgements and how it ends, and the action bar (sticky on phones). Below, the timeline (`alarm-lifecycle.md`) beside a panel with each person's ack, every delivery with its result, and the labels. iPhone pushes link here |
 | **Confirmation sheet** `/alarms/<id>/<action>` | Under the alarm's header (breadcrumb *Alarms › alarm › action*), says exactly what will happen ("Step 2 (Whoever's home, due at 2:24 AM) is cancelled. Sam keeps getting repeats…"), takes a note (or the required reason for All clear, or the snooze length). Enter confirms, Esc cancels |
@@ -57,7 +57,7 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 | `presence` | person_id, home, at_computer, awake, free, in_meeting, updated_at (current state; NULL = unknown) |
 | `presence_log` | person_id, field, value, at (changes) |
 | `chains` | id, slug, name, targets_json, if_nobody, grafana_contact_point_uid, synced_at, builtin |
-| `route_settings` | route, ack_timeout_minutes, raises_json (`{"3": 4}`: step 3 raises to Level 4) (P20) |
+| `route_settings` | route, ack_timeout_minutes, raises_json (`{"3": 5}`: step 3 raises to Level 5) (P20) |
 | `alarms` | id, label_key (hash of the labels, P16), grafana_fingerprint, alertname, title, labels_json, annotations_json, level, original_level, route, kind, person, backup, depends, state (`triggered`/`acknowledged`/`resolved`), current_step, held (quiet for `depends`), waiting, is_drill, source_firing, repeat_interval_ms, fired_at, first_acked_at, resolved_at, resolved_by (`grafana`/`all_clear`/`event_ack`), silence_id |
 | `alarm_acks` | alarm_id, person_id, acked_at, device_id (current per-person ack state; cleared by Mark as triggered) |
 | `alarm_events` | id, alarm_id, at, actor_person_id (null if automatic), device_id, action (`triggered`, `step`, `ack`, `unack`, `snooze`, `escalate`, `raise`, `all_clear`, `reopen`, `note`, `resolved`, `rerouted`), reason, note, data_json |

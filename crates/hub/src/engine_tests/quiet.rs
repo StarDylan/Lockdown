@@ -1,5 +1,5 @@
 //! Quiet hours (P22): Grafana's mute timings hold hub-run steps, repeats,
-//! Follow and re-alerts below Level 4, and never touch Level 4.
+//! Follow and re-alerts below Level 5, and never touch Level 5.
 
 use super::*;
 use crate::defaults::builtin_routes;

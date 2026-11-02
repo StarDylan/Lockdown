@@ -54,7 +54,7 @@ async fn reconciliation_respects_silences_and_quiet_hours_except_level_4() {
     w.engine
         .reconcile(vec![
             active(&fridge, "suppressed", false), // quiet hours
-            active(&smoke, "suppressed", false),  // quiet hours, but Level 4
+            active(&smoke, "suppressed", false),  // quiet hours, but Level 5
             active(&freezer, "suppressed", true), // silenced by Dylan
         ])
         .await

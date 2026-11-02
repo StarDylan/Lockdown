@@ -23,7 +23,7 @@ use tokio::sync::{watch, Mutex, Notify};
 
 /// Presence changes must hold this long before Follow reroutes (safety rule 4).
 pub const SETTLE: Millis = 2 * MINUTE;
-/// Level 4 repeats at least this often.
+/// Level 5 repeats at least this often.
 pub const EMERGENCY_REPEAT: Millis = MINUTE;
 /// How long an All clear silence lasts if the source never recovers.
 pub const ALL_CLEAR_SILENCE: Millis = 30 * 24 * 60 * MINUTE;

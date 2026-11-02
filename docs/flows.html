@@ -526,11 +526,11 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
         <tr><td>Choose how an alarm finds people</td><td class="where">Grafana › Alert rules</td><td><code>route=desk-first</code> for the printer. <code>route=personal</code> and <code>person=dylan</code> for a meeting</td></tr>
         <tr><td>Make a custom smart target</td><td class="where">Hub › Chains</td><td>Copy “At a computer, else phones at home” and change a step</td></tr>
         <tr><td>Change who hears about it, and when</td><td class="where">Grafana › Notification policies</td><td>Dylan first; Sam after 10 min; everyone after 20 min</td></tr>
-        <tr><td>Change how often unacked alarms repeat</td><td class="where">Grafana › Notification policies</td><td>Repeat every 2 min for Level 3</td></tr>
+        <tr><td>Change how often unacked alarms repeat</td><td class="where">Grafana › Notification policies</td><td>Repeat every 2 min for Level 4</td></tr>
         <tr><td>Add a person</td><td class="where">Hub › People</td><td>Sam: HA person, iPhone, login</td></tr>
         <tr><td>Pause alarms for maintenance</td><td class="where">Grafana › Silences</td><td>Ignore the freezer for 3 h while defrosting</td></tr>
-        <tr><td>Set quiet hours</td><td class="where">Grafana › Mute timings</td><td>No Level 1 pushes from 10:00 PM to 7:00 AM, for one person or everyone</td></tr>
-        <tr><td>Change what the lights do</td><td class="where">HA › Automations</td><td>Level 3 flashes the hallway lights amber</td></tr>
+        <tr><td>Set quiet hours</td><td class="where">Grafana › Mute timings</td><td>No Level 2 pushes from 10:00 PM to 7:00 AM, for one person or everyone</td></tr>
+        <tr><td>Change what the lights do</td><td class="where">HA › Automations</td><td>Level 4 flashes the hallway lights amber</td></tr>
         <tr><td>Connect a computer</td><td class="where">Hub › Devices</td><td>Type the 6-digit pairing code into the agent. Its Stream Deck works without any extra setup.</td></tr>
         <tr><td>Check what happened last night</td><td class="where">Hub › History</td><td>Every alarm, step, push and ack</td></tr>
       </tbody>
@@ -586,13 +586,13 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
   <div class="mocks">
     <figure>
       <div class="screen">
-        <div class="toast" role="img" aria-label="Level 2 toast notification">
+        <div class="toast" role="img" aria-label="Level 3 toast notification">
           <span class="app">LOCKDOWN · WARNING</span>
           <b>Fridge is 7.4 °C</b>
           <span>Above 6 °C for 10 min · Kitchen</span>
         </div>
       </div>
-      <figcaption><b>Level 2 toast.</b> The system notification in a corner. Goes away by itself.</figcaption>
+      <figcaption><b>Level 3 toast.</b> The system notification in a corner. Goes away by itself.</figcaption>
     </figure>
     <figure>
       <div class="screen">
@@ -609,16 +609,16 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
           </div>
         </div>
       </div>
-      <figcaption><b>Level 3 hazard popup.</b> Stays on top of other windows until you acknowledge it.</figcaption>
+      <figcaption><b>Level 4 hazard popup.</b> Stays on top of other windows until you acknowledge it.</figcaption>
     </figure>
     <figure>
-      <div class="codered" role="img" aria-label="Level 4 full-screen CODE RED takeover">
+      <div class="codered" role="img" aria-label="Level 5 full-screen CODE RED takeover">
         <div class="alertbox"><p>LOCKDOWN ALERT<br>CODE RED</p></div>
         <p class="msg">Smoke detected in the kitchen.</p>
         <p class="msg2">Lights are red until this clears. Check the kitchen and leave the house if you see fire.</p>
         <button type="button">I understand.</button>
       </div>
-      <figcaption><b>Level 4 CODE RED.</b> Covers every monitor and plays an alarm sound until that person acknowledges it.</figcaption>
+      <figcaption><b>Level 5 CODE RED.</b> Covers every monitor and plays an alarm sound until that person acknowledges it.</figcaption>
     </figure>
   </div>
 
@@ -634,7 +634,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <div class="acked-notes">
       <div class="rule"><b>Windows</b><span>The bar reserves its own strip at the top of the screen, like a docked taskbar, so maximised windows fit below it.</span></div>
       <div class="rule"><b>macOS</b><span>macOS has no way to reserve screen space, so the bar floats just below the menu bar and can be collapsed to a small red pill. The red frame stays either way.</span></div>
-      <div class="rule"><b>Level 3 too</b><span>An acked but unresolved Level 3 alarm keeps a thinner amber frame and bar. You can turn this off per level in the agent's settings.</span></div>
+      <div class="rule"><b>Level 4 too</b><span>An acked but unresolved Level 4 alarm keeps a thinner amber frame and bar. You can turn this off per level in the agent's settings.</span></div>
     </div>
   </div>
 </section>
@@ -698,7 +698,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <div class="rule"><b>Channel</b><span>How each matched person gets it: <i>desktop</i>, <i>phone</i>, <i>all devices</i>, or <i>where you are</i> (the computer you're using, otherwise your phone).</span><em>Contact point</em></div>
     <div class="rule"><b>Fallback</b><span>An ordered list of targets, each an audience plus a channel. The first target with anyone in it wins. If none match: <i>wait</i> until someone does, <i>skip</i>, or <i>everyone</i>.</span><em>Contact point</em></div>
     <div class="rule"><b>Steps and timing</b><span>The delay before each step, how often unacked alarms repeat, quiet hours, and hours when a route is active at all.</span><em>Grafana policy</em></div>
-    <div class="rule"><b>Escalation</b><span>Move to the next step if nobody acks. A step can also <i>raise</i> the level, e.g. to Level 4 after 20 min. An optional <i>ack timeout</i> returns a forgotten acked alarm to Triggered. The first ack stops later steps, and each person acks their own repeats.</span><em>Grafana policy</em></div>
+    <div class="rule"><b>Escalation</b><span>Move to the next step if nobody acks. A step can also <i>raise</i> the level, e.g. to Level 5 after 20 min. An optional <i>ack timeout</i> returns a forgotten acked alarm to Triggered. The first ack stops later steps, and each person acks their own repeats.</span><em>Grafana policy</em></div>
     <div class="rule"><b>Follow</b><span>While an alarm is unacked, the hub rechecks the chain whenever presence changes. Newly matching people get it. If everyone who matched drops out, the chain moves to the next target.</span><em>Hub, on by default</em></div>
     <div class="rule"><b>Ending</b><span><i>Condition</i> alarms end when Grafana resolves them or someone presses All clear (fridge, leak). <i>Event</i> alarms end when someone acks them (washer finished).</span><em>Rule label <code>kind</code></em></div>
     <div class="rule"><b>Depends on</b><span>Stays quiet while a parent alarm is active, and is listed under the parent instead. During a power cut you get one alarm, not separate fridge, freezer and NAS alarms.</span><em>Rule label <code>depends</code></em></div>
@@ -717,7 +717,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
         <tr><td>Whoever's home</td><td class="chain-cell">home · all devices → everyone · phone</td><td>Garage open at night</td></tr>
         <tr><td>At a computer, else phones at home</td><td class="chain-cell">desk · desktop → home · phone → everyone · phone, if nobody: wait</td><td>Printer out of paper</td></tr>
         <tr><td>Someone home, when they get there</td><td class="chain-cell">home · phone, if nobody: wait</td><td>Washer finished</td></tr>
-        <tr><td>Whoever's awake, else everyone</td><td class="chain-cell">awake · all devices → everyone · all devices</td><td>Overnight Level 3, to avoid waking everyone</td></tr>
+        <tr><td>Whoever's awake, else everyone</td><td class="chain-cell">awake · all devices → everyone · all devices</td><td>Overnight Level 4, to avoid waking everyone</td></tr>
       </tbody>
     </table>
   </div>
@@ -735,15 +735,15 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
         <tr><td><code>home</code></td><td>Right away: Whoever's home</td></tr>
         <tr><td><code>desk-first</code></td><td>Right away: At a computer, else phones at home</td></tr>
         <tr><td><code>home-wait</code></td><td>Right away: Someone home, when they get there</td></tr>
-        <tr><td><code>critical</code></td><td>Right away: Admin · after 10 min: Whoever's home · after 20 min: Everyone, raised to Level 4</td></tr>
+        <tr><td><code>critical</code></td><td>Right away: Admin · after 10 min: Whoever's home · after 20 min: Everyone, raised to Level 5</td></tr>
       </tbody>
     </table>
   </div>
 
   <h3 class="sub-h">Safety rules no route can break</h3>
   <div class="safety">
-    <p><b>Level 4 reaches everyone on every device.</b> A route can add to it but never narrow it. Quiet hours, Focus and “wait” don't apply.</p>
-    <p><b>Level 3 and up never wait and are never skipped.</b> If a chain finds nobody, everyone's phones get the alarm.</p>
+    <p><b>Level 5 reaches everyone on every device.</b> A route can add to it but never narrow it. Quiet hours, Focus and “wait” don't apply.</p>
+    <p><b>Level 4 and up never wait and are never skipped.</b> If a chain finds nobody, everyone's phones get the alarm.</p>
     <p><b>When presence is unknown, assume the noisier answer.</b> If HA doesn't know whether someone is home, they count as home. A computer whose agent is offline counts as not in use, so the alarm falls through to phones.</p>
     <p><b>Presence changes settle for 2 minutes before an alarm is rerouted,</b> so stepping into the kitchen doesn't bounce an alarm between your Mac and your phone.</p>
     <p><b>Every alarm shows in everyone's alarm list,</b> whatever its route. Routing decides who gets interrupted, not who can see it.</p>
@@ -760,7 +760,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <li><span class="actor-cell"><span class="actor">Grafana</span></span><div><p>A rule's condition holds for its pending period, and the alarm starts firing.</p><p>Urgent rules check every 10 s with no pending period. The fridge rule can wait 10 min.</p></div></li>
     <li><span class="actor-cell"><span class="actor">Grafana</span></span><div><p>Notification policies match the alarm's <code>route</code> label. Step 1 sends right away to that step's contact point.</p><p>Later steps are sibling policies with a longer group wait, such as 10 or 20 min.</p></div></li>
     <li><span class="actor-cell"><span class="actor hub">Hub</span></span><div><p>The hub records the alarm, reads its level and works out which people the contact point means right now. Then it looks up their phones and computers.</p><p>The alarm appears in everyone's list, and its start is marked on your Grafana dashboards.</p></div></li>
-    <li><span class="actor-cell"><span class="actor">Home Assistant</span></span><div><p>HA sends the iPhone push with an Acknowledge button and sets the lights for that level.</p><p>Level 3 and up are critical alerts, so they sound through silent mode and Sleep focus.</p></div></li>
+    <li><span class="actor-cell"><span class="actor">Home Assistant</span></span><div><p>HA sends the iPhone push with an Acknowledge button and sets the lights for that level.</p><p>Level 4 and up are critical alerts, so they sound through silent mode and Sleep focus.</p></div></li>
     <li><span class="actor-cell"><span class="actor">Desktop</span></span><div><p>That person's computers show the toast, popup or takeover, at home or anywhere on Tailscale.</p></div></li>
     <li><span class="actor-cell"><span class="actor hub">Hub</span></span><div><p>Grafana keeps sending repeats and later steps. The hub passes each one on only if it's still needed.</p><p>Repeats stop for anyone who has acked. Later steps are dropped once anyone has acked.</p></div></li>
     <li><span class="actor-cell"><span class="actor">Grafana · Hub</span></span><div><p>The alarm ends when Grafana reports it resolved or someone presses <b>All clear</b>.</p><p>Every screen clears, the lights return to how they were and everyone gets an “All clear” push. An All clear also becomes a Grafana silence until the rule actually resolves.</p></div></li>
@@ -1099,7 +1099,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <article class="story c2">
       <div class="story-head">
         <div class="t"><h3>The fridge door didn't close</h3><p>An everyday warning that everyone sees once and anyone can deal with.</p></div>
-        <span class="pill">Level 2 · Warning</span>
+        <span class="pill">Level 3 · Warning</span>
       </div>
       <p class="setup"><b>Configured in Grafana:</b> rule “Fridge too warm”, above 6 °C for 10 min, <code>severity=warning</code>. Label <code>route=household</code>, which sends to Everyone and repeats hourly.</p>
       <ol class="timeline">
@@ -1116,7 +1116,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <article class="story c2">
       <div class="story-head">
         <div class="t"><h3>Dylan is missing a meeting</h3><p>A personal alarm: only Dylan is told, but everyone can see it in the list.</p></div>
-        <span class="pill">Level 2 · For Dylan</span>
+        <span class="pill">Level 3 · For Dylan</span>
       </div>
       <p class="setup"><b>Configured in Grafana:</b> rule “Missed meeting”: Dylan's work calendar shows a meeting in progress, and no computer of Dylan's has had the mic in use for 2 min. Labels <code>route=personal</code>, <code>person=dylan</code> and <code>severity=warning</code>. The personal route delivers “where you are”: the computer Dylan is using, otherwise Dylan's phone.</p>
       <ol class="timeline">
@@ -1132,7 +1132,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <article class="story c1">
       <div class="story-head">
         <div class="t"><h3>The printer is out of paper</h3><p>A smart route: a small toast for whoever is at a computer, and phones only if nobody is.</p></div>
-        <span class="pill">Level 1 · Desk first</span>
+        <span class="pill">Level 2 · Desk first</span>
       </div>
       <p class="setup"><b>Configured in Grafana:</b> rule “Printer out of paper”, labels <code>severity=notice</code> and <code>route=desk-first</code>. The route's contact point is “At a computer, else phones at home”.</p>
       <ol class="timeline">
@@ -1149,7 +1149,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <article class="story c1">
       <div class="story-head">
         <div class="t"><h3>The washer finishes while nobody's home</h3><p>An alarm that waits for someone to arrive and is done once someone acks it.</p></div>
-        <span class="pill">Level 1 · Wait for someone</span>
+        <span class="pill">Level 2 · Wait for someone</span>
       </div>
       <p class="setup"><b>Configured in Grafana:</b> rule “Washer finished”: the washer's power draw drops after a cycle. Labels <code>severity=notice</code>, <code>route=home-wait</code> and <code>kind=event</code>.</p>
       <ol class="timeline">
@@ -1159,13 +1159,13 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
         <li class="key"><time>5:50 PM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>After the 2-min settle, Sam's iPhone gets “Washer finished 4 h 40 min ago”.</div></li>
         <li><time>5:52 PM</time><span class="actor-cell"><span class="actor">Sam</span></span><div>Sam taps Acknowledge. This is an event, so the ack ends it and it leaves the list.</div></li>
       </ol>
-      <p class="takeaway"><b>Takeaway:</b> “wait” holds an alarm until it's useful. Only Level 1–2 alarms can wait. Level 3 and up never do.</p>
+      <p class="takeaway"><b>Takeaway:</b> “wait” holds an alarm until it's useful. Only Level 2–2 alarms can wait. Level 4 and up never do.</p>
     </article>
 
     <article class="story c2">
       <div class="story-head">
         <div class="t"><h3>The garage is open and Dylan is away</h3><p>Who gets told depends on who's home when the alarm fires.</p></div>
-        <span class="pill">Level 2 · Whoever's home</span>
+        <span class="pill">Level 3 · Whoever's home</span>
       </div>
       <p class="setup"><b>Configured in Grafana:</b> rule “Garage open at night”: the garage door has been open 15 min after 10:00 PM. Labels <code>route=home</code> and <code>severity=warning</code>.</p>
       <ol class="timeline">
@@ -1180,7 +1180,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <article class="story c2">
       <div class="story-head">
         <div class="t"><h3>Sam's medication, with Dylan as backup</h3><p>A personal reminder that goes to a second person only if it's ignored.</p></div>
-        <span class="pill">Level 2 · Sam, then Dylan</span>
+        <span class="pill">Level 3 · Sam, then Dylan</span>
       </div>
       <p class="setup"><b>Configured in Grafana:</b> rule “Medication not taken”: the pill box hasn't been opened by 9:00 AM. Labels <code>route=with-backup</code>, <code>person=sam</code> and <code>backup=dylan</code>. The route has two steps: the person right away, repeating every 15 min, and the backup after 30 min.</p>
       <ol class="timeline">
@@ -1209,9 +1209,9 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <article class="story c3">
       <div class="story-head">
         <div class="t"><h3>The freezer is dying at 2 a.m.</h3><p>Step-by-step escalation that wakes the next person when the first doesn't answer.</p></div>
-        <span class="pill">Level 3 · Critical</span>
+        <span class="pill">Level 4 · Critical</span>
       </div>
-      <p class="setup"><b>Configured in Grafana:</b> labels <code>severity=critical</code> and <code>route=critical</code>. The route has three steps. <b>1.</b> Admin (Dylan) right away, repeating every 2 min. <b>2.</b> Whoever's home after 10 min, which adds Sam. <b>3.</b> Everyone after 20 min, raised to Level 4.</p>
+      <p class="setup"><b>Configured in Grafana:</b> labels <code>severity=critical</code> and <code>route=critical</code>. The route has three steps. <b>1.</b> Admin (Dylan) right away, repeating every 2 min. <b>2.</b> Whoever's home after 10 min, which adds Sam. <b>3.</b> Everyone after 20 min, raised to Level 5.</p>
       <ol class="timeline">
         <li class="key"><time>2:14 AM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The freezer has been above −12 °C for 5 minutes and is still rising. Step 1 fires.</div></li>
         <li><time>2:14 AM</time><span class="actor-cell"><span class="actor">Dylan's iPhone</span></span><div>A critical alert sounds through Sleep focus: “Freezer is −9 °C and rising”.</div></li>
@@ -1228,9 +1228,9 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
     <article class="story c4">
       <div class="story-head">
         <div class="t"><h3>Smoke in the kitchen</h3><p>The emergency case: everyone, everywhere, all at once.</p></div>
-        <span class="pill">Level 4 · Emergency</span>
+        <span class="pill">Level 5 · Emergency</span>
       </div>
-      <p class="setup"><b>Configured in Grafana:</b> rule on the kitchen smoke sensor, checked every 10 s with no pending period, <code>severity=emergency</code>. No route label is needed, because Level 4 always reaches everyone on every device. It repeats every minute.</p>
+      <p class="setup"><b>Configured in Grafana:</b> rule on the kitchen smoke sensor, checked every 10 s with no pending period, <code>severity=emergency</code>. No route label is needed, because Level 5 always reaches everyone on every device. It repeats every minute.</p>
       <ol class="timeline">
         <li><time>5:31:05 PM</time><span class="actor-cell"><span class="actor">Kitchen</span></span><div>The smoke detector trips. HA records it, and the reading reaches Grafana.</div></li>
         <li class="key"><time>5:31:15 PM</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>The next 10-second check sees it. The rule fires.</div></li>
@@ -1268,7 +1268,7 @@ footer { color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--lin
         <li><time>Step 1</time><span class="actor-cell"><span class="actor">Home Assistant</span></span><div>Dylan pairs a leak sensor under the sink. HA already sends its sensors to Grafana's data source, so there's nothing more to do here.</div></li>
         <li><time>Step 2</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>New alert rule: “Leak under sink”, sensor is wet, labels <code>severity=critical</code> and <code>route=household</code>. Save.</div></li>
         <li class="key"><time>Step 3</time><span class="actor-cell"><span class="actor">Grafana</span></span><div>Nothing else to set up. The existing critical policy already knows who to call and when.</div></li>
-        <li><time>Step 4</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>Dylan presses <b>Test alarm</b> on the hub page and picks Level 3. Every device fires with a DRILL tag, and the hub page's history labels it as a drill.</div></li>
+        <li><time>Step 4</time><span class="actor-cell"><span class="actor">Dylan</span></span><div>Dylan presses <b>Test alarm</b> on the hub page and picks Level 4. Every device fires with a DRILL tag, and the hub page's history labels it as a drill.</div></li>
         <li><time>Later</time><span class="actor-cell"><span class="actor">Dylan · away</span></span><div>A real leak happens while Dylan is at a café. The MacBook, on Tailscale, shows the hazard popup at the same moment the iPhone alerts.</div></li>
       </ol>
       <p class="takeaway"><b>Takeaway:</b> a new alarm is one Grafana rule with a label. Who gets told is decided once per level, not once per alarm.</p>

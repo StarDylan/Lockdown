@@ -167,7 +167,7 @@ impl Engine {
 
     /// Runs step 1 now and schedules the rest.
     pub(super) async fn start_escalation(&self, alarm: &AlarmRow) -> Result<()> {
-        // Level 0 is recorded and listed, never delivered.
+        // Level 1 is recorded and listed, never delivered.
         if alarm.level() == Level::Info {
             return Ok(());
         }

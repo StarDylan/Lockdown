@@ -89,7 +89,7 @@ A Grafana rule on the VictoriaMetrics data source, sent to the **existing email 
   - *Awake*: the iPhone Focus sensor is `off` when no Focus is on, but any Focus (Work too) turns it on. An `input_boolean` or a sleep sensor you trust is better.
   - *In a meeting*: see below.
 - **MQTT discovery** adds `sensor.lockdown_level`, `sensor.lockdown_active_count`, `binary_sensor.lockdown_hub` and `switch.lockdown_drill_mode` under a "Lockdown" device.
-- **Lights**: [`homeassistant/lights-by-level.yaml`](../homeassistant/lights-by-level.yaml) is an example automation (Level 3 flashes amber, Level 4 solid red, restored when clear). Paste it into the automation editor's YAML view and change the lights.
+- **Lights**: [`homeassistant/lights-by-level.yaml`](../homeassistant/lights-by-level.yaml) is an example automation (Level 4 flashes amber, Level 5 solid red, restored when clear). Paste it into the automation editor's YAML view and change the lights.
 - **Hub offline**: [`homeassistant/hub-offline.yaml`](../homeassistant/hub-offline.yaml) pushes straight to the admin's iPhone when the hub's last-will fires.
 
 ### Work calendar (D42)

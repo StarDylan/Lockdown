@@ -112,7 +112,7 @@ pub async fn save_routes(
             };
             let entry = raises.entry(route.into()).or_default();
             if let (Ok(step), Ok(level)) = (step.parse(), v.parse::<u8>()) {
-                entry.insert(step, level.min(4));
+                entry.insert(step, level.min(5));
             }
         }
     }

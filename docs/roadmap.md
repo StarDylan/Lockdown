@@ -24,7 +24,7 @@ docs/                      # all docs (D37)
 - [x] MQTT: discovery entities, retained `lockdown/state`, last-will, drill switch.
 - [x] `/metrics` and drills.
 - [x] Tests: the safety rules, and engine scenarios for stories 1, 4, 5, 6, 7, 8 and 9, plus reconciliation, restarts, Mark as triggered, snooze, Reopen and `depends`.
-- [x] Quiet hours for hub-run steps, repeats, Follow and re-alerts: the hub reads Grafana's mute timings and holds below-Level-4 deliveries until they end (P22).
+- [x] Quiet hours for hub-run steps, repeats, Follow and re-alerts: the hub reads Grafana's mute timings and holds below-Level-5 deliveries until they end (P22).
 - [ ] Run against the real Grafana 13.0.2 and Home Assistant, and work through "Things to verify" below.
 - **Done when:** user stories 1, 5, 6, 7, 8 (phone + lights parts), 9 and 12 work end to end against the real Grafana and HA, and the safety rules have tests.
 

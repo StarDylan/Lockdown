@@ -31,7 +31,7 @@ async fn critical_route_raises_to_level_4_when_nobody_acks() {
         ["dylan", "sam"]
     );
     assert!(p.iter().any(|m| m.title.starts_with("CODE RED")));
-    // Level 4 repeats every minute.
+    // Level 5 repeats every minute.
     w.advance(MINUTE).await;
     assert_eq!(who(&w.ha.take()), ["dylan", "sam"]);
 }

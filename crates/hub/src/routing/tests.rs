@@ -186,7 +186,7 @@ fn safety_2_level_3_never_waits_or_skips() {
         assert_eq!(r.outcome, Outcome::CriticalNeverWaits);
         assert_eq!(r.endpoints, vec![phone("dylan"), phone("sam")]);
     }
-    // Below Level 3 the chain may wait.
+    // Below Level 4 the chain may wait.
     let r = resolve(&chain("home-wait"), &alarm(Level::Warning), &people);
     assert_eq!(r.outcome, Outcome::Waiting);
 }
