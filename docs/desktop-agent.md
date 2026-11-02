@@ -1,6 +1,6 @@
 # Desktop agent and Stream Deck plugin
 
-## Resource budget (D36), enforced in CI
+## Resource budget (D36)
 | | Target |
 |---|---|
 | Idle memory | **under 15 MB** |
@@ -8,7 +8,7 @@
 | Network | **1 connection** to the hub, a ping every 30 s, otherwise only real changes |
 | Download | **under 10 MB**, one file |
 
-GitHub Actions runs the agent idle for 10 minutes on macOS and Windows runners and fails the build if memory, CPU or wake-ups go over budget.
+The desktop agents don't run in CI (D43). The budget is checked by hand: leave the agent idle for 10 minutes on the Mac and the Windows PC and read memory, CPU and wake-ups from Activity Monitor and Task Manager (or Resource Monitor).
 
 ## How it stays light (P2)
 - **No web view, Electron, Node or Python.** Tauri was dropped.

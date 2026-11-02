@@ -40,8 +40,8 @@ docs/                      # all docs (D37)
 - [ ] Toast, hazard popup, CODE RED takeover, frame and bar (Windows AppBar, macOS floating bar or pill), action sheets, tray list, settings.
 - [ ] Presence reporting (idle, lock, mic/camera), sent only on change.
 - [ ] Local socket for the Stream Deck.
-- [ ] CI resource-budget check on macOS and Windows runners.
-- **Done when:** all 12 user stories pass, including stories 2 and 3 (presence-driven), and the budget check is green.
+- [ ] Resource-budget check by hand on the Mac and the Windows PC (the agents don't run in CI, D43).
+- **Done when:** all 12 user stories pass, including stories 2 and 3 (presence-driven), and the agent stays within budget on both computers.
 
 ## Phase 4: Stream Deck plugin
 - [ ] Status key, per-alarm keys, offline state; actions go through agent sheets.
@@ -54,9 +54,7 @@ docs/                      # all docs (D37)
 ## Open questions for Dylan
 1. Confirm the **Proposed** items in `decisions.md`, especially P6 (hub-side timers), P7 (HA WebSocket API) and the new P15 (the Lockdown policy matches on `severity`) and P18 ("awake" means no Focus is on).
 
-2. `desktop-agent.md` has the agent's resource-budget check running on **GitHub Actions** macOS and Windows runners. With CI on Woodpecker (D39), do you have macOS and Windows Woodpecker agents, or should that one check stay on GitHub Actions?
-
-Answered when Phase 1 started (D37–D42): Docker names and the Mosquitto login are Dylan's to set, with a sample compose file in the repo; images go through Woodpecker CI; HA data reaches Grafana through VictoriaMetrics, which also scrapes the hub; Grafana is 13.0.2; work meetings are in a Google Calendar handled by HA.
+Answered when Phase 1 started (D37–D42): Docker names and the Mosquitto login are Dylan's to set, with a sample compose file in the repo; images go through Woodpecker CI; HA data reaches Grafana through VictoriaMetrics, which also scrapes the hub; Grafana is 13.0.2; work meetings are in a Google Calendar handled by HA. Later (D43): the desktop agents don't run in CI.
 
 ## Things to verify while building
 - Grafana 13.0.2: the webhook payload (fingerprint, labels, status); that the webhook's labels match the active-alerts API's apart from `__…__` labels (P16); that `route=~"|household"` matches alerts with no route label; whether the "managed by Lockdown" contact points can't be edited in the UI (provenance header); policy tree read/write via the provisioning API; silence create/expire; the smallest workable group wait and repeat interval.
