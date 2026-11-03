@@ -72,29 +72,9 @@ One WebSocket to `/ws/agent` on the hub's port (LAN or Tailscale name), with the
 **Signing in (D47, P34):** the agent listens on a random loopback port and opens `<hub>/devices/link?name=…&os=…&port=…&state=…&challenge=…` in the system browser, where `challenge` is the base64url SHA-256 of a random verifier. After the person confirms, the browser lands on `http://127.0.0.1:<port>/lockdown-callback?code=…&state=…`. The agent checks `state`, posts `{"code", "verifier"}` to `/devices/token` and keeps the returned token in the OS keychain (macOS Keychain, Windows Credential Manager).
 
 ## Stream Deck plugin (D30, D35)
-`streamdeck/`, built in Phase 4 with Elgato's SDK 3 (Stream Deck 7.1 or later; it runs in Stream Deck's own Node 24, P46).
+The plugin (`streamdeck/`, Phase 4) has its own page: **[`streamdeck.md`](streamdeck.md)** covers installing it, what each key shows, troubleshooting and working on it.
 
-- **Talks only to the local agent**, over a localhost WebSocket. The port and key are in a file in the agent's config directory that only the user can read. There's no network request to the hub, no separate pairing and no login.
-- **The socket (P39):** the agent writes `streamdeck.json` (`{"port", "key"}`) to its config directory; the plugin connects to `ws://127.0.0.1:<port>/?key=<key>` (a wrong key gets 401), re-reading the file every time it reconnects, since the agent picks a new port and key each start. The agent sends `{"type":"status","online","alarms","sheet_for"}` on connect and on every change. The plugin sends `{"type":"press","alarm_id"}` (first press opens the sheet; a press while it's open acknowledges, or closes it if you already have), `{"type":"open_list"}` (opens the sheet for the most severe alarm: the tray menu can't be opened from code), `{"type":"open_all_clear","alarm_id"}` and `{"type":"open_test_alarm"}` (open the hub page, P44). The types are `DeckMessage` and `DeckCommand` in `crates/protocol`; `streamdeck/fixtures/status.json` is checked by tests on both sides.
-- **Keys** (drawn as SVG, so they're sharp on every model):
-
-| Key | Shows | Press |
-|---|---|---|
-| **Status** | Grey dashed ring "AGENT OFF" when the agent isn't running, or "HUB OFFLINE" with the count; a green check when all is clear; amber ring with the count while alarms are active; **flashing red** with the count while a Level 4 or 5 alarm waits for your ack (P45). Held alarms don't count | Opens the most severe alarm's sheet |
-| **Alarm** | One active alarm: the level (`L5`) on a band in its colour (hazard tape for Level 5), DRILL stamp, the title, when it fired (12-hour) and NEEDS ACK, ACKED, ACKED · OTHERS or HELD. While its sheet is open: a white border and PRESS: ACK. Place as many as you like: they fill in reading order, most severe first (P43); spare ones are blank | Opens its sheet; press again to acknowledge |
-| **All clear** (optional) | Green while something is active, grey otherwise | Opens All clear for the most severe alarm on the hub page, where you give the reason |
-| **Test alarm** (optional) | Yellow DRILL | Opens Settings › Test alarm on the hub page |
-
-- A press that can't reach the agent shows Stream Deck's alert triangle and retries the connection at once.
-- **Light:** the plugin waits on the agent's messages and on key presses. A key is redrawn only when its image changes, the flash timer runs only while the status key flashes, and while the agent isn't running it checks for it again after 1 s, growing to every 30 s.
-
-### Building and installing the plugin
-In `streamdeck/`, with Node 22.18 or later: `npm ci`, then
-
-- `npm run link` builds `com.lockdown.streamdeck.sdPlugin/bin/plugin.js` and links the folder into Stream Deck (restart Stream Deck if it doesn't appear), or
-- `npm run pack` builds `com.lockdown.streamdeck.streamDeckPlugin`; double-click it on the Mac or the Windows PC to install.
-
-Then drag **Lockdown › Status**, a few **Alarm** keys and, if you like, **All clear** and **Test alarm** onto the deck. Nothing else to set: the plugin finds the agent by itself. `npm test` builds the plugin and runs it against a fake Stream Deck app and a fake agent; `npm run check` type-checks; `npm run validate` checks the manifest; `npm run images` redraws the default key images. Its log is in the plugin folder's `logs/` (Stream Deck › Preferences › Plugins › Lockdown › Open folder).
+The agent's side of it (P39): the agent listens on a random port on `127.0.0.1` and writes `streamdeck.json` (`{"port", "key"}`) to its config directory, readable only by the user. The plugin connects to `ws://127.0.0.1:<port>/?key=<key>` (a wrong key gets 401). The agent sends `{"type":"status","online","alarms","sheet_for"}` on connect and on every change. The plugin sends `press` (first press opens the sheet; a press while it's open acknowledges, or closes it if you already have), `open_list` (the most severe alarm's sheet, since the tray menu can't be opened from code), and `open_all_clear` and `open_test_alarm`, which open the hub page (P44). The types are `DeckMessage` and `DeckCommand` in `crates/protocol`. The plugin never talks to the hub.
 
 ## Building and running
 The agent is `crates/agent`, a member of the workspace that isn't built by default, so `cargo test` and CI never touch it (D43). Build it on the computer it's for:

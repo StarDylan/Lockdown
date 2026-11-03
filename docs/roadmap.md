@@ -66,7 +66,7 @@ docs/                      # all docs (D37)
 - [x] Blueprints: lights by level, restored when it clears, and hub offline (P47).
 - [x] Grafana dashboard on `/metrics` to import (P48). The "hub heartbeat missing" rule is made in Grafana, sent to email (`install.md`).
 - [x] Nightly backup and retention pruning (P42), shown in Settings.
-- [x] Install docs cover the hub, the agents, the Stream Deck plugin, the blueprints, the dashboard and restoring a backup.
+- [x] Install docs cover the hub, the agents, the Stream Deck plugin (`streamdeck.md`), the blueprints, the dashboard and restoring a backup.
 - [ ] Import the blueprints into the real HA and make the heartbeat rule in the real Grafana; check story 12 end to end.
 
 ## Open questions for Dylan

@@ -14,7 +14,8 @@ A self-hosted home alarm system with severity levels. **Grafana** decides when s
 | [`routing.md`](routing.md) | Levels, alarm labels, routes, target chains, routing building blocks, safety rules |
 | [`alarm-lifecycle.md`](alarm-lifecycle.md) | Triggered / Acknowledged / Resolved, every action, confirmation sheets, the timeline |
 | [`hub.md`](hub.md) | The Rust hub: interfaces, environment, hub web page and sign-in, SQLite schema, escalation engine |
-| [`desktop-agent.md`](desktop-agent.md) | Native desktop agent, alert styles, resource budget, Stream Deck plugin |
+| [`desktop-agent.md`](desktop-agent.md) | Native desktop agent, alert styles, resource budget |
+| [`streamdeck.md`](streamdeck.md) | The Stream Deck plugin: installing it, the keys, troubleshooting, working on it |
 | [`user-stories.md`](user-stories.md) | Twelve minute-by-minute scenarios plus the scenario catalog |
 | [`roadmap.md`](roadmap.md) | Build phases with acceptance criteria, open questions, things to verify |
 | [`flows.html`](flows.html) | Visual walkthrough with mock-ups and user stories (open in a browser). If it disagrees with the Markdown docs, the Markdown docs are correct. |

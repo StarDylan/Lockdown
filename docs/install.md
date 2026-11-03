@@ -126,4 +126,4 @@ On each computer, build the agent and start it ([`desktop-agent.md`](desktop-age
 
 ## 10. Stream Deck plugin
 
-On a computer with a Stream Deck (7.1 or later) and the agent running: in `streamdeck/`, run `npm ci` and `npm run pack`, then double-click `com.lockdown.streamdeck.streamDeckPlugin`. Drag **Lockdown › Status** and a few **Alarm** keys onto the deck, and optionally **All clear** and **Test alarm**. It finds the agent by itself; there's nothing to sign in to ([`desktop-agent.md`](desktop-agent.md) § Stream Deck plugin).
+On a computer with a Stream Deck (app 7.1 or later) and the agent running: in `streamdeck/`, run `npm ci` and `npm run pack`, then double-click `com.lockdown.streamdeck.streamDeckPlugin` and drag the **Lockdown** keys onto the deck. Step by step, with troubleshooting: [`streamdeck.md`](streamdeck.md).
