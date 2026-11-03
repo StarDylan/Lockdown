@@ -39,4 +39,13 @@ pub enum DeckCommand {
     Press { alarm_id: i64 },
     /// The status key: show the alarm list.
     OpenList,
+    /// The "All clear" key: opens the hub page's All clear sheet for this
+    /// alarm, or for the most severe one (a reason is needed, so it's
+    /// done on the page).
+    OpenAllClear {
+        #[serde(default)]
+        alarm_id: Option<i64>,
+    },
+    /// The "Test alarm" key: opens Settings › Test alarm on the hub page.
+    OpenTestAlarm,
 }

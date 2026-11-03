@@ -7,6 +7,7 @@ mod defaults;
 mod engine;
 mod grafana;
 mod ha;
+mod maintenance;
 mod metrics;
 mod mqtt;
 mod notify;
@@ -169,6 +170,11 @@ async fn serve(cfg: Config) -> Result<()> {
     }
     tokio::spawn(sync.clone().run());
     tokio::spawn(scheduler(engine.clone()));
+    tokio::spawn(maintenance::run(
+        engine.db.clone(),
+        engine.clock.clone(),
+        cfg.data_dir.clone(),
+    ));
 
     let oidc = match cfg.oidc {
         Some(o) => Some(web::auth_client(o, &cfg.public_url)?),

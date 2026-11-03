@@ -4,6 +4,7 @@
 use super::{render, Layout, St, User, WebResult};
 use crate::db;
 use crate::engine::Actor;
+use crate::maintenance;
 use crate::time::{date_time, format_duration};
 use askama::Template;
 use axum::extract::{Form, State};
@@ -148,6 +149,7 @@ struct SettingsPage {
     levels: Vec<(String, String)>,
     version: &'static str,
     computers: Vec<super::devices::ComputerView>,
+    backups: (String, bool),
 }
 
 pub async fn settings(State(s): St, u: User) -> WebResult<Html<String>> {
@@ -206,6 +208,7 @@ pub async fn settings(State(s): St, u: User) -> WebResult<Html<String>> {
             .collect(),
         version: env!("CARGO_PKG_VERSION"),
         computers: super::devices::computers(&s, &u).await?,
+        backups: maintenance::describe(maintenance::last_run(&s.engine.db).await.as_ref()),
     }))
 }
 

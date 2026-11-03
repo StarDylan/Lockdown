@@ -44,7 +44,7 @@ impl Clock for FakeClock {
     }
 }
 
-fn local(ms: Millis) -> DateTime<Local> {
+pub fn local(ms: Millis) -> DateTime<Local> {
     Local
         .timestamp_millis_opt(ms)
         .single()

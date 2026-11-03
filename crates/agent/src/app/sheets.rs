@@ -102,7 +102,7 @@ impl App {
                     app.changed();
                 })
             });
-            sheet.on_open_hub(move || with_app(move |app| app.open_hub(Some(id))));
+            sheet.on_open_hub(move || with_app(move |app| app.open_hub(&format!("/alarms/{id}"))));
             sheet.window().on_close_requested(|| {
                 with_app(|app| {
                     app.sheets.sheet = None;

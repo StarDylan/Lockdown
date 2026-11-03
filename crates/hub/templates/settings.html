@@ -9,11 +9,12 @@
     <dt>Grafana</dt><dd class="{% if grafana_ok %}ok{% else %}error{% endif %}">{{ grafana }}</dd>
     <dt>Grafana reaches the hub at</dt><dd><code>{{ hub_url }}</code></dd>
     <dt>Phones and browsers reach the hub at</dt><dd><code>{{ public_url }}</code></dd>
+    <dt>Backups</dt><dd class="{% if backups.1 %}muted{% else %}error{% endif %}">{{ backups.0 }}</dd>
     <dt>Version</dt><dd>{{ version }}</dd>
   </dl>
   {% if l.is_admin %}<form method="post" action="/settings/sync"><button>Sync with Grafana now</button></form>{% endif %}
 </section>
-<section class="card">
+<section class="card" id="drill">
   <h2>Test alarm</h2>
   <p class="muted">A drill goes through a route like a real alarm, labelled DRILL on every phone, screen and in history. End it with All clear.</p>
   <form method="post" action="/settings/drill" class="row">

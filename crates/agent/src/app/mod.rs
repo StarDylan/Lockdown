@@ -140,7 +140,7 @@ impl App {
     pub fn menu(&mut self, c: MenuCmd) {
         match c {
             MenuCmd::Sheet(id) => self.open_sheet(id),
-            MenuCmd::HubPage => self.open_hub(None),
+            MenuCmd::HubPage => self.open_hub("/"),
             MenuCmd::Settings => self.open_settings(),
             MenuCmd::Quit => {
                 self.frame.close();
@@ -162,6 +162,12 @@ impl App {
                     self.open_sheet(id);
                 }
             }
+            DeckCommand::OpenAllClear { alarm_id } => {
+                if let Some(id) = alarm_id.or(self.alarms.first().map(|a| a.id)) {
+                    self.open_hub(&format!("/alarms/{id}/all-clear"));
+                }
+            }
+            DeckCommand::OpenTestAlarm => self.open_hub("/settings#drill"),
         }
         self.changed();
     }
@@ -200,15 +206,12 @@ impl App {
         Ok(())
     }
 
-    pub fn open_hub(&self, alarm: Option<i64>) {
-        let hub = &self.settings.hub_url;
-        if hub.is_empty() {
-            return;
+    /// Opens a hub page path (`/`, `/alarms/7`) in the browser.
+    pub fn open_hub(&self, path: &str) {
+        let hub = self.settings.hub_url.trim_end_matches('/');
+        if !hub.is_empty() {
+            crate::platform::open_url(&format!("{hub}{path}"));
         }
-        crate::platform::open_url(&match alarm {
-            Some(id) => format!("{hub}/alarms/{id}"),
-            None => format!("{hub}/"),
-        });
     }
 
     fn status_line(&self) -> String {

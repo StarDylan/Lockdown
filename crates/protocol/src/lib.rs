@@ -278,5 +278,9 @@ mod tests {
         assert_eq!(a.my_ack_at, None);
         let d: DeckCommand = serde_json::from_str(r#"{"type":"press","alarm_id":4}"#).unwrap();
         assert_eq!(d, DeckCommand::Press { alarm_id: 4 });
+        let d: DeckCommand = serde_json::from_str(r#"{"type":"open_all_clear"}"#).unwrap();
+        assert_eq!(d, DeckCommand::OpenAllClear { alarm_id: None });
+        let d: DeckCommand = serde_json::from_str(r#"{"type":"open_test_alarm"}"#).unwrap();
+        assert_eq!(d, DeckCommand::OpenTestAlarm);
     }
 }
