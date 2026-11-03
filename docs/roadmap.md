@@ -59,7 +59,7 @@ docs/                      # all docs (D37)
 - [x] Status key (grey, green, amber, flashing red, with the count; P45), per-alarm keys that fill by position (P43), and the optional All clear and Test alarm keys, which open the hub page through the agent (P44). Keys are redrawn only when their image changes.
 - [x] Agent side: `open_all_clear` and `open_test_alarm`; a second press on an already-acked alarm closes its sheet.
 - [x] Tests: the key logic and drawings, the agent connection against a fake agent socket, and the built plugin end to end against a fake Stream Deck app. A fixture shared with `crates/protocol` keeps the message types in step. CI: `.woodpecker/streamdeck.yaml`.
-- [x] CI builds the installer on `main` and uploads it to S3 (`public` bucket, `lockdown/streamdeck/`).
+- [x] CI builds the installer on `main` and publishes it to S3 with `artifact-publish` (`public` bucket, `lockdown/streamdeck/branch/main/`).
 - [ ] Install it on the Mac and the Windows PC beside the agent (the `.streamDeckPlugin` from S3) and try story 11.
 - **Done when:** story 11 works on a real Stream Deck, and the keys follow the alarms within a second.
 

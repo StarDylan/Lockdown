@@ -15,9 +15,11 @@ It talks **only to the Lockdown desktop agent on the same computer** (D35). It n
 
 Do this on each computer with a Stream Deck (the Mac, the Windows PC, or both).
 
-1. **Download the installer.** CI builds it on every change to `streamdeck/` on `main` and uploads it to S3, in the **`public`** bucket under **`lockdown/streamdeck/`** (`.woodpecker/streamdeck.yaml`):
-   - `com.lockdown.streamdeck.streamDeckPlugin` is always the newest build;
-   - `lockdown-streamdeck-<version>.streamDeckPlugin` keeps each build (the last number is the Woodpecker pipeline), in case you need to go back.
+1. **Download the installer.** CI builds it on every change to `streamdeck/` on `main` and publishes it to S3 with the `artifact-publish` plugin from `StarDylan/Woodpecker-CI-Plugins` (`.woodpecker/streamdeck.yaml`), in the **`public`** bucket:
+   - `lockdown/streamdeck/branch/main/com.lockdown.streamdeck.streamDeckPlugin` is always the newest build;
+   - `lockdown/streamdeck/commit/<sha>/com.lockdown.streamdeck.streamDeckPlugin` keeps each build, in case you need to go back.
+
+   The pipeline's *publish* step prints a link to it.
 2. **Double-click the `.streamDeckPlugin` file.** The Stream Deck app asks to install it; say yes. A newer build installs over the old one, and your keys stay where they are.
 3. In the Stream Deck app, find the **Lockdown** group in the action list on the right and drag keys onto your deck:
    - **Status**: one is enough.
@@ -107,4 +109,4 @@ In `streamdeck/`, after `npm ci` (or `pnpm install`; every command below works a
 | `src/board.ts` | The latest status shared by all keys, and the flash timer |
 | `com.lockdown.streamdeck.sdPlugin/` | `manifest.json` and images; `bin/plugin.js` is built into it |
 
-CI runs `check`, `test` and `validate` on every change (`.woodpecker/streamdeck.yaml`); on `main` it also builds the installer, stamping the pipeline number as the plugin's build number, and uploads it to S3 as above. Times on keys are 12-hour (D32), and the plugin must never talk to the hub directly.
+CI runs `check`, `test` and `validate` on every change (`.woodpecker/streamdeck.yaml`); on `main` it also builds the installer, stamping the pipeline number as the plugin's build number, and publishes it to S3 with `artifact-publish` as above. Times on keys are 12-hour (D32), and the plugin must never talk to the hub directly.
