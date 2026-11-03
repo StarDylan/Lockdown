@@ -42,7 +42,26 @@ Only what the computer knows. Everything else about people comes from Home Assis
 | Someone is using it | Idle time (IOKit HID idle) + screen lock notifications | `GetLastInputInfo` + session lock notifications |
 | Alarms showing | What the agent has on screen (toast, popup, takeover, bar) | Same |
 
-"Someone is using it" means input in the last 5 min and the screen unlocked. The hub publishes these to Home Assistant as MQTT discovery entities per computer, so automations, VictoriaMetrics and Grafana see them through HA. Mic and camera aren't watched.
+"Someone is using it" means input in the last 5 min and the screen unlocked. Mic and camera aren't watched.
+
+The hub publishes these to Home Assistant as three MQTT discovery entities per computer, under an HA device named after the computer, so automations, VictoriaMetrics and Grafana see them through HA. State is retained on `lockdown/computer/<id>`; revoking a computer removes its entities.
+
+| Entity | Says |
+|---|---|
+| `binary_sensor.lockdown_<id>_online` | The agent is connected to the hub |
+| `binary_sensor.lockdown_<id>_in_use` | Someone is using it (off while offline) |
+| `sensor.lockdown_<id>_alarms_showing` | How many alarms it has on screen; the `alarm_ids` attribute lists them |
+
+A computer that connects counts as online but not in use until it says otherwise. A change to online or in use is a presence change like any other: Follow acts on it only after it has held for 2 minutes (safety rule 4), so a computer that drops off the network for a moment doesn't send everything to phones.
+
+## Talking to the hub
+One WebSocket to `/ws/agent` on the hub's port (LAN or Tailscale name), with the device token as `Authorization: Bearer`. The messages are in `crates/protocol`:
+
+- **Hub → agent**: `welcome` (its id and name, and whose it is), `snapshot` (every active alarm, sent on connect and whenever the list changes; an alarm that drops out has resolved), `alert` (show this one, styled by level), `ping` every 30 s.
+- **Agent → hub**: `hello` once (version, `macos`/`windows`, Stream Deck connected), `presence` and `showing` only when they change, `ack` (with an optional note), `pong`.
+- Close code **4000** means another connection replaced this one or the computer was revoked. Reconnect once; a **401** then means "sign in again".
+
+**Signing in (D47, P34):** the agent listens on a random loopback port and opens `<hub>/devices/link?name=…&os=…&port=…&state=…&challenge=…` in the system browser, where `challenge` is the base64url SHA-256 of a random verifier. After the person confirms, the browser lands on `http://127.0.0.1:<port>/lockdown-callback?code=…&state=…`. The agent checks `state`, posts `{"code", "verifier"}` to `/devices/token` and keeps the returned token in the OS keychain (macOS Keychain, Windows Credential Manager).
 
 ## Stream Deck plugin (D30, D35)
 - **Talks only to the local agent**, over a localhost WebSocket. The port and key are in a file in the agent's config directory that only the user can read. There's no network request to the hub, no separate pairing and no login.

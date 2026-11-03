@@ -10,7 +10,7 @@ use crate::presence::Field;
 use anyhow::{anyhow, bail, Context, Result};
 use async_trait::async_trait;
 use futures_util::{SinkExt, StreamExt};
-use lockdown_protocol::{AgentAlarm, Level};
+use lockdown_protocol::Level;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -177,10 +177,6 @@ impl Notifier for HaNotifier {
             json!({ "message": "clear_notification", "data": { "tag": tag_for(alarm_id) } }),
         )
         .await
-    }
-
-    async fn desktop_alert(&self, device_id: &str, _alarm: &AgentAlarm) -> Result<()> {
-        bail!("desktop agent {device_id} isn't connected (agents arrive in Phase 3)")
     }
 }
 

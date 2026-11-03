@@ -20,7 +20,7 @@ anyhow = "1"
 askama = "0.14"
 async-trait = "0.1"
 base64 = "0.22"
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 hex = "0.4"

@@ -3,18 +3,21 @@
 //! up or does happens in these pages; there is no separate API.
 
 mod admin;
+mod agent;
 mod alarm;
 mod alarms;
 mod auth;
 mod chain_form;
 mod chains;
 mod code_red;
+mod devices;
 mod guide;
 mod history;
 mod hooks;
 mod oidc;
 mod people;
 mod presence;
+mod request;
 mod sheet;
 mod welcome;
 
@@ -23,16 +26,18 @@ use crate::engine::Engine;
 use crate::ha::HaCache;
 use crate::sync::Sync;
 use askama::Template;
-use axum::extract::{FromRequestParts, Request, State};
+use axum::extract::{FromRequestParts, State};
 use axum::http::request::Parts;
-use axum::http::{header, HeaderMap, Method, StatusCode};
-use axum::middleware::{self, Next};
+use axum::http::{Method, StatusCode};
+use axum::middleware;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::Router;
 use std::sync::{atomic::AtomicBool, Arc};
 
 pub use oidc::OidcConfig;
+pub use request::cookie;
+use request::same_origin;
 
 pub fn auth_client(cfg: OidcConfig, public_url: &str) -> anyhow::Result<oidc::Oidc> {
     oidc::Oidc::new(cfg, public_url)
@@ -48,6 +53,7 @@ pub struct AppState {
     pub public_url: String,
     pub oidc: Option<oidc::Oidc>,
     pub logins: oidc::Pending,
+    pub devices: devices::PendingDevices,
 }
 
 type St = State<Arc<AppState>>;
@@ -82,6 +88,11 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/settings/drill", post(admin::drill))
         .route("/settings/sync", post(admin::sync_now))
         .route("/audit", get(admin::audit))
+        .route(
+            lockdown_protocol::LINK_PATH,
+            get(devices::link_form).post(devices::link),
+        )
+        .route("/devices/{id}/revoke", post(devices::revoke))
         .route("/live", get(hooks::live))
         .route("/sign-out", post(auth::sign_out))
         .layer(middleware::from_fn(same_origin));
@@ -99,6 +110,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/healthz", get(|| async { "ok" }))
         .route("/metrics", get(hooks::metrics))
         .route("/hooks/grafana/{slug}", post(hooks::grafana_hook))
+        .route(lockdown_protocol::TOKEN_PATH, post(devices::token))
+        .route(lockdown_protocol::WS_PATH, get(agent::ws))
         .with_state(state)
 }
 
@@ -261,39 +274,4 @@ impl Layout {
         self.live = true;
         self
     }
-}
-
-pub fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
-    headers
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(';'))
-        .filter_map(|kv| kv.trim().split_once('='))
-        .find(|(k, _)| *k == name)
-        .map(|(_, v)| v.to_string())
-}
-
-/// Rejects form posts from other sites (the session cookie is also
-/// SameSite=Lax).
-async fn same_origin(req: Request, next: Next) -> Response {
-    if req.method() == Method::POST {
-        let host = req
-            .headers()
-            .get(header::HOST)
-            .and_then(|h| h.to_str().ok())
-            .unwrap_or_default()
-            .to_string();
-        if let Some(origin) = req
-            .headers()
-            .get(header::ORIGIN)
-            .and_then(|o| o.to_str().ok())
-        {
-            let origin_host = origin.split("://").nth(1).unwrap_or(origin);
-            if origin != "null" && origin_host != host {
-                return (StatusCode::FORBIDDEN, "cross-site form post refused").into_response();
-            }
-        }
-    }
-    next.run(req).await
 }

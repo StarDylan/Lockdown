@@ -65,7 +65,7 @@ impl Engine {
                 (
                     "desktop",
                     Some(device.clone()),
-                    self.notifier.desktop_alert(device, &a).await,
+                    self.agents.send(device, HubMessage::Alert { alarm: a }),
                     "desktop",
                 )
             }

@@ -22,9 +22,26 @@
     <button class="primary">Start drill</button>
   </form>
 </section>
-<section class="card">
+<section class="card" id="computers">
   <h2>Desktop computers</h2>
-  <p class="muted">The desktop agents arrive in Phase 3. They'll sign in with the same sign-in provider and get their own long-lived token; they'll be listed here.</p>
+  <p class="muted">To add one, install the Lockdown agent on it and press <em>Sign in</em> in its settings. It signs in here in the browser, then keeps its own key.</p>
+  {% if computers.is_empty() %}
+  <p>No computers linked yet.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>Computer</th><th>Person</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for c in computers %}
+    <tr>
+      <td><strong>{{ c.name }}</strong><br><span class="muted">{{ c.about }} · <code>{{ c.id }}</code></span></td>
+      <td>{{ c.person }}</td>
+      <td class="{% if c.online %}ok{% else %}muted{% endif %}">{{ c.status }}</td>
+      <td>{% if c.can_revoke %}<details><summary>Revoke</summary><form method="post" action="/devices/{{ c.id }}/revoke"><p class="muted">It stops getting alarms until someone signs it in again.</p><button>Revoke {{ c.name }}</button></form></details>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
 </section>
 <p><a href="/audit">Audit log</a>: who changed what, and when.</p>
 {% endblock %}

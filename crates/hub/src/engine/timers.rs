@@ -144,6 +144,9 @@ impl Engine {
             let field = Field::parse(d["field"].as_str().unwrap_or_default());
             let value = d["value"].as_bool();
             // Only if the change held for the whole settle time.
+            if d.get("device").is_some() && !self.agent_still(&d) {
+                return Ok(());
+            }
             if let Some(f) = field {
                 if self.presence.value(person, f) != value {
                     return Ok(());

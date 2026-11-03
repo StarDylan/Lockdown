@@ -1,6 +1,7 @@
 //! lockdown-hub: decides who hears about each Grafana alarm, runs
 //! escalation and keeps history. See `docs/hub.md`.
 
+mod agents;
 mod db;
 mod defaults;
 mod engine;
@@ -186,6 +187,7 @@ async fn serve(cfg: Config) -> Result<()> {
         public_url: cfg.public_url.clone(),
         oidc,
         logins: Default::default(),
+        devices: Default::default(),
     }));
     let listener = tokio::net::TcpListener::bind(&cfg.listen)
         .await

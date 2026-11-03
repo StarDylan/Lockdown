@@ -14,6 +14,10 @@ pub const STATUS_TOPIC: &str = "lockdown/status";
 pub const DRILL_SET_TOPIC: &str = "lockdown/drill_mode/set";
 pub const DRILL_STATE_TOPIC: &str = "lockdown/drill_mode";
 
+mod computers;
+mod discovery;
+pub use discovery::discovery;
+
 pub struct MqttConfig {
     pub url: String,
     pub username: Option<String>,
@@ -44,78 +48,6 @@ fn options(cfg: &MqttConfig) -> Result<MqttOptions> {
         o.set_credentials(user, pass.unwrap_or_default());
     }
     Ok(o)
-}
-
-fn device() -> Value {
-    json!({
-        "identifiers": ["lockdown_hub"],
-        "name": "Lockdown",
-        "manufacturer": "Lockdown",
-        "model": "lockdown-hub",
-        "sw_version": env!("CARGO_PKG_VERSION"),
-    })
-}
-
-/// `(topic, config)` for each discovery entity.
-pub fn discovery() -> Vec<(String, Value)> {
-    let avail = json!([{ "topic": STATUS_TOPIC }]);
-    vec![
-        (
-            "homeassistant/sensor/lockdown/level/config".into(),
-            json!({
-                "name": "Level",
-                "object_id": "lockdown_level",
-                "unique_id": "lockdown_level",
-                "state_topic": STATE_TOPIC,
-                "value_template": "{{ value_json.level }}",
-                "json_attributes_topic": STATE_TOPIC,
-                "icon": "mdi:alarm-light",
-                "availability": avail,
-                "device": device(),
-            }),
-        ),
-        (
-            "homeassistant/sensor/lockdown/active_count/config".into(),
-            json!({
-                "name": "Active count",
-                "object_id": "lockdown_active_count",
-                "unique_id": "lockdown_active_count",
-                "state_topic": STATE_TOPIC,
-                "value_template": "{{ value_json.active_count }}",
-                "icon": "mdi:counter",
-                "availability": avail,
-                "device": device(),
-            }),
-        ),
-        (
-            "homeassistant/binary_sensor/lockdown/hub/config".into(),
-            json!({
-                "name": "Hub",
-                "object_id": "lockdown_hub",
-                "unique_id": "lockdown_hub",
-                "state_topic": STATUS_TOPIC,
-                "payload_on": "online",
-                "payload_off": "offline",
-                "device_class": "connectivity",
-                "device": device(),
-            }),
-        ),
-        (
-            "homeassistant/switch/lockdown/drill_mode/config".into(),
-            json!({
-                "name": "Drill mode",
-                "object_id": "lockdown_drill_mode",
-                "unique_id": "lockdown_drill_mode",
-                "state_topic": DRILL_STATE_TOPIC,
-                "command_topic": DRILL_SET_TOPIC,
-                "payload_on": "ON",
-                "payload_off": "OFF",
-                "icon": "mdi:test-tube",
-                "availability": avail,
-                "device": device(),
-            }),
-        ),
-    ]
 }
 
 pub fn state_payload(s: &Summary) -> Value {
@@ -207,6 +139,8 @@ pub async fn run(
         });
     }
 
+    tokio::spawn(computers::run(client.clone(), engine.clone()));
+
     loop {
         match events.poll().await {
             Ok(Event::Incoming(Packet::ConnAck(_))) => {
@@ -224,6 +158,7 @@ pub async fn run(
                 if let Err(e) = publish_state(&client, &engine).await {
                     tracing::warn!("mqtt publish: {e:#}");
                 }
+                engine.agents.changed.send_modify(|v| *v += 1);
             }
             Ok(Event::Incoming(Packet::Publish(p))) if p.topic == DRILL_SET_TOPIC => {
                 let payload = String::from_utf8_lossy(&p.payload).to_string();
@@ -245,52 +180,4 @@ pub async fn run(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn discovery_entities_have_the_documented_ids() {
-        let ids: Vec<String> = discovery()
-            .iter()
-            .map(|(_, c)| c["object_id"].as_str().unwrap().to_string())
-            .collect();
-        assert_eq!(
-            ids,
-            [
-                "lockdown_level",
-                "lockdown_active_count",
-                "lockdown_hub",
-                "lockdown_drill_mode"
-            ]
-        );
-    }
-
-    #[test]
-    fn state_with_nothing_active() {
-        let s = Summary {
-            level: 0,
-            unacked_level: 0,
-            active_count: 0,
-            drill: false,
-            alarms: vec![],
-        };
-        let p = state_payload(&s);
-        assert_eq!(p["level"], 0);
-        assert_eq!(p["level_name"], "none");
-    }
-
-    #[test]
-    fn credentials_from_url_or_settings() {
-        let o = options(&MqttConfig {
-            url: "mqtt://lockdown:pw@mosquitto:1884".into(),
-            username: None,
-            password: None,
-        })
-        .unwrap();
-        assert_eq!(o.broker_address(), ("mosquitto".to_string(), 1884));
-        assert_eq!(
-            o.credentials(),
-            Some(("lockdown".to_string(), "pw".to_string()))
-        );
-    }
-}
+mod tests;

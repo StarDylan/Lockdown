@@ -147,6 +147,7 @@ struct SettingsPage {
     routes: Vec<String>,
     levels: Vec<(String, String)>,
     version: &'static str,
+    computers: Vec<super::devices::ComputerView>,
 }
 
 pub async fn settings(State(s): St, u: User) -> WebResult<Html<String>> {
@@ -204,6 +205,7 @@ pub async fn settings(State(s): St, u: User) -> WebResult<Html<String>> {
             .map(|l| (l.label().to_string(), l.to_string()))
             .collect(),
         version: env!("CARGO_PKG_VERSION"),
+        computers: super::devices::computers(&s, &u).await?,
     }))
 }
 

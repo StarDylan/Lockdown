@@ -5,15 +5,16 @@
 //! timers and actions never interleave. Timers live in the `timers` table
 //! and survive restarts.
 
+use crate::agents::AgentRegistry;
 use crate::db::{self, AlarmRow, PersonRow};
 use crate::defaults::{builtin_routes, RouteDef, StepDef, DEFAULT_ROUTE};
 use crate::grafana::{label_key, public_labels, ActiveAlert, GrafanaOps, Labels};
-use crate::notify::{AgentRegistry, Notifier, PushKind, PushMessage};
+use crate::notify::{Notifier, PushKind, PushMessage};
 use crate::presence::{Field, PresenceStore};
 use crate::routing::{self, AlarmCtx, Chain, DeviceCtx, Endpoint, Outcome, PersonCtx};
 use crate::time::{clock_time, human_duration, Clock, Millis, MINUTE, SECOND};
 use anyhow::{anyhow, bail, Context, Result};
-use lockdown_protocol::{AgentAlarm, AlarmState, Level};
+use lockdown_protocol::{AgentAlarm, AlarmState, HubMessage, Level};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::SqlitePool;
@@ -274,6 +275,7 @@ impl Engine {
 }
 
 mod actions;
+mod agents;
 mod alerts;
 mod explain;
 mod follow;

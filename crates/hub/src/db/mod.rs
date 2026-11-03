@@ -121,10 +121,12 @@ pub async fn audit(
 
 mod alarms;
 mod chains;
+mod devices;
 mod people;
 mod sessions;
 
 pub use alarms::*;
 pub use chains::*;
+pub use devices::*;
 pub use people::*;
 pub use sessions::*;

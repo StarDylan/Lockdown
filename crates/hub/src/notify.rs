@@ -1,12 +1,11 @@
-//! Outgoing notifications: what the engine sends, and the trait the Home
-//! Assistant and agent connections implement.
+//! Outgoing iPhone pushes: what the engine sends, and the trait the Home
+//! Assistant connection implements. Desktop alerts go through
+//! `crate::agents`.
 
 use anyhow::Result;
 use async_trait::async_trait;
-use lockdown_protocol::{AgentAlarm, AgentPresence, Level};
+use lockdown_protocol::Level;
 use serde::Serialize;
-use std::collections::HashMap;
-use std::sync::RwLock;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -80,32 +79,6 @@ pub trait Notifier: Send + Sync {
     async fn push(&self, msg: &PushMessage) -> Result<()>;
     /// Removes an alarm's push from the lock screen.
     async fn clear_push(&self, notify_service: &str, alarm_id: i64) -> Result<()>;
-    async fn desktop_alert(&self, device_id: &str, alarm: &AgentAlarm) -> Result<()>;
-}
-
-/// Connected desktop agents. Agents connect in Phase 3; until then this is
-/// always empty, so every desktop target falls through to phones (safety
-/// rule 3).
-#[derive(Default)]
-pub struct AgentRegistry {
-    online: RwLock<HashMap<String, AgentPresence>>,
-}
-
-// Agents register here once `/ws/agent` exists (Phase 3).
-#[allow(dead_code)]
-impl AgentRegistry {
-    pub fn presence(&self, device_id: &str) -> Option<AgentPresence> {
-        self.online.read().unwrap().get(device_id).copied()
-    }
-    pub fn set_online(&self, device_id: &str, presence: AgentPresence) {
-        self.online
-            .write()
-            .unwrap()
-            .insert(device_id.to_string(), presence);
-    }
-    pub fn set_offline(&self, device_id: &str) {
-        self.online.write().unwrap().remove(device_id);
-    }
 }
 
 #[cfg(test)]

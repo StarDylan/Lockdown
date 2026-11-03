@@ -9,7 +9,6 @@ use crate::presence::Field;
 use crate::time::{FakeClock, MINUTE};
 use anyhow::Result;
 use async_trait::async_trait;
-use lockdown_protocol::AgentAlarm;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 
@@ -37,9 +36,6 @@ impl Notifier for FakeHa {
             .unwrap()
             .push((service.to_string(), alarm_id));
         Ok(())
-    }
-    async fn desktop_alert(&self, _: &str, _: &AgentAlarm) -> Result<()> {
-        anyhow::bail!("no agents in tests")
     }
 }
 
@@ -234,6 +230,7 @@ impl FakeClock {
 }
 
 mod actions;
+mod agents;
 mod quiet;
 mod reconcile;
 mod safety;

@@ -35,14 +35,15 @@ docs/                      # all docs (D37)
 - [x] Routes page (steps from Grafana; raise and ack timeout set here).
 - [x] People with any-entity presence pickers that show what each entity says now (D45), test push; audit log; settings with connection status and drills.
 - [x] Guide page: making a Grafana alert rule, step by step, with explanations in drop-downs.
-- [ ] Devices: list and revoke desktop agents (with Phase 3, D47).
+- [x] Devices: Settings › Desktop computers lists and revokes them (D47).
 - [ ] Try it against the real OIDC provider, Grafana and HA.
 - **Done when:** every action in `alarm-lifecycle.md` works from the page with notes recorded, and a custom chain built in the page appears and works in Grafana's policy editor.
 
 ## Phase 3: desktop agent (macOS + Windows)
-- [ ] Sign-in through OIDC in the system browser, then a long-lived device token from the hub (D47); WebSocket, reconnect with growing gaps, sleep and wake handling.
+- [x] Hub side: computer linking (`/devices/link`, `/devices/token`, P34), `/ws/agent` (Welcome, list on change, alerts, ping, acks, presence, "alarms showing"), desktop deliveries, Follow on a computer coming and going, the per-computer MQTT entities, and engine scenarios for them.
+- [ ] The agent (`crates/agent`): sign-in through OIDC in the system browser, then a long-lived device token from the hub (D47); WebSocket, reconnect with growing gaps, sleep and wake handling.
 - [ ] Toast, hazard popup, CODE RED takeover, frame and bar (Windows AppBar, macOS floating bar or pill), action sheets, tray list, settings.
-- [ ] Computer signals only (D48): agent online, someone using it (idle and lock), which alarms it's showing; sent only on change, and published by the hub to HA over MQTT discovery (e.g. `binary_sensor.lockdown_dylans_mac_in_use`).
+- [ ] Computer signals only (D48): someone using it (idle and lock) and which alarms it's showing, sent only on change. (The hub already publishes them to HA, e.g. `binary_sensor.lockdown_dylans_mac_in_use`.)
 - [ ] Local socket for the Stream Deck.
 - [ ] Resource-budget check by hand on the Mac and the Windows PC (the agents don't run in CI, D43).
 - **Done when:** all 12 user stories pass, including stories 2 and 3 (presence-driven), and the agent stays within budget on both computers.

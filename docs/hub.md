@@ -9,7 +9,8 @@ A single Rust binary in a Docker container (P1), with a `/data` volume for SQLit
 | Grafana HTTP API (service-account token) | hub → Grafana | Read the policy tree; provision chains as contact points and the ready-made routes; create and remove silences; annotations; list active alerts |
 | HA WebSocket API (long-lived token) | hub ↔ HA | Every entity's state in (for presence and the People page's pickers); pushes out; notification-action events in (P7, D45) |
 | MQTT | hub ↔ Mosquitto | Discovery entities, retained `lockdown/state`, last-will `lockdown/status`; the drill switch's commands come back on `lockdown/drill_mode/set` |
-| `GET /ws/agent` | agent ↔ hub | One WebSocket per computer: alarms and actions pushed down; presence changes and actions sent up (Phase 3; message types are in `crates/protocol`) |
+| `GET /ws/agent` | agent ↔ hub | One WebSocket per computer, with its device token as `Authorization: Bearer`. Down: Welcome, the alarm list (on connect, then whenever it changes), alerts, a ping every 30 s. Up: Hello (version, OS, Stream Deck), presence and "alarms showing" when they change, acks. Silent for 90 s counts as offline. Message types are in `crates/protocol` |
+| `GET/POST /devices/link`, `POST /devices/token` | browser, agent → hub | Linking a computer (D47, P34) |
 | `/` (server-rendered HTML + SSE) | browser | The hub web page, behind OIDC sign-in (D44, D46) |
 | `GET /metrics` | VictoriaMetrics | Hub heartbeat and alarm counts (no presence, D48) |
 | Drill | hub page | "Test alarm" at a chosen level, always labelled as a drill |
@@ -41,12 +42,12 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 | **Routes** | Each route's steps as read from Grafana (when, chain, repeat, quiet hours), plus the hub-side settings Grafana can't hold: raise the level at a step, and the ack timeout (P20) |
 | **People** | Everyone, their phone's notify service, and what their Home Assistant entities say right now. The person page picks **any** HA entity for home, awake and in-a-meeting, and which states count as "yes", showing the entity's current state and the result as you type (D45). "Send a test push" |
 | **Guide** `/guide` | How to make a Grafana alert rule that Lockdown picks up, following Grafana's new-rule form section by section, with a "More" drop-down under each step explaining what it's for. Fills in this hub's routes and people IDs, and ends with a worked example (the freezer) |
-| **Settings** | Connection status for Home Assistant, MQTT and Grafana; "Sync with Grafana now"; start a drill at any level and route; desktop computers (Phase 3) |
+| **Settings** | Connection status for Home Assistant, MQTT and Grafana; "Sync with Grafana now"; start a drill at any level and route; **Desktop computers**: every linked computer with its person, OS, agent version, whether it's online and in use and how many alarms it's showing, and Revoke (admins for any, people for their own) |
 | **Audit log** | Who changed what, and when |
 
 **Sign-in (D46, D49):** "Sign in" goes to Dylan's OIDC provider (authorization code flow with PKCE). Anyone the provider signs in may use the hub. The first time, the hub links the provider's account to a hub person: automatically when the account's username, name or email matches exactly one person nobody has signed in as, otherwise it asks "Which person are you?" (or adds them as a new person) (P28). Members of the provider's `lockdown-admin` group (`LOCKDOWN_ADMIN_GROUP`) are admins, re-read at every sign-in. Everyone can act on alarms; only admins can edit chains, routes, other people and settings, and people can edit their own presence entities. Sessions last a year (P29).
 
-**Desktop agents (D47, Phase 3):** an agent signs in through the same provider in the system browser, then gets its own long-lived device token from the hub, stored in the `devices` table (only its hash). The Devices section of Settings will list and revoke them.
+**Desktop agents (D47, P34):** the agent's Sign in opens `/devices/link` in the system browser. The person signs in to the page as usual (OIDC), checks the computer's name and presses *Link this computer*. The browser goes back to the agent's loopback port (`http://127.0.0.1:<port>/lockdown-callback`, never anywhere else) with a one-time code, good for 5 minutes, which the agent swaps for its own long-lived token at `/devices/token` with its PKCE verifier. Only the token's hash is stored in `devices`. A computer's id is its name as a slug (`Dylan's Mac` → `dylans_mac`). Revoking deletes the row and closes its WebSocket (close code 4000); it then gets 401 until someone links it again.
 
 ## SQLite schema (D34)
 `crates/hub/migrations/`. Times are Unix milliseconds.
@@ -54,7 +55,7 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 | Table | Key columns |
 |---|---|
 | `people` | id (matches the `person` label), name, ha_person_entity (the HA person it was imported from), ha_notify_service, ha_home_entity + home_states, ha_awake_entity + awake_states, ha_calendar_entity + meeting_states (any entity, and the comma-separated states that mean yes, D45), roles (from the OIDC group at sign-in), oidc_subject (the provider's `sub`, set at first sign-in) |
-| `devices` | id, person_id, kind (`agent`), name, os, token_hash, paired_at, last_seen_at, version, has_stream_deck |
+| `devices` | id (slug of the name), person_id, kind (`agent`), name, os, token_hash, paired_at, last_seen_at, version, has_stream_deck |
 | `presence` | person_id, home, at_computer, awake, free, in_meeting, updated_at (current state; NULL = unknown) |
 | `presence_log` | person_id, field, value, at (changes) |
 | `chains` | id, slug, name, targets_json, if_nobody, grafana_contact_point_uid, synced_at, builtin |
