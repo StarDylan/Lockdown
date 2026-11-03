@@ -22,7 +22,8 @@ export component Takeover inherits Window {
     property <color> red: flash ? #ff2a36 : #e3101e;
     property <length> tape-shift: reduced-motion ? 0px : mod(animation-tick() / 1ms, 1200) / 1200 * 48px;
     property <length> rim: 26px;
-    background: #1a0204e0;
+    // Nearly opaque: the desktop behind shows only faintly.
+    background: #0c0102f5;
 
     // Faint scanlines over the dark part.
     for i in 400: Rectangle {

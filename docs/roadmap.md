@@ -46,7 +46,9 @@ docs/                      # all docs (D37)
 - [x] Computer signals only (D48): someone using it (idle and lock) and which alarms it's showing, sent only on change.
 - [x] Local socket for the Stream Deck (P39).
 - [x] Tried on Linux against a real hub: CODE RED, popup, toast, ack through the Stream Deck socket (recorded on the hub with the computer), red then amber frame and bar, resolve, hub restart and reconnect, revoked token opening Settings.
-- [ ] Build and run on the Mac and the Windows PC (it type-checks and passes clippy for both, but hasn't run on either): the tray, window levels over full-screen apps, the AppBar, the siren, the Keychain and Credential Manager, the browser sign-in.
+- [x] First run on the Windows PC: sign-in, CODE RED, ack and the bar work. Fixed after it: the bar now takes the very top of each monitor (a killed agent's stale AppBar strip pushed it down), and the frame and CODE RED stay over the taskbar; softer, quieter siren; darker CODE RED.
+- [ ] Still to check on the Windows PC: the bar on the second monitor, the tray menu staying open, the siren.
+- [ ] Build and run on the Mac: the menu-bar icon, CODE RED and the frame over a full-screen app, the bar and toasts on an external monitor beside the Retina screen (now placed in points), the Keychain prompt, the siren.
 - [ ] Resource-budget check by hand on the Mac and the Windows PC (the agents don't run in CI, D43).
 - **Done when:** all 12 user stories pass, including stories 2 and 3 (presence-driven), and the agent stays within budget on both computers.
 

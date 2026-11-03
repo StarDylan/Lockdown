@@ -11,7 +11,11 @@ use windows_sys::Win32::Media::Audio::{
     PlaySoundW, SND_ASYNC, SND_LOOP, SND_MEMORY, SND_NODEFAULT,
 };
 use windows_sys::Win32::UI::Shell::{
-    SHAppBarMessage, ABE_TOP, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, APPBARDATA,
+    SHAppBarMessage, ABE_TOP, ABM_GETTASKBARPOS, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS,
+    APPBARDATA,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
 };
 
 pub const OS: &str = "windows";
@@ -29,6 +33,10 @@ pub fn decorate_os(w: &Window, kind: Kind) {
     if kind != Kind::Sheet {
         w.set_skip_taskbar(true);
     }
+    // The frame and CODE RED cover the taskbar too.
+    if matches!(kind, Kind::Edge | Kind::Bar | Kind::Takeover) {
+        raise(w);
+    }
 }
 
 pub fn open_url_os(url: &str) -> std::io::Result<()> {
@@ -42,7 +50,7 @@ pub fn open_url_os(url: &str) -> std::io::Result<()> {
 }
 
 /// The taskbar sits at the bottom by default; nothing to skip at the top.
-pub fn top_inset(_scale: f64) -> i32 {
+pub fn top_inset(_m: &crate::app::Monitor) -> i32 {
     0
 }
 
@@ -62,24 +70,65 @@ fn appbar_data(h: HWND, rect: [i32; 4]) -> APPBARDATA {
     }
 }
 
-/// Registers the bar as an AppBar along the top of its monitor and
-/// returns the strip Windows gave it, as `[x, y, width, height]`.
+/// Where the taskbar ends, if it's docked along the top of this strip's
+/// monitor.
+fn taskbar_bottom(left: i32, right: i32, top: i32) -> Option<i32> {
+    let mut abd = appbar_data(std::ptr::null_mut(), [0; 4]);
+    if unsafe { SHAppBarMessage(ABM_GETTASKBARPOS, &mut abd) } == 0 {
+        return None;
+    }
+    let r = abd.rc;
+    let here = r.left < right && r.right > left && (r.top - top).abs() <= 1;
+    (abd.uEdge == ABE_TOP && here).then_some(r.bottom)
+}
+
+/// Registers the bar as an AppBar along the top of its monitor, so
+/// maximised windows fit below it, and returns where the bar goes, as
+/// `[x, y, width, height]`: the very top of the monitor, or just below
+/// the taskbar if that's docked at the top.
+///
+/// Windows would also put it below any other AppBar there, including the
+/// strip of an agent that was killed without giving its strip back (as
+/// stopping `cargo run` does). That left a gap above the bar, so the bar
+/// takes the top regardless and the answer is only logged.
 pub fn appbar_add(w: &Window, rect: [i32; 4]) -> [i32; 4] {
     let Some(h) = hwnd(w) else { return rect };
-    let height = rect[3];
-    let mut abd = appbar_data(h, rect);
+    let [x, y, width, height] = rect;
+    let top = taskbar_bottom(x, x + width, y).unwrap_or(y);
+    let want = [x, top, width, height];
+    let mut abd = appbar_data(h, want);
     unsafe {
         SHAppBarMessage(ABM_NEW, &mut abd);
         SHAppBarMessage(ABM_QUERYPOS, &mut abd);
-        abd.rc.bottom = abd.rc.top + height;
+        if abd.rc.top != top {
+            tracing::warn!(
+                "Windows offered the bar y={} instead of y={top}: another AppBar is \
+                 at the top (a killed agent's strip goes when Explorer restarts)",
+                abd.rc.top
+            );
+        }
+        abd = appbar_data(h, want);
         SHAppBarMessage(ABM_SETPOS, &mut abd);
     }
-    [
-        abd.rc.left,
-        abd.rc.top,
-        abd.rc.right - abd.rc.left,
-        abd.rc.bottom - abd.rc.top,
-    ]
+    tracing::info!("bar docked at {want:?} (monitor strip {rect:?})");
+    want
+}
+
+/// Puts a window back above the taskbar, which comes to the front of the
+/// always-on-top windows whenever it's clicked.
+pub fn raise(w: &Window) {
+    let Some(h) = hwnd(w) else { return };
+    unsafe {
+        SetWindowPos(
+            h,
+            HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+        );
+    }
 }
 
 /// Gives the strip back. Must run before the bar's window goes away.
@@ -93,13 +142,17 @@ pub fn appbar_remove(w: &Window) {
 
 /// Loops the siren. The audio device is opened only while it plays.
 pub fn sound_start() {
+    // The WAV is static, so it outlives the asynchronous loop.
     let wav = crate::sound::siren();
-    unsafe {
+    let ok = unsafe {
         PlaySoundW(
             wav.as_ptr().cast(),
             std::ptr::null_mut(),
             SND_MEMORY | SND_ASYNC | SND_LOOP | SND_NODEFAULT,
-        );
+        )
+    };
+    if ok == 0 {
+        tracing::warn!("the siren didn't start (no sound device?)");
     }
 }
 

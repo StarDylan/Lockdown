@@ -1,13 +1,10 @@
 //! The agent's own settings, set in its Settings window and saved as JSON
 //! in its config directory. The device token lives in the OS keychain
-//! (macOS Keychain, Windows Credential Manager), never in the file.
+//! (`token.rs`), never in the file.
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-
-const KEYCHAIN_SERVICE: &str = "Lockdown";
-const KEYCHAIN_USER: &str = "device-token";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -91,46 +88,6 @@ pub fn normalize_hub(s: &str) -> String {
     } else {
         format!("http://{s}")
     }
-}
-
-#[cfg(any(windows, target_os = "macos"))]
-fn entry() -> Result<keyring::Entry> {
-    keyring::Entry::new(KEYCHAIN_SERVICE, KEYCHAIN_USER).context("keychain")
-}
-
-#[cfg(any(windows, target_os = "macos"))]
-pub fn load_token() -> Option<String> {
-    entry().ok()?.get_password().ok()
-}
-
-#[cfg(any(windows, target_os = "macos"))]
-pub fn save_token(token: &str) -> Result<()> {
-    entry()?.set_password(token).context("save the token")
-}
-
-#[cfg(any(windows, target_os = "macos"))]
-pub fn forget_token() {
-    if let Ok(e) = entry() {
-        let _ = e.delete_credential();
-    }
-}
-
-// Development builds elsewhere keep the token in a private file.
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn load_token() -> Option<String> {
-    let _ = (KEYCHAIN_SERVICE, KEYCHAIN_USER);
-    let t = std::fs::read_to_string(config_dir().join("token")).ok()?;
-    Some(t.trim().to_string()).filter(|t| !t.is_empty())
-}
-
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn save_token(token: &str) -> Result<()> {
-    write_private(&config_dir().join("token"), token.as_bytes())
-}
-
-#[cfg(not(any(windows, target_os = "macos")))]
-pub fn forget_token() {
-    let _ = std::fs::remove_file(config_dir().join("token"));
 }
 
 #[cfg(test)]

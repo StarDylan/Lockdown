@@ -53,6 +53,21 @@ pub fn alarm_label(a: &AgentAlarm) -> String {
     t
 }
 
+/// Menu text: `&` would underline the next letter (Windows) or vanish
+/// (macOS), so it's doubled.
+pub fn menu_text(s: &str) -> String {
+    s.replace('&', "&&")
+}
+
+/// The tooltip: Windows keeps at most 127 characters.
+pub fn tooltip(status: &str) -> String {
+    let t = format!("Lockdown · {status}");
+    match t.char_indices().nth(120) {
+        Some((i, _)) => format!("{}…", &t[..i]),
+        None => t,
+    }
+}
+
 pub struct Model<'a> {
     pub status: String,
     pub online: bool,
@@ -71,6 +86,8 @@ mod native {
     pub struct Tray {
         icon: TrayIcon,
         last: Option<(bool, Option<lockdown_protocol::Level>, usize)>,
+        /// The status line and alarm labels last put in the menu.
+        items: Option<(String, Vec<(i64, String)>)>,
     }
 
     impl Tray {
@@ -84,10 +101,16 @@ mod native {
                 .with_tooltip("Lockdown")
                 .with_icon(icon(false, None, 0)?)
                 .build()?;
-            Ok(Tray { icon, last: None })
+            Ok(Tray {
+                icon,
+                last: None,
+                items: None,
+            })
         }
 
-        /// Rebuilds the menu, and the icon if its color or count changed.
+        /// Updates the icon if its color or count changed, and rebuilds the
+        /// menu only if its text did: replacing the menu closes it if it's
+        /// open, and this runs on every change and once a minute.
         pub fn update(&mut self, m: &Model) {
             let highest = crate::app::view::highest(m.alarms);
             let key = (m.online, highest, m.alarms.len());
@@ -97,27 +120,33 @@ mod native {
                 }
                 self.last = Some(key);
             }
-            let _ = self
-                .icon
-                .set_tooltip(Some(format!("Lockdown · {}", m.status)));
+            let items = (
+                m.status.clone(),
+                m.alarms.iter().map(|a| (a.id, alarm_label(a))).collect(),
+            );
+            if self.items.as_ref() == Some(&items) {
+                return;
+            }
+            let _ = self.icon.set_tooltip(Some(tooltip(&m.status)));
             let menu = Menu::new();
             let item = |text: &str, cmd: Option<MenuCmd>| {
                 let id = cmd.map(MenuCmd::id).unwrap_or_default();
-                MenuItem::with_id(id, text, cmd.is_some(), None)
+                MenuItem::with_id(id, menu_text(text), cmd.is_some(), None)
             };
             let _ = menu.append(&item(&m.status, None));
             let _ = menu.append(&PredefinedMenuItem::separator());
             if m.alarms.is_empty() {
                 let _ = menu.append(&item("No active alarms", None));
             }
-            for a in m.alarms {
-                let _ = menu.append(&item(&alarm_label(a), Some(MenuCmd::Sheet(a.id))));
+            for (id, label) in &items.1 {
+                let _ = menu.append(&item(label, Some(MenuCmd::Sheet(*id))));
             }
             let _ = menu.append(&PredefinedMenuItem::separator());
             let _ = menu.append(&item("Open hub page", Some(MenuCmd::HubPage)));
             let _ = menu.append(&item("Settings…", Some(MenuCmd::Settings)));
             let _ = menu.append(&item("Quit Lockdown", Some(MenuCmd::Quit)));
             self.icon.set_menu(Some(Box::new(menu)));
+            self.items = Some(items);
         }
     }
 
@@ -159,5 +188,17 @@ mod tests {
             assert_eq!(MenuCmd::parse(&c.id()), Some(c));
         }
         assert_eq!(MenuCmd::parse(""), None);
+    }
+
+    #[test]
+    fn menu_text_keeps_ampersands() {
+        assert_eq!(menu_text("Smoke & heat"), "Smoke && heat");
+    }
+
+    #[test]
+    fn tooltips_fit_windows() {
+        let long = "x".repeat(300);
+        assert!(tooltip(&long).encode_utf16().count() < 128);
+        assert_eq!(tooltip("Online"), "Lockdown · Online");
     }
 }

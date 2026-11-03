@@ -2,6 +2,7 @@
 //! sound through NSSound, and no Dock icon.
 
 use super::Kind;
+use crate::app::Monitor;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
@@ -72,6 +73,13 @@ pub fn decorate_os(w: &Window, kind: Kind) {
         let _: () = msg_send![win, setLevel: level];
         let _: () = msg_send![win, setCollectionBehavior: ALL_SPACES];
         let _: () = msg_send![win, setHidesOnDeactivate: false];
+        // The window was ordered in before it could join every Space, so
+        // over a full-screen app it went to the desktop's Space. Ordering
+        // it in again puts it on the Space in front.
+        let visible: bool = msg_send![win, isVisible];
+        if visible {
+            let _: () = msg_send![win, orderFrontRegardless];
+        }
     }
 }
 
@@ -82,18 +90,40 @@ pub fn open_url_os(url: &str) -> std::io::Result<()> {
         .map(|_| ())
 }
 
-/// The menu bar's height in physical pixels, so the bar sits below it.
-pub fn top_inset(scale: f64) -> i32 {
+/// The height of the menu bar on this monitor (taller on a notched
+/// MacBook, none when it hides itself), in physical pixels, so the bar and
+/// toasts sit below it.
+pub fn top_inset(m: &Monitor) -> i32 {
+    let s = m.scale;
+    // winit's monitor is top-left based; NSScreen's frame is bottom-left
+    // based from the bottom of the first screen. Both are in points.
+    let want = [m.x as f64 / s, m.y as f64 / s, m.w as f64 / s];
     unsafe {
-        let screen: *mut AnyObject = msg_send![class!(NSScreen), mainScreen];
-        let Some(screen) = screen.as_ref() else {
-            return (25.0 * scale) as i32;
+        let screens: *mut AnyObject = msg_send![class!(NSScreen), screens];
+        let Some(screens) = screens.as_ref() else {
+            return m.px(25.0);
         };
-        let frame: NSRect = msg_send![screen, frame];
-        let visible: NSRect = msg_send![screen, visibleFrame];
-        let inset = (frame.y + frame.h) - (visible.y + visible.h);
-        (inset.max(0.0) * scale).round() as i32
+        let count: usize = msg_send![screens, count];
+        let mut first_h = 0.0;
+        for i in 0..count {
+            let screen: *mut AnyObject = msg_send![screens, objectAtIndex: i];
+            let Some(screen) = screen.as_ref() else {
+                continue;
+            };
+            let frame: NSRect = msg_send![screen, frame];
+            if i == 0 {
+                first_h = frame.h;
+            }
+            let top = first_h - (frame.y + frame.h);
+            let near = |a: f64, b: f64| (a - b).abs() < 1.0;
+            if near(frame.x, want[0]) && near(top, want[1]) && near(frame.w, want[2]) {
+                let visible: NSRect = msg_send![screen, visibleFrame];
+                let inset = (frame.y + frame.h) - (visible.y + visible.h);
+                return m.px(inset.max(0.0));
+            }
+        }
     }
+    m.px(25.0)
 }
 
 /// macOS can't reserve screen space, so the bar just floats.
@@ -102,6 +132,9 @@ pub fn appbar_add(_w: &Window, rect: [i32; 4]) -> [i32; 4] {
 }
 
 pub fn appbar_remove(_w: &Window) {}
+
+/// Only Windows' taskbar climbs over always-on-top windows.
+pub fn raise(_w: &Window) {}
 
 thread_local! {
     static SOUND: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
@@ -119,9 +152,15 @@ pub fn sound_start() {
                 msg_send![class!(NSData), dataWithBytes: wav.as_ptr().cast::<std::ffi::c_void>(), length: wav.len()];
             let alloc: *mut AnyObject = msg_send![class!(NSSound), alloc];
             let sound: *mut AnyObject = msg_send![alloc, initWithData: data];
-            let Some(sound) = Retained::from_raw(sound) else { return };
+            let Some(sound) = Retained::from_raw(sound) else {
+                tracing::warn!("NSSound couldn't read the siren");
+                return;
+            };
             let _: () = msg_send![&*sound, setLoops: true];
-            let _: bool = msg_send![&*sound, play];
+            let playing: bool = msg_send![&*sound, play];
+            if !playing {
+                tracing::warn!("the siren didn't start (no sound device?)");
+            }
             *s.borrow_mut() = Some(sound);
         }
     });

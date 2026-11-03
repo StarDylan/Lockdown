@@ -4,34 +4,19 @@
 
 mod alerts;
 mod frame;
+mod monitor;
 mod sheets;
 pub mod view;
 
+pub use monitor::Monitor;
+
 use crate::deck::Deck;
 use crate::net::{self, Cmd, Event, Status};
-use crate::settings::{self, Settings};
+use crate::settings::Settings;
 use crate::tray::{self, MenuCmd, Tray};
 use lockdown_protocol::{AgentAlarm, AgentMessage, DeckCommand, DeckMessage, HubMessage};
 use std::cell::RefCell;
 use std::collections::HashSet;
-
-/// One monitor, in physical pixels.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Monitor {
-    pub x: i32,
-    pub y: i32,
-    pub w: i32,
-    pub h: i32,
-    pub scale: f64,
-    pub primary: bool,
-}
-
-impl Monitor {
-    /// Logical pixels to physical on this monitor.
-    pub fn px(&self, logical: f64) -> i32 {
-        (logical * self.scale).round() as i32
-    }
-}
 
 pub struct App {
     pub settings: Settings,
@@ -50,6 +35,8 @@ pub struct App {
     frame: frame::Frame,
     sheets: sheets::Sheets,
     sent_showing: Option<Vec<i64>>,
+    /// The device token, read from the keychain once at start.
+    token: Option<String>,
     /// The monitors at the last render, for placing sheets.
     mons: Vec<Monitor>,
 }
@@ -91,6 +78,7 @@ impl App {
             frame: Default::default(),
             sheets: Default::default(),
             sent_showing: None,
+            token: None,
             mons: vec![],
         }
     }
@@ -103,7 +91,8 @@ impl App {
             Ok(t) => self.tray = Some(t),
             Err(e) => tracing::warn!("no tray icon: {e:#}"),
         }
-        match settings::load_token() {
+        self.token = crate::token::load();
+        match self.token.clone() {
             Some(t) if !self.settings.hub_url.is_empty() => {
                 let _ = self
                     .net
@@ -142,7 +131,8 @@ impl App {
                     self.alarms.push(alarm);
                 }
             }
-            Event::Hub(HubMessage::Ping) => {}
+            // net answers pings itself; nothing on screen changes.
+            Event::Hub(HubMessage::Ping) => return,
         }
         self.changed();
     }
@@ -181,10 +171,10 @@ impl App {
     }
 
     /// A window of this logical size, centered on the main monitor.
-    pub fn centered(&self, w: f64, h: f64) -> Option<[i32; 4]> {
+    pub fn centered(&self, w: f64, h: f64) -> Option<crate::ui::Place> {
         let m = self.mons.iter().find(|m| m.primary).or(self.mons.first())?;
         let (w, h) = (m.px(w), m.px(h));
-        Some([m.x + (m.w - w) / 2, m.y + (m.h - h) / 3, w, h])
+        Some(m.place([m.x + (m.w - w) / 2, m.y + (m.h - h) / 3, w, h]))
     }
 
     pub fn online(&self) -> bool {
@@ -249,9 +239,10 @@ impl App {
             alarms: self.alarms.clone(),
             sheet_for: self.sheets.sheet_for(),
         });
-        let linked = self.status != Status::SignInAgain;
-        self.sheets
-            .refresh(&self.alarms, &status, &self.settings, linked);
+        let signed_in = self.status != Status::SignInAgain
+            && self.settings.device_id.is_some()
+            && self.token.is_some();
+        self.sheets.refresh(&self.alarms, &status, signed_in);
         // Windows need the monitors, which winit hands out only inside
         // the event loop.
         let _ = slint::winit_030::invoke_from_active_event_loop(|el| {
