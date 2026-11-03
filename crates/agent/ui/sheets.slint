@@ -1,0 +1,176 @@
+// Ordinary windows: the confirmation sheet and settings.
+import { Palette, Btn, Link, Field, Toggle } from "parts.slint";
+
+export component Sheet inherits Window {
+    in property <string> heading;
+    in property <string> detail;
+    in property <int> level;
+    in property <string> level-name;
+    in property <bool> acked;
+    in property <string> error;
+    in-out property <string> note;
+    callback confirm(string);
+    callback cancel();
+    callback open-hub();
+    title: "Acknowledge · Lockdown";
+    always-on-top: true;
+    width: 440px;
+    height: 330px;
+    background: Palette.paper;
+    Rectangle {
+        y: 0;
+        height: 8px;
+        background: Palette.level[root.level];
+    }
+    VerticalLayout {
+        padding: 22px;
+        padding-top: 26px;
+        spacing: 10px;
+        Text {
+            text: root.level-name;
+            color: Palette.level[root.level];
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+        }
+        Text {
+            text: root.heading;
+            color: Palette.ink;
+            font-size: 20px;
+            font-weight: 900;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.detail;
+            color: Palette.muted;
+            font-size: 13px;
+        }
+        if !root.acked: Field {
+            text <=> root.note;
+            placeholder: "What did you do? (optional)";
+            multiline: true;
+            vertical-stretch: 1;
+        }
+        if root.acked: Text {
+            text: "You've acknowledged this. It stays on screen until it's resolved.";
+            color: Palette.ink;
+            font-size: 14px;
+            wrap: word-wrap;
+            vertical-stretch: 1;
+        }
+        if root.error != "": Text {
+            text: root.error;
+            color: Palette.red;
+            font-size: 13px;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            if !root.acked: Btn {
+                text: "Acknowledge";
+                primary: true;
+                clicked => { root.confirm(root.note); }
+            }
+            Btn {
+                text: root.acked ? "Close" : "Cancel";
+                clicked => { root.cancel(); }
+            }
+            Rectangle { }
+            Link {
+                text: "Open in hub page";
+                vertical-alignment: center;
+                clicked => { root.open-hub(); }
+            }
+        }
+    }
+}
+
+export component SettingsWindow inherits Window {
+    in-out property <string> hub-url;
+    in property <string> status;
+    in property <bool> signed-in;
+    in property <bool> busy;
+    in-out property <bool> toast-level2;
+    in-out property <bool> toast-level3;
+    in-out property <bool> frame-level4;
+    callback sign-in(string);
+    callback sign-out();
+    callback save();
+    callback close-it();
+    title: "Lockdown settings";
+    width: 460px;
+    height: 400px;
+    background: Palette.paper;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 10px;
+        Text {
+            text: "HUB";
+            color: Palette.muted;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+        }
+        Field {
+            text <=> root.hub-url;
+            placeholder: "http://lockdown.example.ts.net:8080";
+        }
+        Text {
+            text: root.status;
+            color: Palette.ink;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 10px;
+            if !root.signed-in: Btn {
+                text: root.busy ? "Waiting for the browser…" : "Sign in";
+                primary: true;
+                clicked => { root.sign-in(root.hub-url); }
+            }
+            if root.signed-in: Btn {
+                text: "Sign out";
+                clicked => { root.sign-out(); }
+            }
+        }
+        Rectangle { height: 8px; }
+        Text {
+            text: "ALERTS";
+            color: Palette.muted;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1.5px;
+        }
+        Toggle {
+            text: "Toast for Level 2 Notice";
+            checked <=> root.toast-level2;
+        }
+        Toggle {
+            text: "Toast for Level 3 Warning";
+            checked <=> root.toast-level3;
+        }
+        Toggle {
+            text: "Amber frame and bar after acking Level 4";
+            checked <=> root.frame-level4;
+        }
+        Text {
+            text: "Level 4 always pops up and Level 5 is always CODE RED.";
+            color: Palette.muted;
+            font-size: 12px;
+            wrap: word-wrap;
+        }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            spacing: 10px;
+            Btn {
+                text: "Save";
+                primary: true;
+                clicked => { root.save(); }
+            }
+            Btn {
+                text: "Close";
+                clicked => { root.close-it(); }
+            }
+        }
+    }
+}

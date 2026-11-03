@@ -97,12 +97,12 @@ impl Engine {
     }
 
     pub(super) async fn agent_alarm(&self, alarm: &AlarmRow, person: &str) -> Result<AgentAlarm> {
-        let acked: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM alarm_acks WHERE alarm_id = ? AND person_id = ?",
+        let acked: Option<i64> = sqlx::query_scalar(
+            "SELECT acked_at FROM alarm_acks WHERE alarm_id = ? AND person_id = ?",
         )
         .bind(alarm.id)
         .bind(person)
-        .fetch_one(&self.db)
+        .fetch_optional(&self.db)
         .await?;
         Ok(AgentAlarm {
             id: alarm.id,
@@ -110,7 +110,9 @@ impl Engine {
             level: alarm.level(),
             state: alarm.state(),
             is_drill: alarm.is_drill,
-            acked_by_me: acked > 0,
+            acked_by_me: acked.is_some(),
+            my_ack_at: acked,
+            held: alarm.held,
             fired_at: alarm.fired_at,
         })
     }

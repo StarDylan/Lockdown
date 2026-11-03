@@ -1,0 +1,222 @@
+//! The confirmation sheet (Acknowledge with an optional note,
+//! `alarm-lifecycle.md`) and the Settings window.
+
+use super::{with_app, App};
+use crate::net::{Cmd, Status};
+use crate::platform::Kind;
+use crate::settings::{self, Settings};
+use crate::ui::{self, SettingsWindow, Sheet};
+use crate::{fmt, signin};
+use lockdown_protocol::{AgentAlarm, TokenResponse};
+use slint::{CloseRequestResponse, ComponentHandle};
+
+#[derive(Default)]
+pub struct Sheets {
+    sheet: Option<(i64, Sheet)>,
+    settings: Option<SettingsWindow>,
+    busy: bool,
+    sign_in_error: Option<String>,
+}
+
+impl Sheets {
+    pub fn sheet_for(&self) -> Option<i64> {
+        self.sheet.as_ref().map(|s| s.0)
+    }
+
+    /// A second Stream Deck press confirms the open sheet.
+    pub fn confirm_open_sheet(&self) {
+        if let Some((_, s)) = &self.sheet {
+            if !s.get_acked() {
+                s.invoke_confirm(s.get_note());
+            }
+        }
+    }
+
+    pub fn close_sheet(&mut self) {
+        if let Some((_, s)) = self.sheet.take() {
+            let _ = s.hide();
+        }
+    }
+
+    /// Keeps open windows in step with the alarm list and the connection.
+    pub fn refresh(&mut self, alarms: &[AgentAlarm], status: &str, s: &Settings, linked: bool) {
+        if let Some((id, sheet)) = &self.sheet {
+            match alarms.iter().find(|a| a.id == *id) {
+                Some(a) => fill_sheet(sheet, a),
+                // Resolved: nothing left to acknowledge.
+                None => self.close_sheet(),
+            }
+        }
+        if let Some(w) = &self.settings {
+            let signed_in = linked && s.device_id.is_some() && settings::load_token().is_some();
+            w.set_signed_in(signed_in);
+            w.set_busy(self.busy);
+            w.set_status(
+                self.sign_in_error
+                    .clone()
+                    .unwrap_or_else(|| status.to_string())
+                    .into(),
+            );
+        }
+    }
+}
+
+fn fill_sheet(sheet: &Sheet, a: &AgentAlarm) {
+    sheet.set_heading(a.title.clone().into());
+    sheet.set_level(a.level.number() as i32);
+    sheet.set_level_name(a.level.to_string().to_uppercase().into());
+    let mut detail = format!("Since {}", fmt::clock(a.fired_at));
+    if a.is_drill {
+        detail.push_str(" · DRILL");
+    }
+    sheet.set_detail(detail.into());
+    sheet.set_acked(a.acked_by_me);
+}
+
+impl App {
+    pub fn open_sheet(&mut self, id: i64) {
+        let Some(a) = self.alarm(id).cloned() else {
+            return;
+        };
+        if self.sheets.sheet_for() != Some(id) {
+            self.sheets.close_sheet();
+            let sheet = Sheet::new().expect("sheet window");
+            sheet.on_confirm(move |note| {
+                let note = note.to_string();
+                with_app(move |app| match app.ack(id, note) {
+                    Ok(()) => {
+                        app.sheets.close_sheet();
+                        app.changed();
+                    }
+                    Err(e) => {
+                        if let Some((_, s)) = &app.sheets.sheet {
+                            s.set_error(e.into());
+                        }
+                    }
+                })
+            });
+            sheet.on_cancel(|| {
+                with_app(|app| {
+                    app.sheets.close_sheet();
+                    app.changed();
+                })
+            });
+            sheet.on_open_hub(move || with_app(move |app| app.open_hub(Some(id))));
+            sheet.window().on_close_requested(|| {
+                with_app(|app| {
+                    app.sheets.sheet = None;
+                    app.changed();
+                });
+                CloseRequestResponse::HideWindow
+            });
+            fill_sheet(&sheet, &a);
+            ui::show(&sheet, Kind::Sheet, self.centered(440.0, 330.0));
+            self.sheets.sheet = Some((id, sheet));
+        }
+        self.changed();
+    }
+
+    pub fn open_settings(&mut self) {
+        if self.sheets.settings.is_some() {
+            return;
+        }
+        let w = SettingsWindow::new().expect("settings window");
+        w.set_hub_url(self.settings.hub_url.clone().into());
+        w.set_toast_level2(self.settings.toast_level2);
+        w.set_toast_level3(self.settings.toast_level3);
+        w.set_frame_level4(self.settings.frame_level4);
+        w.on_sign_in(|hub| {
+            let hub = settings::normalize_hub(&hub);
+            with_app(move |app| app.sign_in(hub))
+        });
+        w.on_sign_out(|| with_app(|app| app.sign_out()));
+        w.on_save(|| with_app(|app| app.save_settings()));
+        w.on_close_it(|| with_app(|app| app.close_settings()));
+        w.window().on_close_requested(|| {
+            with_app(|app| app.sheets.settings = None);
+            CloseRequestResponse::HideWindow
+        });
+        ui::show(&w, Kind::Sheet, self.centered(460.0, 400.0));
+        self.sheets.settings = Some(w);
+        self.changed();
+    }
+
+    fn close_settings(&mut self) {
+        if let Some(w) = self.sheets.settings.take() {
+            let _ = w.hide();
+        }
+    }
+
+    fn save_settings(&mut self) {
+        let Some(w) = &self.sheets.settings else {
+            return;
+        };
+        let hub = settings::normalize_hub(&w.get_hub_url());
+        let moved = hub != self.settings.hub_url;
+        self.settings.hub_url = hub.clone();
+        self.settings.toast_level2 = w.get_toast_level2();
+        self.settings.toast_level3 = w.get_toast_level3();
+        self.settings.frame_level4 = w.get_frame_level4();
+        if let Err(e) = self.settings.save() {
+            self.sheets.sign_in_error = Some(format!("Couldn't save: {e:#}"));
+        }
+        if moved {
+            let t = settings::load_token().map(|t| (hub, t));
+            let _ = self.net.send(Cmd::Connect(t));
+        }
+        self.close_settings();
+        self.changed();
+    }
+
+    fn sign_in(&mut self, hub: String) {
+        if self.sheets.busy {
+            return;
+        }
+        if url::Url::parse(&hub).is_err() {
+            self.sheets.sign_in_error = Some(
+                "Type the hub's address first, e.g. http://lockdown.example.ts.net:8080".into(),
+            );
+            self.changed();
+            return;
+        }
+        self.sheets.busy = true;
+        self.sheets.sign_in_error = None;
+        self.settings.hub_url = hub.clone();
+        let _ = self.settings.save();
+        std::thread::spawn(move || {
+            let r = signin::sign_in(&hub).map_err(|e| format!("{e:#}"));
+            let _ =
+                slint::invoke_from_event_loop(move || with_app(move |app| app.signed_in(hub, r)));
+        });
+        self.changed();
+    }
+
+    fn signed_in(&mut self, hub: String, r: Result<TokenResponse, String>) {
+        self.sheets.busy = false;
+        match r.and_then(|t| {
+            settings::save_token(&t.token)
+                .map(|_| t)
+                .map_err(|e| format!("{e:#}"))
+        }) {
+            Ok(t) => {
+                self.settings.device_id = Some(t.device_id);
+                let _ = self.settings.save();
+                let _ = self.net.send(Cmd::Connect(Some((hub, t.token))));
+                self.status = Status::Connecting;
+            }
+            Err(e) => self.sheets.sign_in_error = Some(e),
+        }
+        self.changed();
+    }
+
+    /// Forgets the token here. Revoking it on the hub is in the hub page's
+    /// Settings › Desktop computers.
+    fn sign_out(&mut self) {
+        settings::forget_token();
+        self.settings.device_id = None;
+        let _ = self.settings.save();
+        let _ = self.net.send(Cmd::Connect(None));
+        self.me = None;
+        self.changed();
+    }
+}

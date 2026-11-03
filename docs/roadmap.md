@@ -41,10 +41,12 @@ docs/                      # all docs (D37)
 
 ## Phase 3: desktop agent (macOS + Windows)
 - [x] Hub side: computer linking (`/devices/link`, `/devices/token`, P34), `/ws/agent` (Welcome, list on change, alerts, ping, acks, presence, "alarms showing"), desktop deliveries, Follow on a computer coming and going, the per-computer MQTT entities, and engine scenarios for them.
-- [ ] The agent (`crates/agent`): sign-in through OIDC in the system browser, then a long-lived device token from the hub (D47); WebSocket, reconnect with growing gaps, sleep and wake handling.
-- [ ] Toast, hazard popup, CODE RED takeover, frame and bar (Windows AppBar, macOS floating bar or pill), action sheets, tray list, settings.
-- [ ] Computer signals only (D48): someone using it (idle and lock) and which alarms it's showing, sent only on change. (The hub already publishes them to HA, e.g. `binary_sensor.lockdown_dylans_mac_in_use`.)
-- [ ] Local socket for the Stream Deck.
+- [x] The agent (`crates/agent`): sign-in through the hub's link page in the system browser, then a long-lived device token in the Keychain or Credential Manager (D47); WebSocket, reconnect with growing gaps, sleep and wake handling (P37).
+- [x] Toast, hazard popup, CODE RED takeover (D54), frame and bar (Windows AppBar, macOS floating bar or pill), confirmation sheets, tray list, settings.
+- [x] Computer signals only (D48): someone using it (idle and lock) and which alarms it's showing, sent only on change.
+- [x] Local socket for the Stream Deck (P39).
+- [x] Tried on Linux against a real hub: CODE RED, popup, toast, ack through the Stream Deck socket (recorded on the hub with the computer), red then amber frame and bar, resolve, hub restart and reconnect, revoked token opening Settings.
+- [ ] Build and run on the Mac and the Windows PC (it type-checks and passes clippy for both, but hasn't run on either): the tray, window levels over full-screen apps, the AppBar, the siren, the Keychain and Credential Manager, the browser sign-in.
 - [ ] Resource-budget check by hand on the Mac and the Windows PC (the agents don't run in CI, D43).
 - **Done when:** all 12 user stories pass, including stories 2 and 3 (presence-driven), and the agent stays within budget on both computers.
 
@@ -65,6 +67,7 @@ Answered when Phase 1 started (D37–D42): Docker names and the Mosquitto login 
 ## Things to verify while building
 - Grafana 13.0.2: the webhook payload (fingerprint, labels, status); that the webhook's labels match the active-alerts API's apart from `__…__` labels (P16); that `route=~"|household"` matches alerts with no route label; whether the "managed by Lockdown" contact points can't be edited in the UI (provenance header); policy tree read/write via the provisioning API; silence create/expire; the smallest workable group wait and repeat interval; whether Grafana's own notifications inherit a route policy's mute timings into its step policies the way the hub does (P22), and whether its mute-timing form saves an overnight range as one `22:00`–`07:00` range or as two.
 - HA: critical-alert payload for iOS (`push.interruption-level: critical` and/or `sound.critical`), `behavior: textInput` actions, Focus sensor availability, `mobile_app_notification_action` event shape.
-- Slint: transparent, click-through, always-on-top windows on both OSes; drawing over macOS full-screen Spaces.
+- Slint: click-through edges, always-on-top windows and CODE RED's see-through dark part on both OSes (the software renderer may draw it solid); drawing over macOS full-screen Spaces; that sheets appear above CODE RED on Windows.
+- The agent: AppBar placement with a second monitor; macOS menu-bar height on a notched MacBook; the siren loop; sleep and wake on both; CODE RED's CPU use while it animates on a 4K screen.
 - The idle memory and CPU of tray-icon + Slint against the budget.
 - VictoriaMetrics: that it scrapes `lockdown-hub:8080/metrics` over the Docker network.

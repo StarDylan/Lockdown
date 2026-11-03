@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
-members = ["crates/protocol", "crates/hub"]
+members = ["crates/protocol", "crates/hub", "crates/agent"]
+# The desktop agent needs macOS or Windows to build and doesn't run in CI (D43).
+default-members = ["crates/protocol", "crates/hub"]
 
 [workspace.package]
 edition = "2021"

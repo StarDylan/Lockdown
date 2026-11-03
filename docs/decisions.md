@@ -80,6 +80,7 @@ Dylan's answers to the open questions, given when Phase 1 started.
 | D51 | **Keep files under 300 lines.** | Owner |
 | D52 | **Levels run 1 to 5**, not 0 to 4: Level 5 Emergency is the top. Grafana rules keep using the `severity` names, so only stored numbers move (migration `0003`); MQTT's `sensor.lockdown_level` is still 0 when nothing is active. | Owner |
 | D53 | **No "all clear" push.** When an alarm resolves, its alerts are removed from the phones it reached (by tag), and nothing new is sent. | Owner |
+| D54 | **CODE RED looks like the reference Dylan shared**, not copied: a dark red-tinted screen inside a thick red frame, "THREAT LEVEL ALERT / CODE RED" in red at the top, the alarm on a red band across the middle, an outlined "I understand." below, with some red-and-black hazard tape (`desktop-agent.md`). | Owner |
 
 ## Proposed by the planning agent
 
@@ -136,3 +137,13 @@ Dylan's answers to the open questions, given when Phase 1 started.
 | P34 | **Linking a computer uses the native-app loopback flow** (RFC 8252 with PKCE): the agent opens `/devices/link` in the system browser, the person signs in to the hub page through OIDC and confirms, and the browser returns to `http://127.0.0.1:<port>/lockdown-callback` with a one-time code (5 minutes) that the agent swaps for its token at `/devices/token`. The hub builds the return address itself, so a code can only go to the computer's own loopback. The agent keeps talking only to the hub, never to the OIDC provider. | D47 without the agent needing its own OIDC client or the token ever showing in a URL |
 | P35 | **The agent connection stays a WebSocket** on the hub's one port (Dylan asked whether plain HTTP would be easier; it's already an HTTP upgrade, and MQTT would mean exposing Mosquitto, D9). The hub sends the **whole alarm list whenever it changes** rather than per-alarm updates: it's a few hundred bytes and the agent can't drift out of step. | One connection, nothing to poll (`desktop-agent.md` budget) |
 | P36 | A **computer's id is a slug of its name** (`dylans_mac`), so its HA entities read naturally. It counts as **online but not in use** from the moment it connects until it reports otherwise, and coming, going and in-use changes **settle for 2 minutes** before Follow reroutes. | Safety rule 3 (offline means not in use) and rule 4 (settle) |
+
+## Proposed while building the desktop agent
+
+| # | Proposal | Why |
+|---|---|---|
+| P37 | **Idle time and the lock state are read together every 30 s** (CoreGraphics on macOS; `GetLastInputInfo` and whether the input desktop can be opened on Windows) instead of subscribing to lock notifications, and **sleep is noticed by a jump in wall-clock time** on that tick. The hub settles in-use changes for 2 minutes anyway (rule 4). | One timer, no window or run-loop observers, no extra wake-ups |
+| P38 | `AgentAlarm` gains **`my_ack_at`** (for "acked by you 5:31 PM") and **`held`** (`depends`). **CODE RED opens from the alarm list** for any Level 5 alarm this person hasn't acked and that isn't held; popups and toasts still wait for the hub's `alert`. | Without it, an agent restarted or reconnected during an emergency stayed quiet until the next repeat (safety rule 1) |
+| P39 | **Stream Deck socket**: `streamdeck.json` holds the port and key; the agent pushes `status`, the plugin sends `press` (open, then confirm) and `open_list` (opens the most severe alarm's sheet, since the tray menu can't be opened from code). | D30, D35 |
+| P40 | **TLS is a default cargo feature of the agent.** The hub is plain http on the LAN and the tailnet (WireGuard encrypts it), so it can be built without rustls. | Smaller binary, and the agent can be cross-checked without a C toolchain |
+| P41 | **The agent is a workspace member but not a default member**; the hub image's Dockerfile copies its manifest only. CI and `cargo test` never build it (D43). | Shares the lock file and protocol crate without pulling Slint into CI |

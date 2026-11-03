@@ -1,0 +1,155 @@
+// Shared pieces: colors, buttons, hazard tape. No std-widgets, to keep the
+// agent small (D36); everything is drawn from plain elements.
+
+export global Palette {
+    out property <color> ink: #161616;
+    out property <color> paper: #fafafa;
+    out property <color> line: #d0d0d0;
+    out property <color> muted: #6b6b6b;
+    out property <color> red: #d4111e;
+    out property <color> red-deep: #7d0610;
+    out property <color> amber: #c4520c;
+    out property <color> drill: #f5c400;
+    // Level colors, matching the hub page.
+    out property <[color]> level: [#8a8a8a, #8a8a8a, #2f6fae, #a86f00, #c4520c, #c41c1c];
+}
+
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;
+    in property <color> fg: primary ? Palette.paper : Palette.ink;
+    in property <color> bg: primary ? Palette.ink : transparent;
+    in property <color> edge: Palette.ink;
+    in property <length> size: 14px;
+    callback clicked;
+    min-width: label.preferred-width + 28px;
+    height: label.preferred-height + 16px;
+    border-radius: 3px;
+    border-width: root.size > 20px ? 2px : 1.5px;
+    border-color: edge;
+    background: touch.pressed ? edge.with-alpha(0.25) : (touch.has-hover ? bg.mix(edge, 0.85) : bg);
+    label := Text {
+        text: root.text;
+        color: root.fg;
+        font-size: root.size;
+        font-weight: 700;
+        letter-spacing: root.size > 20px ? 3px : 0px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Link inherits Text {
+    callback clicked;
+    font-size: 13px;
+    color: Palette.muted;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Diagonal stripes, like the hub page's hazard strip.
+export component HazardTape inherits Rectangle {
+    in property <color> stripe: Palette.ink;
+    in property <color> base: Palette.paper;
+    in property <length> offset: 0px;
+    background: base;
+    clip: true;
+    for i in 120: Path {
+        x: i * 24px - 24px + root.offset;
+        y: 0;
+        width: 24px;
+        height: root.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: root.stripe;
+        MoveTo { x: 0; y: 24; }
+        LineTo { x: 12; y: 0; }
+        LineTo { x: 24; y: 0; }
+        LineTo { x: 12; y: 24; }
+        Close { }
+    }
+}
+
+// A one-line or multi-line text box with a border.
+export component Field inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <bool> multiline;
+    in property <color> fg: Palette.ink;
+    in property <color> edge: Palette.line;
+    callback accepted;
+    border-width: 1.5px;
+    border-color: input.has-focus ? fg : edge;
+    border-radius: 3px;
+    min-height: multiline ? 64px : 32px;
+    input := TextInput {
+        x: 8px;
+        y: 6px;
+        width: parent.width - 16px;
+        height: parent.height - 12px;
+        color: root.fg;
+        font-size: 14px;
+        wrap: root.multiline ? word-wrap : no-wrap;
+        single-line: !root.multiline;
+        vertical-alignment: root.multiline ? top : center;
+        accepted => { root.accepted(); }
+    }
+    Text {
+        x: 8px;
+        y: 6px;
+        height: parent.height - 12px;
+        visible: input.text == "";
+        text: root.placeholder;
+        color: root.fg.with-alpha(0.45);
+        font-size: 14px;
+        vertical-alignment: root.multiline ? top : center;
+    }
+    public function focus-input() {
+        input.focus();
+    }
+}
+
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> text;
+    callback toggled;
+    height: 26px;
+    HorizontalLayout {
+        spacing: 10px;
+        Rectangle {
+            width: 36px;
+            height: 20px;
+            y: 3px;
+            border-radius: 10px;
+            background: root.checked ? Palette.ink : Palette.line;
+            Rectangle {
+                x: root.checked ? 18px : 2px;
+                y: 2px;
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                background: Palette.paper;
+                animate x { duration: 120ms; }
+            }
+        }
+        Text {
+            text: root.text;
+            color: Palette.ink;
+            font-size: 14px;
+            vertical-alignment: center;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+}

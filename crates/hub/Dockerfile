@@ -10,11 +10,14 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates/protocol/Cargo.toml crates/protocol/
 COPY crates/hub/Cargo.toml crates/hub/
-RUN mkdir -p crates/protocol/src crates/hub/src \
+# The desktop agent is a workspace member too; cargo only needs its manifest.
+COPY crates/agent/Cargo.toml crates/agent/
+RUN mkdir -p crates/protocol/src crates/hub/src crates/agent/src \
  && touch crates/protocol/src/lib.rs \
  && echo 'fn main() {}' > crates/hub/src/main.rs \
+ && echo 'fn main() {}' > crates/agent/src/main.rs \
  && cargo build --release --locked -p lockdown-hub \
- && rm -rf crates/protocol/src crates/hub/src
+ && rm -rf crates/protocol/src crates/hub/src crates/agent/src
 
 COPY crates crates
 # Make sure cargo sees the real sources as newer than the placeholders.

@@ -1,0 +1,155 @@
+// The alerts: a toast (Levels 2-3) and the hazard popup (Level 4). The
+// CODE RED takeover (Level 5) is in takeover.slint. Each is its own window,
+// created when an alert arrives and destroyed when it's acked, resolved or
+// dismissed.
+import { Palette, Btn, Link, HazardTape, Field } from "parts.slint";
+
+// "DRILL" stamp, solid yellow like the hub page's.
+component DrillStamp inherits Rectangle {
+    background: Palette.drill;
+    border-radius: 2px;
+    width: t.preferred-width + 12px;
+    height: t.preferred-height + 6px;
+    t := Text {
+        text: "DRILL";
+        color: Palette.ink;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 1.5px;
+    }
+}
+
+export component Toast inherits Window {
+    in property <string> heading;
+    in property <string> detail;
+    in property <int> level;
+    in property <bool> drill;
+    callback open();
+    callback dismiss();
+    title: "Lockdown";
+    no-frame: true;
+    always-on-top: true;
+    width: 360px;
+    height: 92px;
+    background: Palette.paper;
+    Rectangle {
+        border-width: 1px;
+        border-color: Palette.line;
+    }
+    Rectangle {
+        x: 0;
+        width: 6px;
+        background: Palette.level[root.level];
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open(); }
+    }
+    VerticalLayout {
+        padding: 14px;
+        padding-left: 20px;
+        padding-right: 36px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 8px;
+            if root.drill: DrillStamp { }
+            Text {
+                text: root.heading;
+                color: Palette.ink;
+                font-size: 15px;
+                font-weight: 800;
+                overflow: elide;
+            }
+        }
+        Text {
+            text: root.detail;
+            color: Palette.muted;
+            font-size: 12px;
+            overflow: elide;
+        }
+    }
+    Link {
+        x: parent.width - 26px;
+        y: 8px;
+        text: "×";
+        font-size: 18px;
+        clicked => { root.dismiss(); }
+    }
+}
+
+export component Popup inherits Window {
+    in property <string> heading;
+    in property <string> detail;
+    in property <string> level-name;
+    in property <bool> drill;
+    in property <string> error;
+    callback ack();
+    callback ack-with-note();
+    callback hide-it();
+    title: "Lockdown";
+    no-frame: true;
+    always-on-top: true;
+    width: 480px;
+    height: 250px;
+    background: Palette.paper;
+    VerticalLayout {
+        HazardTape { height: 22px; }
+        VerticalLayout {
+            padding: 20px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: root.level-name;
+                    color: Palette.amber;
+                    font-size: 12px;
+                    font-weight: 800;
+                    letter-spacing: 1.5px;
+                }
+                if root.drill: DrillStamp { }
+                Rectangle { }
+            }
+            Text {
+                text: root.heading;
+                color: Palette.ink;
+                font-size: 22px;
+                font-weight: 900;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.detail;
+                color: Palette.muted;
+                font-size: 13px;
+            }
+            if root.error != "": Text {
+                text: root.error;
+                color: Palette.red;
+                font-size: 13px;
+            }
+            Rectangle { }
+            HorizontalLayout {
+                spacing: 10px;
+                Btn {
+                    text: "Acknowledge";
+                    primary: true;
+                    clicked => { root.ack(); }
+                }
+                Btn {
+                    text: "Ack with note…";
+                    clicked => { root.ack-with-note(); }
+                }
+                Rectangle { }
+                Link {
+                    text: "Hide";
+                    vertical-alignment: center;
+                    clicked => { root.hide-it(); }
+                }
+            }
+        }
+        HazardTape { height: 8px; }
+    }
+    Rectangle {
+        border-width: 2px;
+        border-color: Palette.ink;
+    }
+}

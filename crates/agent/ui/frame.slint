@@ -1,0 +1,50 @@
+// What stays on screen after an ack, until the alarm resolves (D31, P10):
+// a frame around every monitor that ignores clicks, and a slim top bar.
+import { Palette, Link } from "parts.slint";
+
+// One side of the frame. Four thin windows instead of one transparent
+// full-screen one, so the idle frame costs kilobytes, not a 4K buffer.
+export component Edge inherits Window {
+    in property <color> tint;
+    title: "Lockdown frame";
+    no-frame: true;
+    always-on-top: true;
+    background: tint;
+}
+
+export component Bar inherits Window {
+    in property <color> tint;
+    in property <string> text;
+    in property <bool> pill;
+    in property <bool> can-collapse;
+    callback details();
+    callback collapse();
+    title: "Lockdown";
+    no-frame: true;
+    always-on-top: true;
+    background: tint;
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.pill ? root.collapse() : root.details(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Text {
+            text: root.text;
+            color: white;
+            font-size: 13px;
+            font-weight: 800;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.can-collapse && !root.pill: Link {
+            text: "–";
+            color: white;
+            font-size: 16px;
+            vertical-alignment: center;
+            clicked => { root.collapse(); }
+        }
+    }
+}

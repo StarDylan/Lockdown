@@ -1,6 +1,6 @@
 # Notes for agents working on Lockdown
 
-The owner is Dylan. The plan came from a long design conversation, and every decision from it is recorded in `docs/decisions.md`. Phases 1 and 2 (the hub core and its web page, `crates/hub`) are built; `docs/roadmap.md` says what's left. Work directly on `main` (D50). All docs live in `docs/` (D37); this file stays at the root because Claude Code reads it here.
+The owner is Dylan. The plan came from a long design conversation, and every decision from it is recorded in `docs/decisions.md`. Phases 1 and 2 (the hub core and its web page, `crates/hub`) are built, and so is Phase 3's desktop agent (`crates/agent`, not yet run on the Mac or the Windows PC); `docs/roadmap.md` says what's left. Work directly on `main` (D50). All docs live in `docs/` (D37); this file stays at the root because Claude Code reads it here.
 
 ## Before you write code
 1. Read `docs/decisions.md`. Decisions marked **Owner** come from Dylan and must not be changed without asking. Decisions marked **Proposed** are the planning agent's recommendations that Dylan hasn't explicitly confirmed. Follow them unless you find a concrete reason not to, and if you change one, say so.
@@ -24,6 +24,7 @@ The owner is Dylan. The plan came from a long design conversation, and every dec
 - `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` must pass; CI (`.woodpecker/hub.yaml`) runs all three, then builds and pushes the image with Dylan's `zot-publish` plugin.
 - Engine behaviour is tested in `crates/hub/src/engine_tests/` against fake Grafana and Home Assistant with a hand-moved clock. Add a scenario there for any new routing or lifecycle behaviour.
 - `docker build -f crates/hub/Dockerfile .` builds the image from the repo root.
+- The agent isn't a default workspace member, so plain `cargo` commands skip it. Check it with `cargo clippy -p lockdown-agent --no-default-features --all-targets --target <aarch64-apple-darwin|x86_64-pc-windows-msvc> -- -D warnings` (no C toolchain needed without the `tls` feature), and `cargo test -p lockdown-agent --no-default-features` runs its tests on Linux.
 
 ## People in examples
 "Dylan" is the owner and admin. "Sam" is a made-up second household member used in examples, not a real configured person.

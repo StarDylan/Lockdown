@@ -4,6 +4,9 @@
 //! them. The agent's sign-in (D47) and its WebSocket messages are here
 //! too, so the hub and the agent can't drift apart.
 
+mod deck;
+
+pub use deck::*;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
@@ -138,6 +141,12 @@ pub struct AgentAlarm {
     pub is_drill: bool,
     /// Whether this computer's person has acked.
     pub acked_by_me: bool,
+    /// When they acked (Unix milliseconds), for "acked by you 5:31 PM".
+    #[serde(default)]
+    pub my_ack_at: Option<i64>,
+    /// Held quiet by `depends` while its parent is active.
+    #[serde(default)]
+    pub held: bool,
     /// Unix milliseconds.
     pub fired_at: i64,
 }
@@ -258,5 +267,16 @@ mod tests {
                 alarm_ids: vec![3, 4]
             }
         );
+    }
+
+    #[test]
+    fn older_alarms_without_ack_time_still_parse() {
+        let a: AgentAlarm = serde_json::from_str(
+            r#"{"id":1,"title":"Smoke","level":"emergency","state":"triggered","is_drill":false,"acked_by_me":false,"fired_at":0}"#,
+        )
+        .unwrap();
+        assert_eq!(a.my_ack_at, None);
+        let d: DeckCommand = serde_json::from_str(r#"{"type":"press","alarm_id":4}"#).unwrap();
+        assert_eq!(d, DeckCommand::Press { alarm_id: 4 });
     }
 }

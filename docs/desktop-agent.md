@@ -15,22 +15,30 @@ The desktop agents don't run in CI (D43). The budget is checked by hand: leave t
 - **Tray and menu** use native OS controls (`tray-icon`/`muda`).
 - **Windows are created only when needed and then destroyed**: the toast, hazard popup, CODE RED takeover, frame and bar, action sheets and settings, all drawn with **Slint**.
 - **The hub pushes; the agent never polls it.** If the hub is down, it retries with growing gaps of up to 60 s.
-- **OS events instead of polling**: screen lock, sleep and wake. Only idle time is polled, with a cheap system call every 30 s.
+- **One check every 30 s** reads idle time and the lock state together, with cheap system calls (P37). The same tick notices sleep: when far more wall-clock time has passed than the tick, the computer slept, and the agent reconnects at once and catches up instead of waiting for the dead connection to time out.
 - **Presence is sent only when it changes.**
-- **Audio device opened only while an alarm is sounding.** The sound is built into the binary.
-- **Sleep**: close the connection; on wake, reconnect once and catch up.
+- **Audio device opened only while an alarm is sounding.** The siren is synthesised into a WAV in memory (no asset file) and played with `NSSound` or `PlaySound`.
+- **The frame is four thin windows per monitor**, not one transparent full-screen window, so it costs kilobytes rather than a screen-sized buffer.
 
 ## What it shows
 | Level | Alert | After ack, until resolved |
 |---|---|---|
-| 1–2 | Native-style toast in a corner | — |
-| 3 | Hazard-striped popup, on top, with **Acknowledge** | **Amber frame and bar** (P10, can be turned off per level) |
-| 4 | **CODE RED** full-screen takeover on every monitor, pulsing, alarm sound, optional note box, **"I understand."** | **Red frame** around every monitor (ignores clicks) and a **slim red top bar**, e.g. "CODE RED · Smoke in the kitchen · acked by you 5:31 PM · active 6 min". Clicking the bar opens details (D31) |
+| 1 | Nothing (listed in the tray only) | — |
+| 2–3 | Toast in a corner (top right on macOS, bottom right on Windows), gone after 15 s; each can be turned off in Settings | — |
+| 4 | Hazard-striped popup, on top, with **Acknowledge**, **Ack with note…** and **Hide** | **Amber frame and bar** (P10, can be turned off in Settings) |
+| 5 | **CODE RED** takeover on every monitor (D54), strobing, alarm sound, optional note box, **"I understand."** | **Red frame** around every monitor (ignores clicks) and a **slim red top bar**, e.g. "CODE RED · Smoke in the kitchen · acked by you 5:31 PM · active 6 min". Clicking the bar opens details (D31). Can't be turned off |
+
+![CODE RED on the desktop](images/agent-code-red.png)
+
+**CODE RED (D54)** takes its look from the reference Dylan gave: the screen goes dark red inside a thick red frame, "LOCKDOWN · THREAT LEVEL ALERT / CODE RED" in red at the top, the alarm on a full-width red band across the middle edged with moving red-and-black hazard tape, and an outlined **"I understand."** below. Faint scanlines run over the dark part; the frame and band strobe like the hub page's (two quick flashes, then a pause). Where the OS can draw the window see-through, the desktop shows dimly through the dark part; otherwise it's solid. A drill adds a yellow "THIS IS A DRILL" stamp.
+
+It opens for every Level 5 alarm this person hasn't acked, straight from the alarm list, so it's back at once after a restart or reconnect (P38). Alt+F4 doesn't close it; acking does. Someone else's ack doesn't close yours (D18).
 
 - **Windows**: the bar reserves its own strip at the top of the screen like a docked taskbar (AppBar), so maximised windows fit below it.
-- **macOS**: apps can't reserve screen space, so the bar floats below the menu bar and can collapse to a small red pill. The frame always stays. Drawing over full-screen apps needs the right window level and collection behaviour, plus Accessibility permission.
-- **Tray list**: active alarms, with the icon showing the count in the colour of the highest level. Actions open the confirmation sheets. "Open hub page".
-- **Settings window**: hub address (LAN or Tailscale name), "Sign in" (opens the OIDC provider in the browser; the hub then gives this computer its own long-lived token, D47), alert style per level.
+- **macOS**: apps can't reserve screen space, so the bar floats below the menu bar and can collapse to a small red pill. The frame always stays. Alerts, the frame and the bar sit at the status-window level and CODE RED at the screen-saver level, on every Space and over full-screen apps (`canJoinAllSpaces`, `fullScreenAuxiliary`). No Accessibility permission is needed for that. The agent has no Dock icon (an accessory app).
+- **Tray list**: the status ("Online as Dylan's Mac (Dylan)", "Offline, retrying", "Sign in again"), then active alarms, with the icon showing the count in the colour of the highest level (a gray ring when all is clear, a dashed one while offline). Picking an alarm opens its confirmation sheet. "Open hub page", "Settings…", "Quit Lockdown".
+- **Confirmation sheet**: the alarm, an optional note and **Acknowledge** (or "You've acknowledged this" once you have), and "Open in hub page" for every other action (`alarm-lifecycle.md`). While the agent is offline an ack can't be sent, so the sheet, popup or takeover stays and says so.
+- **Settings window**: hub address (LAN or Tailscale name), "Sign in" (opens the hub's link page in the browser; the hub then gives this computer its own long-lived token, D47), "Sign out" (forgets the token here; revoke it in the hub page's Settings › Desktop computers), and the toggles above. It opens by itself on first start and when the hub says "sign in again".
 - Times are shown in **12-hour AM/PM** (D32).
 
 ## What it reports (D48)
@@ -39,7 +47,7 @@ Only what the computer knows. Everything else about people comes from Home Assis
 | Signal | macOS source | Windows source |
 |---|---|---|
 | Online | The agent's connection to the hub | Same |
-| Someone is using it | Idle time (IOKit HID idle) + screen lock notifications | `GetLastInputInfo` + session lock notifications |
+| Someone is using it | Idle time and the session's lock flag (CoreGraphics), every 30 s (P37) | `GetLastInputInfo` and whether the input desktop is Winlogon's, every 30 s |
 | Alarms showing | What the agent has on screen (toast, popup, takeover, bar) | Same |
 
 "Someone is using it" means input in the last 5 min and the screen unlocked. Mic and camera aren't watched.
@@ -65,6 +73,19 @@ One WebSocket to `/ws/agent` on the hub's port (LAN or Tailscale name), with the
 
 ## Stream Deck plugin (D30, D35)
 - **Talks only to the local agent**, over a localhost WebSocket. The port and key are in a file in the agent's config directory that only the user can read. There's no network request to the hub, no separate pairing and no login.
+- **The agent's side is built** (P39). It writes `streamdeck.json` (`{"port", "key"}`) to its config directory; the plugin connects to `ws://127.0.0.1:<port>/?key=<key>` (a wrong key gets 401). The agent sends `{"type":"status","online","alarms","sheet_for"}` on connect and on every change; the plugin sends `{"type":"press","alarm_id"}` (first press opens the sheet, a press while it's open confirms it) or `{"type":"open_list"}` (opens the sheet for the most severe alarm: the tray menu can't be opened from code). The types are `DeckMessage` and `DeckCommand` in `crates/protocol`.
 - **Keys**: a status key (green check, amber, or flashing red, with the active count; pressing it opens the tray list) and per-alarm keys (show the alarm; pressing opens the confirmation sheet, and pressing again confirms). Optional "Test alarm" and "All clear" keys.
 - Redraws a key only when its alarm changes. Shows a grey "offline" icon if the agent isn't running.
 - Elgato runs plugins in its own Node process; our script stays minimal and waits on events.
+
+## Building and running
+The agent is `crates/agent`, a member of the workspace that isn't built by default, so `cargo test` and CI never touch it (D43). Build it on the computer it's for:
+
+- **macOS**: install Xcode's command line tools (`xcode-select --install`), then `cargo build --release -p lockdown-agent`. The binary is `target/release/lockdown-agent`. Add it to Login Items to start it at sign-in.
+- **Windows**: install the Visual Studio Build Tools (C++ workload), then `cargo build --release -p lockdown-agent`. The binary is `target\release\lockdown-agent.exe`; put a shortcut in `shell:startup` to start it at sign-in.
+
+`https://` hub addresses need the default `tls` feature; on a plain-http hub (the usual LAN and tailnet setup) `--no-default-features` gives a smaller binary.
+
+Settings and logs live in `~/Library/Application Support/Lockdown` or `%APPDATA%\Lockdown`: `settings.json`, `agent.log` (`LOCKDOWN_LOG=debug` for more) and `streamdeck.json`. The token is in the Keychain or Credential Manager under "Lockdown".
+
+The agent also builds and runs on Linux for development, without a tray or sound and with the token in a file. That's how it was tried against a real hub: a webhook from "Grafana" (curl), the agent on a virtual display, and acks through the Stream Deck socket.

@@ -1,0 +1,160 @@
+// CODE RED (Level 5).
+import { Palette, Btn, HazardTape, Field } from "parts.slint";
+
+// Full screen on every monitor. The screen goes dark red inside a thick
+// red frame; the alarm sits on a red band across the middle, edged with
+// red-and-black hazard tape. Where the OS can't make the window
+// see-through, the dark part is solid. The red is fixed, not themed (P33).
+export component Takeover inherits Window {
+    in property <string> heading;
+    in property <string> detail;
+    in property <bool> drill;
+    in property <string> error;
+    in-out property <string> note;
+    in property <bool> reduced-motion;
+    callback understood(string);
+    title: "CODE RED";
+    no-frame: true;
+    always-on-top: true;
+    // Two quick flashes, then a pause, like the hub page's strobe.
+    property <float> phase: reduced-motion ? 0.5 : mod(animation-tick() / 1ms, 1600) / 1600;
+    property <bool> flash: phase < 0.08 || (phase > 0.16 && phase < 0.24);
+    property <color> red: flash ? #ff2a36 : #e3101e;
+    property <length> tape-shift: reduced-motion ? 0px : mod(animation-tick() / 1ms, 1200) / 1200 * 48px;
+    property <length> rim: 26px;
+    background: #1a0204e0;
+
+    // Faint scanlines over the dark part.
+    for i in 400: Rectangle {
+        y: i * 4px;
+        height: 1px;
+        background: #ff20300c;
+    }
+
+    // The frame.
+    Rectangle { y: 0; height: root.rim; background: root.red; }
+    Rectangle { y: parent.height - root.rim; height: root.rim; background: root.red; }
+    Rectangle { x: 0; width: root.rim; background: root.red; }
+    Rectangle { x: parent.width - root.rim; width: root.rim; background: root.red; }
+
+    VerticalLayout {
+        padding: root.rim;
+        // Title, red on dark.
+        VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 6px;
+            if root.drill: HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: drill-text.preferred-width + 28px;
+                    height: 36px;
+                    background: Palette.drill;
+                    drill-text := Text {
+                        text: "THIS IS A DRILL";
+                        color: #111;
+                        font-size: 18px;
+                        font-weight: 900;
+                        letter-spacing: 4px;
+                    }
+                }
+            }
+            Text {
+                text: "LOCKDOWN · THREAT LEVEL ALERT";
+                color: root.red;
+                font-size: 52px;
+                font-weight: 900;
+                letter-spacing: 3px;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: "CODE RED";
+                color: root.red;
+                font-size: 64px;
+                font-weight: 900;
+                letter-spacing: 6px;
+                horizontal-alignment: center;
+            }
+        }
+        // The band.
+        VerticalLayout {
+            vertical-stretch: 0;
+            HazardTape {
+                height: 18px;
+                stripe: #120203;
+                base: root.red;
+                offset: root.tape-shift;
+            }
+            Rectangle {
+                vertical-stretch: 0;
+                background: root.red;
+                VerticalLayout {
+                    padding-top: 44px;
+                    padding-bottom: 44px;
+                    padding-left: 60px;
+                    padding-right: 60px;
+                    spacing: 22px;
+                    Text {
+                        text: root.heading;
+                        color: #170203;
+                        font-size: 36px;
+                        font-weight: 800;
+                        letter-spacing: 3px;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: root.detail;
+                        color: #4a0208;
+                        font-size: 24px;
+                        font-italic: true;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+            HazardTape {
+                height: 18px;
+                stripe: #120203;
+                base: root.red;
+                offset: -root.tape-shift;
+            }
+        }
+        // The answer, outlined in red on dark.
+        VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    width: 420px;
+                    spacing: 14px;
+                    Field {
+                        text <=> root.note;
+                        placeholder: "Note (optional)";
+                        fg: #ff5a63;
+                        edge: #e3101e80;
+                        accepted => { root.understood(root.note); }
+                    }
+                    if root.error != "": Text {
+                        text: root.error;
+                        color: #ff5a63;
+                        font-size: 15px;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                    Btn {
+                        text: "I understand.";
+                        size: 26px;
+                        fg: #ff3b46;
+                        bg: #120203;
+                        edge: root.red;
+                        height: 64px;
+                        clicked => { root.understood(root.note); }
+                    }
+                }
+            }
+        }
+    }
+}

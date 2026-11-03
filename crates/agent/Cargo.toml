@@ -1,0 +1,50 @@
+[package]
+name = "lockdown-agent"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Lockdown desktop agent for macOS and Windows: alerts, CODE RED, tray list"
+
+[features]
+# https:// and wss:// hub addresses. The hub is normally plain http on the
+# LAN and the tailnet (WireGuard encrypts it), so this can be turned off.
+default = ["tls"]
+tls = ["tokio-tungstenite/rustls-tls-webpki-roots", "ureq/rustls"]
+
+[[bin]]
+name = "lockdown-agent"
+path = "src/main.rs"
+
+[dependencies]
+lockdown-protocol = { path = "../protocol" }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+anyhow = "1"
+base64 = "0.22"
+sha2 = "0.10"
+rand = "0.8"
+url = "2"
+tokio = { version = "1", features = ["rt", "net", "time", "sync", "macros"] }
+tokio-tungstenite = { version = "0.24", default-features = false, features = ["connect", "handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+ureq = { version = "3", default-features = false, features = ["json"] }
+slint = { version = "1.18", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "unstable-winit-030", "raw-window-handle-06"] }
+raw-window-handle = "0.6"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tray-icon = { version = "0.26", default-features = false }
+keyring = "4"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_SystemInformation", "Win32_System_StationsAndDesktops", "Win32_Media_Audio", "Win32_Graphics_Gdi"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
+[build-dependencies]
+slint-build = "1.18"

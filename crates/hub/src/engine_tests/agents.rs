@@ -89,7 +89,9 @@ async fn an_ack_on_the_computer_counts_for_its_person() {
     let ack = ev.iter().find(|e| e.action == "ack").unwrap();
     assert_eq!(ack.device_id.as_deref(), Some("dylans_mac"));
     let list = w.engine.agent_alarms("dylan").await.unwrap();
-    assert!(list.iter().any(|a| a.id == id && a.acked_by_me));
+    assert!(list
+        .iter()
+        .any(|a| a.id == id && a.acked_by_me && a.my_ack_at.is_some()));
     // Sam's computer would show it too (D25), not acked by Sam.
     let sams = w.engine.agent_alarms("sam").await.unwrap();
     assert!(sams.iter().any(|a| a.id == id && !a.acked_by_me));
