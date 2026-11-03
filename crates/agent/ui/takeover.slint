@@ -16,11 +16,22 @@ export component Takeover inherits Window {
     title: "CODE RED";
     no-frame: true;
     always-on-top: true;
-    // Two quick flashes, then a pause, like the hub page's strobe.
-    property <float> phase: reduced-motion ? 0.5 : mod(animation-tick() / 1ms, 1600) / 1600;
-    property <bool> flash: phase < 0.08 || (phase > 0.16 && phase < 0.24);
-    property <color> red: flash ? #ff2a36 : #e3101e;
-    property <length> tape-shift: reduced-motion ? 0px : mod(animation-tick() / 1ms, 1200) / 1200 * 48px;
+    // In step with the siren (sound.rs): one whoop per beat, a quick rise
+    // then a long fall. The red brightens as it rises and dims as it falls,
+    // and the tape moves one stripe per whoop. The beat starts when the
+    // window opens, which is when the sound starts.
+    in property <duration> beat: 859ms;
+    property <duration> origin;
+    init => { root.origin = animation-tick(); }
+    property <float> beat-ms: root.beat / 1ms;
+    property <float> since: (animation-tick() - root.origin) / 1ms;
+    property <float> phase: mod(root.since, root.beat-ms) / root.beat-ms;
+    property <float> rise: 0.23;
+    property <float> fall: 1 - (root.phase - root.rise) / (1 - root.rise);
+    property <float> level: reduced-motion ? 0.5
+        : root.phase < root.rise ? root.phase / root.rise : root.fall * root.fall;
+    property <color> red: rgb(150 + 105 * root.level, 8 + 34 * root.level, 20 + 34 * root.level);
+    property <length> tape-shift: reduced-motion ? 0px : root.phase * 48px;
     property <length> rim: 26px;
     // Nearly opaque: the desktop behind shows only faintly.
     background: #0c0102f5;

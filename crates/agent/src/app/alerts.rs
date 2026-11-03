@@ -265,6 +265,7 @@ fn takeover(a: &AgentAlarm, m: &Monitor) -> Takeover {
         .into(),
     );
     t.set_drill(a.is_drill);
+    t.set_beat(crate::sound::BEAT.as_millis() as i64);
     let id = a.id;
     t.on_understood(move |note| {
         let note = note.to_string();

@@ -17,7 +17,7 @@ The desktop agents don't run in CI (D43). The budget is checked by hand: leave t
 - **The hub pushes; the agent never polls it.** If the hub is down, it retries with growing gaps of up to 60 s.
 - **One check every 30 s** reads idle time and the lock state together, with cheap system calls (P37). The same tick notices sleep: when far more wall-clock time has passed than the tick, the computer slept, and the agent reconnects at once and catches up instead of waiting for the dead connection to time out.
 - **Presence is sent only when it changes.**
-- **Audio device opened only while an alarm is sounding.** The CODE RED sound is synthesised into two WAVs in memory (no asset files) and played with `NSSound` or `PlaySound`.
+- **Audio device opened only while an alarm is sounding.** The CODE RED sound is two short WAVs built into the binary (about 380 KB) and played with `NSSound` or `PlaySound`.
 - **The frame is four thin windows per monitor**, not one transparent full-screen window, so it costs kilobytes rather than a screen-sized buffer.
 
 ## What it shows
@@ -30,7 +30,7 @@ The desktop agents don't run in CI (D43). The budget is checked by hand: leave t
 
 ![CODE RED on the desktop](images/agent-code-red.png)
 
-**CODE RED (D54)** takes its look from the reference Dylan gave: the screen goes dark red inside a thick red frame, "LOCKDOWN · THREAT LEVEL ALERT / CODE RED" in red at the top, the alarm on a full-width red band across the middle edged with moving red-and-black hazard tape, and an outlined **"I understand."** below. Faint scanlines run over the dark part; the frame and band strobe like the hub page's (two quick flashes, then a pause). Where the OS can draw the window see-through, the desktop shows only faintly through the dark part; otherwise it's solid. On Windows it covers the taskbar too. The sound is staged rather than a buzzer: a 4 s opening (three timpani strokes and a swelling D minor chord), then a slow 4 s loop that alternates two brass-like chords, D minor and B♭ major, every 2 s over a low D drone, each with a soft drum stroke. It peaks at about a quarter of full volume. `LOCKDOWN_SOUND_OUT=<dir> cargo test -p lockdown-agent --no-default-features -- --ignored write_sound` writes it out as WAVs to listen to. A drill adds a yellow "THIS IS A DRILL" stamp.
+**CODE RED (D54)** takes its look from the reference Dylan gave: the screen goes dark red inside a thick red frame, "LOCKDOWN · THREAT LEVEL ALERT / CODE RED" in red at the top, the alarm on a full-width red band across the middle edged with moving red-and-black hazard tape, and an outlined **"I understand."** below. Faint scanlines run over the dark part; the frame and band pulse in time with the siren. Where the OS can draw the window see-through, the desktop shows only faintly through the dark part; otherwise it's solid. On Windows it covers the taskbar too. The sound is a slow sci-fi siren (public domain, from Owlish Media's Sound Effects Pack; see `crates/agent/assets/README.md`): it fades in over four whoops, then loops, one whoop (a quick rise, then a long fall) every 0.86 s. The takeover moves to the same beat: its reds brighten as each whoop rises and dim as it falls, and the hazard tape moves one stripe per whoop. A drill adds a yellow "THIS IS A DRILL" stamp.
 
 It opens for every Level 5 alarm this person hasn't acked, straight from the alarm list, so it's back at once after a restart or reconnect (P38). Alt+F4 doesn't close it; acking does. Someone else's ack doesn't close yours (D18).
 
