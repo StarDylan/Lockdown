@@ -25,23 +25,59 @@ impl<C: ComponentHandle> std::ops::Deref for Shown<C> {
     }
 }
 
-/// Shows a window at `[x, y, width, height]` (physical pixels), then gives
-/// it its level and behaviour once the OS window exists.
-pub fn show<C: ComponentHandle + 'static>(c: &C, kind: Kind, rect: Option<[i32; 4]>) {
-    show_then(c, kind, rect, |_| {});
+/// Where a window goes: `[x, y, width, height]` in physical pixels, on a
+/// monitor with this scale factor.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Place {
+    pub rect: [i32; 4],
+    pub scale: f64,
+}
+
+impl Place {
+    /// macOS lays screens out in points and winit converts physical pixels
+    /// with the scale of the screen the window is on now, so a Retina
+    /// laptop beside a plain monitor would misplace windows. Points are the
+    /// same on every screen there; Windows is physical pixels throughout.
+    fn to_slint(self) -> (slint::WindowPosition, slint::WindowSize) {
+        let [x, y, w, h] = self.rect;
+        let (w, h) = (w.max(1), h.max(1));
+        if cfg!(target_os = "macos") {
+            let s = self.scale as f32;
+            (
+                slint::LogicalPosition::new(x as f32 / s, y as f32 / s).into(),
+                slint::LogicalSize::new(w as f32 / s, h as f32 / s).into(),
+            )
+        } else {
+            (
+                slint::PhysicalPosition::new(x, y).into(),
+                slint::PhysicalSize::new(w as u32, h as u32).into(),
+            )
+        }
+    }
+}
+
+/// Moves a window that's already showing.
+pub fn move_to(w: &slint::Window, p: Place) {
+    let (pos, size) = p.to_slint();
+    w.set_position(pos);
+    w.set_size(size);
+}
+
+/// Shows a window at `place`, then gives it its level and behaviour once
+/// the OS window exists.
+pub fn show<C: ComponentHandle + 'static>(c: &C, kind: Kind, place: Option<Place>) {
+    show_then(c, kind, place, |_| {});
 }
 
 /// Like `show`, then runs `then` with the OS window.
 pub fn show_then<C: ComponentHandle + 'static>(
     c: &C,
     kind: Kind,
-    rect: Option<[i32; 4]>,
+    place: Option<Place>,
     then: impl FnOnce(&Window) + 'static,
 ) {
-    if let Some([x, y, w, h]) = rect {
-        c.window().set_position(slint::PhysicalPosition::new(x, y));
-        c.window()
-            .set_size(slint::PhysicalSize::new(w.max(1) as u32, h.max(1) as u32));
+    if let Some(p) = place {
+        move_to(c.window(), p);
     }
     if matches!(kind, Kind::Takeover | Kind::Edge | Kind::Bar) {
         // Alt+F4 doesn't get rid of CODE RED or the frame; acking does.

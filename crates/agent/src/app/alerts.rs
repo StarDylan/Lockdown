@@ -14,6 +14,7 @@ use std::time::Duration;
 
 /// Toasts go away on their own, like the system's.
 const TOAST_FOR: Duration = Duration::from_secs(15);
+const RAISE_EVERY: Duration = Duration::from_secs(3);
 
 struct ToastWin {
     id: i64,
@@ -30,6 +31,9 @@ pub struct Alerts {
     hidden: HashSet<i64>,
     takeover: Option<(i64, Vec<Monitor>, Vec<Shown<Takeover>>)>,
     errors: HashMap<i64, String>,
+    /// Windows: puts CODE RED back over the taskbar every few seconds,
+    /// since clicking the taskbar brings it in front.
+    raise: Option<slint::Timer>,
 }
 
 impl Alerts {
@@ -69,10 +73,17 @@ impl Alerts {
         v
     }
 
+    fn raise_takeover(&self) {
+        for w in self.takeover.iter().flat_map(|t| &t.2) {
+            ui::with_os_window(&**w, platform::raise);
+        }
+    }
+
     pub fn close_all(&mut self) {
         self.toasts.clear();
         self.popups.clear();
         self.takeover = None;
+        self.raise = None;
     }
 
     pub fn render(&mut self, alarms: &[AgentAlarm], alerted: &HashSet<i64>, mons: &[Monitor]) {
@@ -109,7 +120,7 @@ impl Alerts {
                     primary.x + (primary.w - w) / 2 + off,
                     primary.y + (primary.h - h) / 3 + off,
                 ];
-                ui::show(&p, Kind::Alert, Some([at[0], at[1], w, h]));
+                ui::show(&p, Kind::Alert, Some(primary.place([at[0], at[1], w, h])));
                 self.popups.push((a.id, Shown(p)));
             }
         }
@@ -134,6 +145,7 @@ impl Alerts {
                 if self.takeover.take().is_some() {
                     platform::sound_stop();
                 }
+                self.raise = None;
             }
             Some(a) => {
                 let fresh = self
@@ -147,6 +159,13 @@ impl Alerts {
                         mons.iter().map(|m| Shown(takeover(a, m))).collect(),
                     ));
                     platform::sound_start();
+                }
+                if cfg!(windows) && self.raise.is_none() {
+                    let t = slint::Timer::default();
+                    t.start(slint::TimerMode::Repeated, RAISE_EVERY, || {
+                        with_app(|a| a.alerts.raise_takeover())
+                    });
+                    self.raise = Some(t);
                 }
                 let e = self.errors.get(&a.id).cloned().unwrap_or_default();
                 for w in self.takeover.iter().flat_map(|t| &t.2) {
@@ -197,15 +216,15 @@ fn place_toast(win: &Toast, m: &Monitor, i: usize) {
     let x = m.x + m.w - w - gap;
     let step = (h + gap) * i as i32;
     let y = if cfg!(target_os = "macos") {
-        m.y + platform::top_inset(m.scale) + gap + step
+        m.y + platform::top_inset(m) + gap + step
     } else {
         m.y + m.h - m.px(56.0) - h - step
     };
+    let place = m.place([x, y, w, h]);
     if win.window().is_visible() {
-        win.window()
-            .set_position(slint::PhysicalPosition::new(x, y));
+        ui::move_to(win.window(), place);
     } else {
-        ui::show(win, Kind::Alert, Some([x, y, w, h]));
+        ui::show(win, Kind::Alert, Some(place));
     }
 }
 
@@ -256,6 +275,6 @@ fn takeover(a: &AgentAlarm, m: &Monitor) -> Takeover {
             }
         })
     });
-    ui::show(&t, Kind::Takeover, Some([m.x, m.y, m.w, m.h]));
+    ui::show(&t, Kind::Takeover, Some(m.place([m.x, m.y, m.w, m.h])));
     t
 }

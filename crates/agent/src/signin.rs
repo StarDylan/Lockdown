@@ -10,6 +10,7 @@ use rand::RngCore;
 use sha2::{Digest, Sha256};
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// How long the agent waits for the browser to come back.
@@ -61,15 +62,15 @@ pub fn parse_callback(line: &str) -> Option<(String, String)> {
 }
 
 /// Runs the whole flow (blocking; call it from its own thread) and
-/// returns the token the hub issued.
-pub fn sign_in(hub: &str) -> Result<TokenResponse> {
+/// returns the token the hub issued. Setting `cancel` gives up waiting.
+pub fn sign_in(hub: &str, cancel: &AtomicBool) -> Result<TokenResponse> {
     let listener = TcpListener::bind(("127.0.0.1", 0)).context("listen on loopback")?;
     let port = listener.local_addr()?.port();
     let (verifier, challenge) = pkce();
     let state = random(16);
     crate::platform::open_url(&link_url(hub, port, &state, &challenge)?);
 
-    let (code, got_state) = wait_for_browser(&listener)?;
+    let (code, got_state) = wait_for_browser(&listener, cancel)?;
     if got_state != state {
         bail!("the browser came back from a different sign-in; press Sign in again");
     }
@@ -81,10 +82,13 @@ pub fn sign_in(hub: &str) -> Result<TokenResponse> {
     Ok(t)
 }
 
-fn wait_for_browser(listener: &TcpListener) -> Result<(String, String)> {
+fn wait_for_browser(listener: &TcpListener, cancel: &AtomicBool) -> Result<(String, String)> {
     listener.set_nonblocking(true)?;
     let until = Instant::now() + WAIT;
     while Instant::now() < until {
+        if cancel.load(Ordering::Relaxed) {
+            bail!("cancelled");
+        }
         match listener.accept() {
             Ok((stream, _)) => {
                 if let Some(got) = answer(stream) {

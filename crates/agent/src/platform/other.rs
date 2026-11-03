@@ -15,7 +15,7 @@ pub fn open_url_os(url: &str) -> std::io::Result<()> {
 }
 
 /// Space reserved at the top of each screen by the system (none here).
-pub fn top_inset(_scale: f64) -> i32 {
+pub fn top_inset(_m: &crate::app::Monitor) -> i32 {
     0
 }
 
@@ -24,6 +24,9 @@ pub fn appbar_add(_w: &Window, rect: [i32; 4]) -> [i32; 4] {
 }
 
 pub fn appbar_remove(_w: &Window) {}
+
+/// Only Windows' taskbar climbs over always-on-top windows.
+pub fn raise(_w: &Window) {}
 
 pub fn sound_start() {}
 

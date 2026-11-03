@@ -4,17 +4,20 @@
 use super::{with_app, App};
 use crate::net::{Cmd, Status};
 use crate::platform::Kind;
-use crate::settings::{self, Settings};
+use crate::settings;
 use crate::ui::{self, SettingsWindow, Sheet};
-use crate::{fmt, signin};
+use crate::{fmt, signin, token};
 use lockdown_protocol::{AgentAlarm, TokenResponse};
 use slint::{CloseRequestResponse, ComponentHandle};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 #[derive(Default)]
 pub struct Sheets {
     sheet: Option<(i64, Sheet)>,
     settings: Option<SettingsWindow>,
-    busy: bool,
+    /// While waiting for the browser: set to cancel that sign-in.
+    signing_in: Option<Arc<AtomicBool>>,
     sign_in_error: Option<String>,
 }
 
@@ -39,7 +42,7 @@ impl Sheets {
     }
 
     /// Keeps open windows in step with the alarm list and the connection.
-    pub fn refresh(&mut self, alarms: &[AgentAlarm], status: &str, s: &Settings, linked: bool) {
+    pub fn refresh(&mut self, alarms: &[AgentAlarm], status: &str, signed_in: bool) {
         if let Some((id, sheet)) = &self.sheet {
             match alarms.iter().find(|a| a.id == *id) {
                 Some(a) => fill_sheet(sheet, a),
@@ -48,15 +51,13 @@ impl Sheets {
             }
         }
         if let Some(w) = &self.settings {
-            let signed_in = linked && s.device_id.is_some() && settings::load_token().is_some();
             w.set_signed_in(signed_in);
-            w.set_busy(self.busy);
-            w.set_status(
-                self.sign_in_error
-                    .clone()
-                    .unwrap_or_else(|| status.to_string())
-                    .into(),
-            );
+            w.set_busy(self.signing_in.is_some());
+            let waiting = self.signing_in.is_some().then(|| {
+                "Waiting for the browser: sign in there and confirm this computer.".to_string()
+            });
+            let line = waiting.or_else(|| self.sign_in_error.clone());
+            w.set_status(line.unwrap_or_else(|| status.to_string()).into());
         }
     }
 }
@@ -161,17 +162,17 @@ impl App {
             self.sheets.sign_in_error = Some(format!("Couldn't save: {e:#}"));
         }
         if moved {
-            let t = settings::load_token().map(|t| (hub, t));
+            let t = self.token.clone().map(|t| (hub, t));
             let _ = self.net.send(Cmd::Connect(t));
         }
         self.close_settings();
         self.changed();
     }
 
+    /// Opens the hub's link page in the browser and waits for it in the
+    /// background. Pressing Sign in again (say the tab was closed) drops
+    /// the old attempt and opens the page afresh.
     fn sign_in(&mut self, hub: String) {
-        if self.sheets.busy {
-            return;
-        }
         if url::Url::parse(&hub).is_err() {
             self.sheets.sign_in_error = Some(
                 "Type the hub's address first, e.g. http://lockdown.example.ts.net:8080".into(),
@@ -179,30 +180,54 @@ impl App {
             self.changed();
             return;
         }
-        self.sheets.busy = true;
+        if let Some(old) = self.sheets.signing_in.take() {
+            old.store(true, Ordering::Relaxed);
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.sheets.signing_in = Some(cancel.clone());
         self.sheets.sign_in_error = None;
         self.settings.hub_url = hub.clone();
         let _ = self.settings.save();
         std::thread::spawn(move || {
-            let r = signin::sign_in(&hub).map_err(|e| format!("{e:#}"));
-            let _ =
-                slint::invoke_from_event_loop(move || with_app(move |app| app.signed_in(hub, r)));
+            let r = signin::sign_in(&hub, &cancel).map_err(|e| format!("{e:#}"));
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(move |app| app.signed_in(hub, &cancel, r))
+            });
         });
         self.changed();
     }
 
-    fn signed_in(&mut self, hub: String, r: Result<TokenResponse, String>) {
-        self.sheets.busy = false;
+    fn signed_in(
+        &mut self,
+        hub: String,
+        attempt: &Arc<AtomicBool>,
+        r: Result<TokenResponse, String>,
+    ) {
+        // A newer attempt replaced this one.
+        if !self
+            .sheets
+            .signing_in
+            .as_ref()
+            .is_some_and(|a| Arc::ptr_eq(a, attempt))
+        {
+            return;
+        }
+        self.sheets.signing_in = None;
         match r.and_then(|t| {
-            settings::save_token(&t.token)
+            token::save(&t.token)
                 .map(|_| t)
                 .map_err(|e| format!("{e:#}"))
         }) {
             Ok(t) => {
+                self.token = Some(t.token.clone());
                 self.settings.device_id = Some(t.device_id);
                 let _ = self.settings.save();
                 let _ = self.net.send(Cmd::Connect(Some((hub, t.token))));
                 self.status = Status::Connecting;
+                // Back from the browser: show that it worked.
+                if let Some(w) = &self.sheets.settings {
+                    crate::ui::with_os_window(w, |w| crate::platform::decorate(w, Kind::Sheet));
+                }
             }
             Err(e) => self.sheets.sign_in_error = Some(e),
         }
@@ -212,7 +237,8 @@ impl App {
     /// Forgets the token here. Revoking it on the hub is in the hub page's
     /// Settings › Desktop computers.
     fn sign_out(&mut self) {
-        settings::forget_token();
+        token::forget();
+        self.token = None;
         self.settings.device_id = None;
         let _ = self.settings.save();
         let _ = self.net.send(Cmd::Connect(None));

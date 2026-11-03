@@ -6,20 +6,26 @@ use std::sync::OnceLock;
 
 const RATE: u32 = 22_050;
 
-/// One second of a two-tone siren (880 Hz then 660 Hz), 16-bit mono WAV,
-/// played in a loop.
+/// Peak loudness, out of 1. Quieter than a system alert at full volume.
+const VOLUME: f32 = 0.22;
+/// Fade in and out of each tone. Long enough to soften the edges.
+const FADE: usize = RATE as usize / 25;
+
+/// One second of a gentle two-tone siren (A4 then F#4, softened edges),
+/// 16-bit mono WAV, played in a loop.
 pub fn siren() -> &'static [u8] {
     static WAV: OnceLock<Vec<u8>> = OnceLock::new();
     WAV.get_or_init(|| {
         let half = RATE as usize / 2;
         let samples: Vec<i16> = (0..RATE as usize)
             .map(|i| {
-                let f = if i < half { 880.0 } else { 660.0 };
+                let f = if i < half { 440.0 } else { 370.0 };
                 let t = i as f32 / RATE as f32;
-                // Short fades at each tone change avoid clicks.
                 let k = i % half;
-                let fade = (k.min(half - k) as f32 / 220.0).min(1.0);
-                let v = (t * f * std::f32::consts::TAU).sin() * 0.45 * fade;
+                // A smooth (raised-cosine) fade at each tone change.
+                let edge = (k.min(half - 1 - k) as f32 / FADE as f32).min(1.0);
+                let fade = 0.5 - 0.5 * (edge * std::f32::consts::PI).cos();
+                let v = (t * f * std::f32::consts::TAU).sin() * VOLUME * fade;
                 (v * i16::MAX as f32) as i16
             })
             .collect();
@@ -56,5 +62,19 @@ mod tests {
         assert_eq!(&w[..4], b"RIFF");
         assert_eq!(&w[8..12], b"WAVE");
         assert_eq!(w.len(), 44 + 2 * super::RATE as usize);
+    }
+
+    #[test]
+    fn siren_is_soft_and_starts_silent() {
+        let w = super::siren();
+        let s: Vec<i16> = w[44..]
+            .chunks(2)
+            .map(|b| i16::from_le_bytes([b[0], b[1]]))
+            .collect();
+        let peak = s.iter().map(|v| v.unsigned_abs()).max().unwrap();
+        assert!(peak <= (0.23 * i16::MAX as f32) as u16, "{peak}");
+        // Silent at the loop point and the tone change: no clicks.
+        assert_eq!(s[0], 0);
+        assert!(s[s.len() / 2].unsigned_abs() < 50);
     }
 }

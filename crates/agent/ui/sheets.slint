@@ -124,7 +124,7 @@ export component SettingsWindow inherits Window {
             alignment: start;
             spacing: 10px;
             if !root.signed-in: Btn {
-                text: root.busy ? "Waiting for the browser…" : "Sign in";
+                text: root.busy ? "Open the page again" : "Sign in";
                 primary: true;
                 clicked => { root.sign-in(root.hub-url); }
             }

@@ -38,13 +38,15 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 tray-icon = { version = "0.26", default-features = false }
-keyring = "4"
+keyring-core = "1"
 
 [target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = "1"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_SystemInformation", "Win32_System_StationsAndDesktops", "Win32_Media_Audio", "Win32_Graphics_Gdi"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
 
 [build-dependencies]
 slint-build = "1.18"
