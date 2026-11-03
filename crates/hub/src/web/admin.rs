@@ -1,137 +1,15 @@
-//! Routes (steps from Grafana, plus the hub's raise and ack-timeout
-//! settings), Settings (connections, test alarms, sync) and the audit log.
+//! Settings (connections, test alarms, sync) and the audit log.
 
 use super::{render, Layout, St, User, WebResult};
 use crate::db;
 use crate::engine::Actor;
 use crate::maintenance;
-use crate::time::{date_time, format_duration};
+use crate::time::date_time;
 use askama::Template;
 use axum::extract::{Form, State};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use lockdown_protocol::Level;
-use serde_json::json;
-use std::collections::HashMap;
 use std::sync::atomic::Ordering;
-use std::time::Duration;
-
-pub struct StepRow {
-    pub n: usize,
-    pub when: String,
-    pub chain: String,
-    pub repeat: String,
-    /// Mute and active timings from Grafana, e.g. "muted: nights".
-    pub quiet: String,
-    pub raise: String,
-}
-
-pub struct RouteRow {
-    pub name: String,
-    pub steps: Vec<StepRow>,
-    pub ack_timeout: String,
-}
-
-#[derive(Template)]
-#[template(path = "routes.html")]
-struct RoutesPage {
-    l: Layout,
-    routes: Vec<RouteRow>,
-    from_grafana: bool,
-    levels: Vec<(String, String)>,
-    saved: bool,
-}
-
-fn dur(ms: i64) -> String {
-    format_duration(Duration::from_millis(ms.max(0) as u64))
-}
-
-async fn routes_page(s: &super::AppState, u: &User, saved: bool) -> WebResult<Html<String>> {
-    let list = s.engine.routes_list();
-    let from_grafana = list.iter().any(|r| r.from_grafana);
-    let mut routes = vec![];
-    for r in list {
-        let set = db::route_settings(&s.engine.db, &r.def.name).await?;
-        let mut steps = vec![];
-        for (i, st) in r.def.steps.iter().enumerate() {
-            steps.push(StepRow {
-                n: i + 1,
-                when: if st.delay == 0 {
-                    "right away".into()
-                } else {
-                    format!("after {}", dur(st.delay))
-                },
-                chain: s.engine.chain_name(&st.chain_slug).await,
-                repeat: dur(st.repeat),
-                quiet: quiet_text(&st.quiet),
-                raise: set
-                    .raises
-                    .get(&(i + 1))
-                    .map(|l| l.to_string())
-                    .unwrap_or_default(),
-            });
-        }
-        routes.push(RouteRow {
-            name: r.def.name,
-            steps,
-            ack_timeout: set
-                .ack_timeout_minutes
-                .map(|m| m.to_string())
-                .unwrap_or_default(),
-        });
-    }
-    Ok(render(&RoutesPage {
-        l: u.page("routes", "Routes"),
-        routes,
-        from_grafana,
-        levels: Level::ALL
-            .iter()
-            .map(|l| (l.number().to_string(), l.to_string()))
-            .collect(),
-        saved,
-    }))
-}
-
-pub async fn routes(State(s): St, u: User) -> WebResult<Html<String>> {
-    routes_page(&s, &u, false).await
-}
-
-/// Form fields: `timeout:<route>` (minutes) and `raise:<route>:<step>` (level).
-pub async fn save_routes(
-    State(s): St,
-    u: User,
-    Form(raw): Form<Vec<(String, String)>>,
-) -> WebResult<Html<String>> {
-    u.require_admin()?;
-    let mut timeouts: HashMap<String, Option<i64>> = HashMap::new();
-    let mut raises: HashMap<String, HashMap<usize, u8>> = HashMap::new();
-    for (k, v) in &raw {
-        if let Some(route) = k.strip_prefix("timeout:") {
-            timeouts.insert(route.into(), v.trim().parse().ok().filter(|m: &i64| *m > 0));
-        } else if let Some(rest) = k.strip_prefix("raise:") {
-            let Some((route, step)) = rest.rsplit_once(':') else {
-                continue;
-            };
-            let entry = raises.entry(route.into()).or_default();
-            if let (Ok(step), Ok(level)) = (step.parse(), v.parse::<u8>()) {
-                entry.insert(step, level.min(5));
-            }
-        }
-    }
-    for (route, timeout) in &timeouts {
-        let r = raises.remove(route).unwrap_or_default();
-        db::save_route_settings(&s.engine.db, route, *timeout, &r).await?;
-        db::audit(
-            &s.engine.db,
-            s.engine.clock.now(),
-            Some(&u.person.id),
-            "route",
-            route,
-            &json!({ "ack_timeout_minutes": timeout, "raises": r }),
-        )
-        .await?;
-    }
-    routes_page(&s, &u, true).await
-}
 
 #[derive(Template)]
 #[template(path = "settings.html")]
@@ -145,7 +23,8 @@ struct SettingsPage {
     grafana_ok: bool,
     hub_url: String,
     public_url: String,
-    routes: Vec<String>,
+    /// (slug, name) of every escalation policy, for drills.
+    policies: Vec<(String, String)>,
     levels: Vec<(String, String)>,
     version: &'static str,
     computers: Vec<super::devices::ComputerView>,
@@ -196,14 +75,14 @@ pub async fn settings(State(s): St, u: User) -> WebResult<Html<String>> {
         grafana_ok,
         hub_url: s.sync.hub_url.clone(),
         public_url: s.public_url.clone(),
-        routes: s
-            .engine
-            .routes_list()
+        policies: db::policies(&s.engine.db)
+            .await?
             .into_iter()
-            .map(|r| r.def.name)
+            .map(|p| (p.slug, p.name))
             .collect(),
         levels: Level::ALL
             .iter()
+            .rev()
             .map(|l| (l.label().to_string(), l.to_string()))
             .collect(),
         version: env!("CARGO_PKG_VERSION"),
@@ -215,16 +94,16 @@ pub async fn settings(State(s): St, u: User) -> WebResult<Html<String>> {
 #[derive(serde::Deserialize)]
 pub struct DrillForm {
     level: String,
-    route: String,
+    policy: String,
 }
 
 pub async fn drill(State(s): St, u: User, Form(f): Form<DrillForm>) -> WebResult<Response> {
-    let level: Level = f.level.parse().unwrap_or(Level::Notice);
+    let level: Level = f.level.parse().unwrap_or(Level::Low);
     let id = s
         .engine
         .drill(
             level,
-            Some(&f.route),
+            Some(&f.policy),
             &Actor::person(&u.person.id, "hub page"),
         )
         .await?;
@@ -234,8 +113,7 @@ pub async fn drill(State(s): St, u: User, Form(f): Form<DrillForm>) -> WebResult
 pub async fn sync_now(State(s): St, u: User) -> WebResult<Response> {
     u.require_admin()?;
     let r = async {
-        s.sync.sync_chains().await?;
-        s.sync.refresh_routes().await?;
+        s.sync.sync_contact_point().await?;
         s.sync.reconcile().await
     }
     .await;
@@ -276,16 +154,4 @@ pub async fn audit(State(s): St, u: User) -> WebResult<Html<String>> {
         l: u.page("settings", "Audit log"),
         rows,
     }))
-}
-
-/// "muted: nights · only during: office", or empty.
-fn quiet_text(q: &crate::quiet::StepQuiet) -> String {
-    let mut parts = vec![];
-    if !q.mute.is_empty() {
-        parts.push(format!("muted: {}", q.mute.join(", ")));
-    }
-    if !q.active.is_empty() {
-        parts.push(format!("only during: {}", q.active.join(", ")));
-    }
-    parts.join(" · ")
 }

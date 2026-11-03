@@ -6,7 +6,9 @@
 :root {
   --bg: #f4f3f0; --panel: #fff; --fg: #17181a; --muted: #6b6e75; --line: #e2e0db; --edge: #c9c6bf;
   --link: #1f5fbf; --ok: #1f7a45; --warn: #9a6400; --error: #b42318; --stripe: #1b1b1b;
-  --l1: #8a8a8a; --l2: #2f6fae; --l3: #a86f00; --l4: #c4520c; --l5: #c41c1c;
+  /* Levels (D55): P3 blue, P2 amber, P1 orange, E red. Stored 1 … 4. */
+  --l1: #2f6fae; --l2: #a86f00; --l3: #c4520c; --l4: #c41c1c;
+  --go: #1f7a45; --go-fg: #fff;
   --display: system-ui, -apple-system, "Segoe UI", sans-serif;
   --body: system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -16,13 +18,13 @@
   :root:not([data-theme="light"]) {
     --bg: #111214; --panel: #17181b; --fg: #ececec; --muted: #8d919a; --line: #26282d; --edge: #3a3d44;
     --link: #8ab4f8; --ok: #5bc489; --warn: #e2b04a; --error: #ff7a6e; --stripe: #111214;
-    --l2: #7fa9dc; --l3: #e2b04a; --l4: #f0883e; --l5: #ff5c5c; color-scheme: dark;
+    --l1: #7fa9dc; --l2: #e2b04a; --l3: #f0883e; --l4: #ff5c5c; --go: #2f9e5d; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #111214; --panel: #17181b; --fg: #ececec; --muted: #8d919a; --line: #26282d; --edge: #3a3d44;
   --link: #8ab4f8; --ok: #5bc489; --warn: #e2b04a; --error: #ff7a6e; --stripe: #111214;
-  --l2: #7fa9dc; --l3: #e2b04a; --l4: #f0883e; --l5: #ff5c5c; color-scheme: dark;
+  --l1: #7fa9dc; --l2: #e2b04a; --l3: #f0883e; --l4: #ff5c5c; --go: #2f9e5d; color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 var(--body); }
@@ -51,8 +53,18 @@ code { overflow-wrap: anywhere; }
 /* The hazard strip: striped in the level's color while an alarm is
    active; a thin green line once it's resolved or all is clear. */
 .strip { height: 10px; --lv: var(--l1); background: repeating-linear-gradient(-45deg, var(--lv) 0 12px, var(--stripe) 12px 24px); }
-.lvl2 { --lv: var(--l2); } .lvl3 { --lv: var(--l3); } .lvl4 { --lv: var(--l4); } .lvl5 { --lv: var(--l5); }
-.lvl2 .strip { --lv: var(--l2); } .lvl3 .strip { --lv: var(--l3); } .lvl4 .strip { --lv: var(--l4); } .lvl5 .strip { --lv: var(--l5); }
+.lvl1 { --lv: var(--l1); } .lvl2 { --lv: var(--l2); } .lvl3 { --lv: var(--l3); } .lvl4 { --lv: var(--l4); }
+.lvl1 .strip { --lv: var(--l1); } .lvl2 .strip { --lv: var(--l2); } .lvl3 .strip { --lv: var(--l3); } .lvl4 .strip { --lv: var(--l4); }
+
+/* Level badges: a shape per level plus its code, in the level's color.
+   E is a stop sign, P1 a warning triangle, P2 a diamond, P3 a circle. */
+.lvbadge { --lv: var(--l1); display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 2px 8px 2px 5px; border-radius: 999px; border: 1.5px solid var(--lv); color: var(--lv); font: 800 .8rem/1.2 var(--display); letter-spacing: .02em; vertical-align: middle; }
+.lvbadge.lvl2 { --lv: var(--l2); } .lvbadge.lvl3 { --lv: var(--l3); } .lvbadge.lvl4 { --lv: var(--l4); }
+.lvicon { width: 1.1em; height: 1.1em; fill: currentColor; }
+.lvicon .mark { fill: var(--panel); }
+.lvbadge.lvl4 { background: var(--lv); color: #fff; } .lvbadge.lvl4 .lvicon .mark { fill: var(--lv); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .resolved .strip, .clear .strip { height: 3px; background: var(--ok); }
 
 /* Alarms list: a status headline, then rows grouped by what they need. */
@@ -66,13 +78,13 @@ code { overflow-wrap: anywhere; }
 .arow { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); }
 .arow-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 18px; padding: 14px 4px; color: inherit; text-decoration: none; }
 .arow-main:hover .arow-title { text-decoration: underline; text-underline-offset: 3px; }
-.lvnum { flex: none; width: 1.6rem; font: 800 1.9rem/1 var(--display); letter-spacing: -.02em; text-align: center; color: var(--muted); }
-.triggered .lvnum, .waiting .lvnum { color: var(--lv); }
+.arow-main .lvbadge { min-width: 3.4rem; justify-content: center; }
+.arow:not(.triggered) .lvbadge { --lv: var(--muted); background: none; color: var(--muted); }
+.arow:not(.triggered) .lvbadge .lvicon .mark { fill: var(--panel); }
 .arow-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .arow-title { font-weight: 600; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arow-meta { font-size: .85rem; color: var(--muted); }
 .arow-state { flex: none; font-size: .85rem; color: var(--muted); }
-.waiting .arow-state { color: var(--warn); }
 
 /* Drills: a solid yellow stamp, nothing like the hazard strip. */
 /* Drills: black and yellow, the classic "test" colors; readable on red, dark and light. */
@@ -81,10 +93,14 @@ code { overflow-wrap: anywhere; }
 /* One alarm */
 .crumbs { font-size: .85rem; color: var(--muted); margin: 0 0 14px; }
 .crumbs a { color: var(--muted); }
-.hero { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 40px; }
+.hero { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 40px; }
+/* Not overflow: hidden on the card, so the More menu can hang below it. */
+.hero > .strip { border-radius: 9px 9px 0 0; }
+.hero > .hero-actions { border-radius: 0 0 9px 9px; }
 .hero-body { padding: 22px 24px 8px; }
 .eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 6px; font: 700 .8rem/1.2 var(--display); text-transform: uppercase; letter-spacing: .12em; }
 .eyebrow .lv { color: var(--lv, var(--muted)); }
+.eyebrow .lvbadge { font-size: .85rem; letter-spacing: .02em; }
 .eyebrow .state { color: var(--fg); }
 .hero.acknowledged .eyebrow .lv, .hero.held .eyebrow .lv, .hero.resolved .eyebrow .lv { color: var(--muted); }
 .hero.resolved .eyebrow .state { color: var(--ok); }
@@ -92,7 +108,36 @@ code { overflow-wrap: anywhere; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 16px 28px; margin: 0 0 18px; }
 .facts dt { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .facts dd { margin: 3px 0 0; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 24px; border-top: 1px solid var(--line); background: var(--panel); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 16px 24px; border-top: 1px solid var(--line); background: var(--panel); }
+.hero-actions form { margin: 0; }
+/* The main path (D58): one big green button, Ack then All clear. */
+button.go, .button.go { background: var(--go); border-color: var(--go); color: var(--go-fg); font-weight: 800; font-size: 1.1rem; padding: 11px 30px; letter-spacing: .01em; }
+button.go:hover { filter: brightness(1.08); border-color: var(--go); }
+button.secondary { color: var(--muted); }
+.clear-form { display: flex; align-items: center; gap: 8px; }
+.clear-form .reason select { padding: 8px; color: var(--muted); }
+/* Everything else lives under More. */
+.more { position: relative; margin-left: auto; }
+.more > summary { list-style: none; cursor: pointer; padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: .9rem; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::after { content: " ▾"; }
+.more[open] > summary { margin: 0; color: var(--fg); border-color: var(--edge); }
+.more ul { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; list-style: none; margin: 0; padding: 6px 0; min-width: 12rem; background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.more li a { display: block; padding: 8px 16px; color: var(--fg); text-decoration: none; }
+.more li a:hover { background: var(--bg); }
+/* "You acknowledged it. Undo" */
+.flash { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; padding: 10px 16px; border-radius: 8px; background: var(--fg); color: var(--bg); }
+.flash button.link { color: var(--bg); font-weight: 700; text-decoration: underline; }
+/* The alarm's one note (D57): double-click to edit. */
+.note { margin: 0 0 36px; }
+.note-view { white-space: pre-wrap; padding: 12px 14px; border: 1px dashed var(--edge); border-radius: 8px; cursor: text; min-height: 3rem; }
+.note-view:hover { border-color: var(--fg); }
+.note textarea { width: 100%; }
+.note-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.note.js textarea, .note.js .note-actions { display: none; }
+.note.js.editing .note-view { display: none; }
+.note.js.editing textarea, .note.js.editing .note-actions { display: flex; }
+.note:not(.js) .note-view { display: none; }
 .detail { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 56px; align-items: start; }
 .detail-side > * + * { margin-top: 32px; }
 .detail-side details + details { margin-top: 10px; }
@@ -120,8 +165,25 @@ blockquote { margin: 6px 0 0; padding: 2px 0 2px 12px; border-left: 2px solid va
 details.card > summary { font-weight: 600; color: var(--fg); }
 .notice { border-left: 3px solid var(--fg); padding: 6px 12px; background: var(--panel); }
 .tag { font-size: .75rem; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
-.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--l1); }
-.dot.lvl2 { background: var(--l2); } .dot.lvl3 { background: var(--l3); } .dot.lvl4 { background: var(--l4); } .dot.lvl5 { background: var(--l5); }
+/* Escalation and My rules */
+.lead { max-width: 44rem; }
+.plist { list-style: none; padding: 0; margin: 24px 0; border-top: 1px solid var(--line); }
+.plist li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 14px 4px; border-bottom: 1px solid var(--line); }
+.plist li .small { flex-basis: 100%; }
+.layers { list-style: none; padding: 0; margin: 12px 0; counter-reset: layer; }
+.layer { border-left: 3px solid var(--edge); padding: 4px 0 14px 16px; margin-bottom: 14px; }
+.layer-head { display: flex; align-items: baseline; gap: 14px; }
+.layer h3 { margin: 0 0 6px; }
+label.inline { display: block; font-weight: 400; margin-top: 10px; }
+input.num { width: 5rem; }
+fieldset.bare { border: 0; padding: 0; margin: 0; min-width: 0; }
+.rules { border-top: 4px solid var(--lv); }
+.rules-head { display: flex; align-items: center; gap: 12px; }
+.rules-head h2 { margin: 0; }
+.rule-list { list-style: none; padding: 0; margin: 12px 0; }
+.rule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; }
+.rule-when { color: var(--muted); min-width: 12rem; }
+.sticky-actions { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); }
 .actions, .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 10px; }
 .row > .grow { flex: 1 1 16rem; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
@@ -154,7 +216,6 @@ dl.status dt { font-weight: 600; }
 .targets li.row { flex-wrap: nowrap; align-items: center; }
 .targets select { flex: 1 1 8rem; width: 100%; }
 .targets button { flex: none; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
 @media (max-width: 48rem) {
   .detail { grid-template-columns: 1fr; gap: 40px; }
@@ -177,51 +238,7 @@ dl.status dt { font-weight: 600; }
   .arow-main { gap: 14px; }
 }
 
-/* Guide: big numbered steps with lots of air; the values to type look
-   like form fields; "why" lives in drop-downs. */
-.guide { max-width: 40rem; margin: 0 auto; }
-.g-head { margin: 24px 0 72px; }
-.g-head h1 { font-size: 2.8rem; margin: 0 0 12px; }
-.g-lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 20px; }
-.g-open { margin: 0; }
-.g-path { font-family: var(--mono); font-size: .9em; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
-.g-steps { list-style: none; counter-reset: gstep; margin: 0; padding: 0; }
-.g-step { counter-increment: gstep; position: relative; padding: 0 0 80px 72px; }
-.g-step::before { content: counter(gstep); position: absolute; left: 0; top: -6px; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; background: var(--fg); color: var(--bg); font: 800 1.2rem/1 var(--display); }
-.g-step::after { content: ""; position: absolute; left: calc(1.375rem - 1px); top: 3.25rem; bottom: 20px; width: 2px; background: var(--line); }
-.g-step h2 { font-size: 1.6rem; margin: 0 0 8px; }
-.g-why { font-size: 1.05rem; color: var(--muted); margin: 0 0 24px; }
-.g-fields { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; }
-.g-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.g-field.wide { flex-basis: 100%; }
-.g-field > span { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
-.g-field > code { background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 10px 14px; font-size: .92rem; }
-.g-levels { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
-.g-levels span { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font: .85rem/1.4 var(--mono); }
-.g-tip { margin: 0 0 24px; padding-left: 14px; border-left: 3px solid var(--edge); }
-.g-more { border-top: 1px solid var(--line); margin: 0; }
-.g-more:last-child { border-bottom: 1px solid var(--line); }
-.g-more > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 0; margin: 0; color: var(--fg); font-weight: 600; }
-.g-more > summary::-webkit-details-marker { display: none; }
-.g-more > summary::before { content: "+"; flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--edge); border-radius: 50%; font: 700 1rem/1 var(--mono); color: var(--muted); }
-.g-more > summary:hover::before { border-color: var(--fg); color: var(--fg); }
-.g-more[open] > summary::before { content: "−"; }
-.g-more > :not(summary) { margin: 0 0 16px 2.25rem; line-height: 1.6; }
-.g-more ol, .g-more ul { padding-left: 1.2rem; } .g-more li { margin: 6px 0; }
-.g-more .g-tip { margin-left: 2.25rem; }
-.g-defs dt { margin-top: 14px; } .g-defs dt:first-child { margin-top: 0; } .g-defs dd { margin: 2px 0 0; color: var(--muted); }
-.g-done { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 28px; margin: 0 0 32px; }
-.g-done-k { font: 800 1.6rem/1.1 var(--display); margin: 0 0 8px; color: var(--ok); }
-.g-done p:last-child { margin: 0; color: var(--muted); }
-@media (max-width: 40rem) {
-  .g-head { margin-bottom: 56px; } .g-head h1 { font-size: 2.1rem; }
-  .g-step { padding: 0 0 64px 52px; }
-  .g-step::before { width: 2.2rem; height: 2.2rem; font-size: 1rem; }
-  .g-step::after { left: calc(1.1rem - 1px); top: 2.7rem; }
-  .g-more > :not(summary), .g-more .g-tip { margin-left: 0; }
-}
-
-/* CODE RED (D31): a Level 4 alarm is active. The whole frame turns red on
+/* CODE RED (D31): an E alarm is active. The whole frame turns red on
    every page; until you acknowledge, a flashing takeover sits under the
    bar. The red is fixed, not themed: it must look the same everywhere. */
 :root { --red: #d4111e; --red-deep: #7d0610; }
@@ -241,6 +258,7 @@ body.code-red .top nav a[aria-current] { border-bottom-color: #fff; }
 .ra-word { margin: 0 0 10px; font: 900 clamp(3rem, 12vw, 6.5rem)/.9 var(--display); text-transform: uppercase; letter-spacing: .02em; }
 .ra-item.big { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 20px; margin-top: 14px; }
 .ra-item.big .ra-title { font: 800 1.6rem/1.2 var(--display); }
+.redalert form { margin: 0; }
 .redalert .ra-ack { background: #fff; color: var(--red); border-color: #fff; font-weight: 800; font-size: 1.1rem; padding: 10px 24px; }
 .ra-ack:hover { border-color: #111; }
 .ra-item:not(.big) { max-width: 60rem; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 10px 16px; }

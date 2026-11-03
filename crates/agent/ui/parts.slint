@@ -10,8 +10,11 @@ export global Palette {
     out property <color> red-deep: #7d0610;
     out property <color> amber: #c4520c;
     out property <color> drill: #f5c400;
+    // The main path's button (Ack), as on the hub page (D58).
+    out property <color> go: #1f7a45;
     // Level colors, matching the hub page.
-    out property <[color]> level: [#8a8a8a, #8a8a8a, #2f6fae, #a86f00, #c4520c, #c41c1c];
+    // By stored level: 1 P3 blue, 2 P2 amber, 3 P1 orange, 4 E red (D55).
+    out property <[color]> level: [#8a8a8a, #2f6fae, #a86f00, #c4520c, #c41c1c];
 }
 
 export component Btn inherits Rectangle {

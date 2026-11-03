@@ -31,13 +31,17 @@ pub enum Kind {
     Sheet,
 }
 
-/// Applies the kind's level and behaviour once the window exists.
-pub fn decorate(w: &Window, kind: Kind) {
+/// Applies the kind's level and behaviour once the window exists. `rect`
+/// is where it was placed, in physical pixels: on Windows the frame and
+/// CODE RED are pinned there, so nothing can leave them off by a few
+/// pixels until the next raise. CODE RED takes the focus separately
+/// (`take_focus`), on one monitor only.
+pub fn decorate(w: &Window, kind: Kind, rect: Option<[i32; 4]>) {
     if kind == Kind::Edge {
         let _ = w.set_cursor_hittest(false);
     }
-    decorate_os(w, kind);
-    if matches!(kind, Kind::Takeover | Kind::Sheet) {
+    decorate_os(w, kind, rect);
+    if kind == Kind::Sheet {
         w.focus_window();
     }
 }

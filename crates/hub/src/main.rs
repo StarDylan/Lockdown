@@ -3,18 +3,15 @@
 
 mod agents;
 mod db;
-mod defaults;
 mod engine;
+mod escalation;
 mod grafana;
 mod ha;
 mod maintenance;
 mod metrics;
 mod mqtt;
 mod notify;
-mod policy;
 mod presence;
-mod quiet;
-mod routing;
 mod sync;
 mod time;
 mod web;

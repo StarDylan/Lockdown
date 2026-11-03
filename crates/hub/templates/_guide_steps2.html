@@ -18,7 +18,7 @@
     <summary><span>Why "Keep last state" for no data</span></summary>
     <p>If the data stops coming in, for example while VictoriaMetrics restarts, nobody gets woken for nothing.</p>
     <p>The cost is that a dead sensor goes unnoticed. For sensors that matter, add a second rule,
-    "Freezer sensor stopped reporting", with <code>severity = notice</code> and <code>route = admin</code>.</p>
+    "Freezer sensor stopped reporting", with <code>severity = p3</code> and <code>policy = admin</code>.</p>
   </details>
 </li>
 
@@ -30,14 +30,14 @@
   </div>
   <p class="g-tip">Press <b>Preview routing</b>. It should show the <b>Lockdown</b> policy.</p>
   <details class="g-more">
-    <summary><span>Why not pick a "Lockdown:" contact point?</span></summary>
-    <p>Those contact points are single chains. Picking one directly skips the route's later steps, the backup,
-    and quiet hours.</p>
+    <summary><span>Why not pick the "Lockdown" contact point?</span></summary>
+    <p>It works, but it skips any quiet hours set on the Lockdown policy. The notification policy is the same
+    contact point with quiet hours applied.</p>
   </details>
   <details class="g-more">
     <summary><span>Where quiet hours live</span></summary>
-    <p>Quiet hours aren't set on the rule. They're <b>mute timings</b> on a route, for example 10:00 PM to 7:00 AM.
-    Lockdown holds anything below Level 5 until they end.</p>
+    <p>Quiet hours aren't set on the rule. They're <b>mute timings</b> on the Lockdown notification policy, for
+    example 10:00 PM to 7:00 AM. Grafana holds new alerts until they end; Lockdown lets E through anyway.</p>
   </details>
 </li>
 
@@ -72,13 +72,15 @@
   <p class="g-why">Press <b>Save rule and exit</b>. When the rule fires, it shows up on <a href="/">Alarms</a>
   within seconds.</p>
   <p class="g-tip">To test the pushes and lights right away, start a drill from
-  <a href="/settings">Settings › Test alarm</a> with the same level and route.</p>
+  <a href="/settings">Settings › Test alarm</a> with the same level and policy.</p>
   <details class="g-more">
     <summary><span>It didn't show up</span></summary>
     <ul>
-      <li><b>No alarm at all.</b> Check that <code>severity</code> is one of the five values, in lowercase.</li>
-      <li><b>The wrong people got it.</b> Check <code>route</code>, then the route's chain on
-        <a href="/chains">Chains</a>.</li>
+      <li><b>No alarm at all.</b> Check that <code>severity</code> is <code>e</code>, <code>p1</code>, <code>p2</code> or <code>p3</code>.</li>
+      <li><b>The wrong people got it.</b> Check <code>policy</code>, then that policy on
+        <a href="/escalation">Escalation</a>.</li>
+      <li><b>Someone wasn't told the way they expected.</b> Check their rules for that level on
+        <a href="/rules">My rules</a>.</li>
       <li><b>It came late.</b> The check interval plus the pending period is the soonest it can fire.</li>
       <li><b>Still stuck.</b> <a href="/settings">Settings</a> shows whether the hub can reach Grafana.</li>
     </ul>

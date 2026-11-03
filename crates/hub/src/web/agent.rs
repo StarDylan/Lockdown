@@ -168,7 +168,7 @@ async fn handle(s: &AppState, device: &DeviceRow, m: AgentMessage) {
             engine.agents.set_showing(&device.id, alarm_ids);
             Ok(())
         }
-        AgentMessage::Ack { alarm_id, note } => engine.agent_ack(device, alarm_id, note).await,
+        AgentMessage::Ack { alarm_id } => engine.agent_ack(device, alarm_id).await,
         AgentMessage::Pong => Ok(()),
     };
     if let Err(e) = r {

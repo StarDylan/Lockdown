@@ -26,7 +26,7 @@ pub fn duration(from_ms: i64, now_ms: i64) -> String {
     }
 }
 
-/// "Level 4 Critical · 5:31 PM".
+/// "P1 Critical · 5:31 PM".
 pub fn detail(a: &AgentAlarm) -> String {
     format!("{} · {}", a.level, clock(a.fired_at))
 }

@@ -6,7 +6,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { allClearKey, emptyKey, statusKey, testKey } from "../src/keys.ts";
+import { statusKey } from "../src/keys.ts";
 import { statusView } from "../src/model.ts";
 
 const root = join(import.meta.dirname, "..", "com.lockdown.streamdeck.sdPlugin", "imgs");
@@ -19,19 +19,13 @@ const put = (path: string, svg: string) => {
 const icon = (body: string) =>
 	`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
 put("actions/status.svg", icon(`<circle cx="10" cy="10" r="7.5"/><path d="M6.5 10.2l2.4 2.4 4.6-4.8"/>`));
-put("actions/alarm.svg", icon(`<path d="M10 2.5l8 14H2z"/><path d="M10 8v4"/><circle cx="10" cy="14.3" r=".5" fill="#fff"/>`));
-put("actions/all-clear.svg", icon(`<rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M6.5 10l2.5 2.5 4.5-4.5"/>`));
-put("actions/test-alarm.svg", icon(`<path d="M5 14V9a5 5 0 0110 0v5l1.5 1.5h-13z"/><path d="M8.5 17.5h3"/>`));
 put(
 	"plugin/category.svg",
 	`<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M14 3l11 20H3z"/><path d="M14 11v6" stroke-linecap="round"/><circle cx="14" cy="20" r="1" fill="#fff"/></svg>`,
 );
 
-// Key defaults, before the plugin draws over them.
+// The key's default, before the plugin draws over it.
 put("keys/status.svg", statusKey(statusView(null)));
-put("keys/alarm.svg", emptyKey());
-put("keys/all-clear.svg", allClearKey(false));
-put("keys/test-alarm.svg", testKey(false));
 
 // The plugin icon (Stream Deck's preferences).
 const ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">

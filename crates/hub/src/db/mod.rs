@@ -1,8 +1,6 @@
 //! SQLite access (D34). Queries are checked at runtime so the build needs
 //! no database.
 
-use crate::defaults::{builtin_chains, BUILTIN_RAISES};
-use crate::routing::{Chain, IfNobody, Target};
 use crate::time::Millis;
 use anyhow::{Context, Result};
 use rand::RngCore;
@@ -120,13 +118,13 @@ pub async fn audit(
 }
 
 mod alarms;
-mod chains;
 mod devices;
 mod people;
+mod policies;
 mod sessions;
 
 pub use alarms::*;
-pub use chains::*;
 pub use devices::*;
 pub use people::*;
+pub use policies::*;
 pub use sessions::*;

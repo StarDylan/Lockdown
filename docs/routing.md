@@ -1,80 +1,92 @@
-# Levels and routing
+# Levels and escalation
 
-## Levels (D13)
-Set with the Grafana rule label `severity`.
+Three questions, three owners:
 
-| Level | `severity=` | Example | iPhone | Desktop | Lights |
-|---|---|---|---|---|---|
-| 1 Info | `info` | Backup finished | — | — | — |
-| 2 Notice | `notice` | NAS disk at 80% | Quiet (passive) push | Small toast, only when routed to desktop | — |
-| 3 Warning | `warning` | Fridge above 6 °C | Time-sensitive push | Toast | — |
-| 4 Critical | `critical` | Freezer failing, water leak | Critical alert (sounds through silent mode and Focus), repeats until acked | Hazard-striped popup; after ack, an **amber frame and bar** until resolved (P10) | Flashing amber |
-| 5 Emergency | `emergency` | Smoke, CO, intrusion | Critical alert to everyone, every minute | Full-screen **CODE RED** takeover on every monitor with sound; after ack, a **red frame and red top bar** until resolved (D31) | Solid red until resolved |
+1. **How bad is it?** The Grafana rule's `severity` label: E, P1, P2 or P3.
+2. **Who gets it?** An **escalation policy** on the hub page (Escalation), picked by the rule's `policy` label.
+3. **How is each person told?** Their own **notification rules** for that level (My rules).
 
-## Alarm labels (P3)
+This works like PagerDuty (D55).
+
+## Levels (D55)
+
+Set with the Grafana rule label `severity`. Each level has its own colour and shape on every screen.
+
+| Level | `severity=` | Mark | Example | iPhone | Desktop | Lights |
+|---|---|---|---|---|---|---|
+| **E** Emergency | `e` | red stop sign | Smoke, CO, intrusion | Critical alert (sounds through silent mode and Focus) | Full-screen **CODE RED** takeover on every monitor with sound. After ack, a **red frame and red top bar** until resolved (D31) | Solid red until resolved |
+| **P1** Critical | `p1` | orange triangle | Freezer failing, water leak | Critical alert | Hazard-striped popup. After ack, an **amber frame and bar** until resolved (P10) | Flashing amber |
+| **P2** High priority | `p2` | amber diamond | Fridge above 6 °C | Time-sensitive push | A card in the corner until acknowledged (D59) | — |
+| **P3** Low priority | `p3` | blue circle | NAS disk at 80% | Quiet (passive) push | A small card in the corner until acknowledged | — |
+
+The old five-level names still parse, so existing rules keep working until they're edited: `emergency` is E, `critical` is P1, `warning` is P2, and `notice` and `info` are P3. Levels are stored as numbers, 4 (E) down to 1 (P3).
+
+## Alarm labels
+
 | Label | Values | Meaning |
 |---|---|---|
-| `severity` | `info` `notice` `warning` `critical` `emergency` | Level 1–4 |
-| `route` | the name of a route | Which Grafana policy (escalation recipe) to use. Defaults to `household` |
-| `person` | a hub person's ID | The person a personal alarm is for (`$person` in chains) |
-| `backup` | a hub person's ID | The backup for `with-backup` (`$backup` in chains) |
+| `severity` | `e` `p1` `p2` `p3` | The level |
+| `policy` | an escalation policy's label value | Who gets it. Defaults to `household`. An unknown value uses Household. The old `route` label works the same way |
+| `person` | a hub person's ID | The person a personal alarm is for (`$person` in a layer) |
+| `backup` | a hub person's ID | Their backup (`$backup` in a layer) |
 | `kind` | `condition` (default), `event` | A condition ends on resolve or All clear. An event ends when someone acks it |
 | `depends` | parent rule's `alertname` | Stays quiet while the parent is active, and is listed under it |
 
-## Three layers
-1. **Alarm rule** (Grafana): picks a route with its `route` label.
-2. **Route** (a Grafana notification policy): *when*. Steps over time, delays, repeats, quiet hours and active hours. Each step is a sibling child policy with "continue matching", a group wait (the step's delay) and a repeat interval. The hub reads these definitions and runs the timers (P6).
-3. **Target chain** (a hub chain, synced to Grafana as a contact point): *who and on which device*, worked out at the moment of sending.
+## Escalation policies
 
-## Building blocks (D26)
-| Block | Options | Where |
-|---|---|---|
-| **Audience** | a named person · the person on the alarm (`$person`) · their backup (`$backup`) · a role (e.g. admin) · everyone | Chain |
-| **Presence filter** | `home` · `away` · `at a computer` (input in the last 5 min and screen unlocked) · `awake` (by the person's awake entity in HA) · `free` (not in a meeting, by the person's meeting entity in HA) · none | Chain |
-| **Channel** | `desktop` · `phone` · `all devices` · `where you are` (the computer being used, otherwise the phone) | Chain |
-| **Fallback** | An ordered list of targets (audience + filter + channel). **The first target that matches anyone wins.** If none match: `wait` until someone does, `skip`, or `everyone` | Chain |
-| **Steps and timing** | Step delay, repeat interval, quiet hours (mute timings), active hours | Grafana policy |
-| **Escalation** | The next step runs if nobody has acked. A step can **raise** the level. The first ack stops later steps, and each person acks their own repeats. Optional **ack timeout**: an acked but unresolved alarm returns to Triggered after N hours | Grafana policy (steps), hub (raise and ack-timeout settings per route) |
-| **Follow** | While an alarm is unacked, the chain is rechecked whenever presence changes. Newly matching people get it. If everyone who matched drops out, the chain moves to the next target. On by default | Hub |
-| **Ending** | `kind=condition` or `kind=event` | Rule label |
-| **Depends on** | `depends=<parent alertname>` | Rule label |
+A policy is a list of **layers**. Layer 1 is reached as soon as the alarm fires. Each layer names who to notify:
 
-Presence changes must hold for **2 minutes** before an alarm is rerouted, so stepping away briefly doesn't bounce an alarm between devices.
+- **Everyone**
+- **Admins** (the `lockdown-admin` group, D49)
+- **Person on the alarm** (`$person`) or **their backup** (`$backup`)
+- named people
 
-**Quiet hours** (P22) are Grafana mute timings on a step's policy, or on its route's policy, which the steps inherit. While one is in effect (or, for active timings, while none is), the hub holds that step's deliveries, repeats and re-alerts below Level 5, and sends them when quiet hours end. The Routes page shows each step's timings.
+and how long to wait for an acknowledgement before the next layer is reached as well. Admins edit policies on the Escalation page. Everyone can see them.
 
-## Ready-made chains (P8)
-| Chain | Targets, in order | If nobody | Typical use |
-|---|---|---|---|
-| Everyone | everyone · all devices | — | Household alarms |
-| Person on the alarm | $person · where you are | everyone · phone | Missed meeting, reminders |
-| Their backup | $backup · where you are | everyone · phone | Step 2 of `with-backup` |
-| Admin | admin · where you are | everyone · phone | NAS, backups, network |
-| Whoever's home | home · all devices → everyone · phone | — | Garage open at night |
-| At a computer, else phones at home | desk · desktop → home · phone → everyone · phone | wait | Printer out of paper |
-| Someone home, when they get there | home · phone | wait | Washer finished |
-| Whoever's awake, else everyone | awake · all devices → everyone · all devices | — | Overnight Level 4 |
+Ready-made policies (P49):
 
-## Ready-made routes (P8)
-Created once in Grafana's policy tree, under the Lockdown policy (P15). Repeat intervals come from the user stories; edit them in Grafana.
+| `policy=` | Layers |
+|---|---|
+| `household` | Everyone |
+| `personal` | Person on the alarm |
+| `with-backup` | Person on the alarm · after 30 min, their backup |
+| `admin` | Admins |
+| `critical` | Admins · after 10 min, everyone |
 
-| `route=` | Steps | Repeats until acked |
-|---|---|---|
-| `household` | right away: Everyone | hourly |
-| `personal` | right away: Person on the alarm | every 15 min |
-| `with-backup` | right away: Person on the alarm · after 30 min: Their backup | every 15 min |
-| `admin` | right away: Admin | hourly |
-| `home` | right away: Whoever's home | every 30 min |
-| `desk-first` | right away: At a computer, else phones at home | hourly |
-| `home-wait` | right away: Someone home, when they get there | hourly |
-| `critical` | right away: Admin · after 10 min: Whoever's home · after 20 min: Everyone, raised to Level 5 | every 2 min (every minute once at Level 5) |
+## Notification rules
 
-Level 5 always repeats at least every minute (P21). Level 1 is listed but never delivered.
+Everyone a layer reaches follows **their own** rules for the alarm's level, starting the moment they're reached. A rule is "after N minutes, **push my phone**" or "after N minutes, **show on my computers**" (every computer of theirs that's online, with the level's surface from the table above). Each person edits theirs on My rules. Admins can edit anyone's.
 
-## Safety rules (P9): no route, chain or setting can break these
-1. **Level 5 reaches everyone on every device.** Routes can add to it but never narrow it. Quiet hours, Focus, `wait` and `skip` don't apply.
-2. **Level 4 and up never wait and are never skipped.** If a chain finds nobody, everyone's phones get it.
-3. **When presence is unknown, assume the noisier answer.** Unknown home status counts as home. A computer whose agent is offline counts as not in use, so the alarm falls through to phones.
-4. **Presence changes settle for 2 minutes** before an alarm is rerouted.
-5. **Every alarm shows in everyone's list**, whatever its route (D25). Routing decides who gets interrupted, not who can see it.
-6. **Drills are always labelled as drills** on every surface and in history.
+- Rules run **once each**. Nothing repeats beyond them, at any level.
+- A person is reached **once per alarm**, even if a later layer names them again.
+- The **first acknowledgement from anyone** stops everyone's remaining rules and cancels later layers.
+- **Mark as triggered**, and the end of a **snooze**, start everyone's rules again from the beginning, and later layers follow with fresh timers.
+- **Escalate now** reaches the next layer straight away.
+
+Default rules, which each person starts with (P49):
+
+| Level | Rules |
+|---|---|
+| E | right away: phone and computers · after 1 min: phone · after 3 min: phone |
+| P1 | right away: phone and computers · after 5 min: phone · after 15 min: phone |
+| P2 | right away: phone and computers · after 30 min: phone |
+| P3 | right away: phone and computers |
+
+A "computers" rule when none of the person's computers is online is recorded as a failed delivery on the alarm's page. It doesn't fall back to the phone, so add a phone rule if that matters.
+
+## Grafana's side (P50)
+
+One notification policy, **Lockdown**, near the top of Grafana's tree, sends every alert with a Lockdown `severity` to one contact point, also called **Lockdown**. The hub writes it once. After that it's Dylan's to edit, and deleting it is respected.
+
+**Quiet hours** are mute timings on that policy (P22's hub-side holding is gone). Grafana holds new alerts until the quiet hours end. Reconciliation skips muted alerts except E.
+
+## Presence
+
+Presence (home, awake, in a meeting, at a computer) still comes from Home Assistant and the agents (D45, D48). It shows on the People page and is published to HA, but it no longer decides who gets an alarm.
+
+## Safety rules: no policy, rule or setting can break these
+
+1. **A layer that reaches nobody goes to everyone.** For example, `personal` without a `person` label, or a person who was deleted.
+2. **Every alarm shows in everyone's list**, whatever its policy (D25). Policies and rules decide who gets interrupted, not who can see it.
+3. **CODE RED shows on every computer for any E alarm** that person hasn't acknowledged, from the alarm list, whatever their rules say.
+4. **Drills are always labelled as drills** on every surface and in history.

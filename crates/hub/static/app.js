@@ -13,17 +13,38 @@
     });
   }
 
-  // Confirmation sheets: Enter confirms, Esc cancels (Shift+Enter is a new line).
+  // Confirmation sheets: Esc cancels (Enter confirms, on the focused button).
   const sheet = document.querySelector("form[data-sheet]");
   if (sheet) {
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         const c = sheet.querySelector("[data-cancel]");
         if (c) location.href = c.href;
-      } else if (e.key === "Enter" && !e.shiftKey && e.target.tagName === "TEXTAREA") {
-        e.preventDefault();
-        sheet.requestSubmit();
       }
+    });
+  }
+
+  // The More menu closes when you click elsewhere.
+  document.addEventListener("click", (e) => {
+    document.querySelectorAll("details.more[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+  });
+
+  // The alarm's note: double-click (or Enter on it) to edit; Ctrl+Enter
+  // saves, Esc cancels. Without JavaScript the form just shows.
+  const note = document.querySelector("form[data-note]");
+  if (note) {
+    const view = note.querySelector(".note-view");
+    const text = note.querySelector("textarea");
+    const original = text.value;
+    note.classList.add("js");
+    const edit = () => { note.classList.add("editing"); text.focus(); text.setSelectionRange(text.value.length, text.value.length); };
+    const cancel = () => { text.value = original; note.classList.remove("editing"); };
+    view.addEventListener("dblclick", edit);
+    view.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); edit(); } });
+    note.querySelector("[data-note-cancel]").addEventListener("click", cancel);
+    text.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") cancel();
+      else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); note.requestSubmit(); }
     });
   }
 

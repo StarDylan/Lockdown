@@ -3,9 +3,7 @@
 
 use crate::db::{self, PersonRow};
 use crate::engine::{Action, Actor, Engine};
-use crate::notify::{
-    ack_action, ack_note_action, parse_action, tag_for, Notifier, PushKind, PushMessage,
-};
+use crate::notify::{ack_action, parse_action, tag_for, Notifier, PushKind, PushMessage};
 use crate::presence::Field;
 use anyhow::{anyhow, bail, Context, Result};
 use async_trait::async_trait;
@@ -115,8 +113,8 @@ pub fn push_service_data(msg: &PushMessage) -> Value {
     let mut push = json!({});
     let interruption = match (&msg.kind, msg.level) {
         (PushKind::Test, _) => "passive",
-        (_, Level::Info | Level::Notice) => "passive",
-        (_, Level::Warning) => "time-sensitive",
+        (_, Level::Low) => "passive",
+        (_, Level::High) => "time-sensitive",
         // Critical alerts sound through silent mode and Focus (D8).
         (_, Level::Critical | Level::Emergency) => "critical",
     };
@@ -132,14 +130,7 @@ pub fn push_service_data(msg: &PushMessage) -> Value {
     });
     if msg.kind != PushKind::Test {
         data["actions"] = json!([
-            { "action": ack_action(msg.alarm_id, &msg.person_id), "title": "Acknowledge" },
-            {
-                "action": ack_note_action(msg.alarm_id, &msg.person_id),
-                "title": "Ack with note",
-                "behavior": "textInput",
-                "textInputButtonTitle": "Acknowledge",
-                "textInputPlaceholder": "What's happening?",
-            },
+            { "action": ack_action(msg.alarm_id, &msg.person_id), "title": "Ack" },
             { "action": "URI", "title": "Open", "uri": msg.url },
         ]);
     }

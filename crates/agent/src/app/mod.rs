@@ -124,7 +124,7 @@ impl App {
             }
             Event::Hub(HubMessage::Alert { alarm }) => {
                 self.alerted.insert(alarm.id);
-                self.alerts.alert(&alarm, &self.settings);
+                self.alerts.alert(&alarm);
                 if let Some(a) = self.alarms.iter_mut().find(|a| a.id == alarm.id) {
                     *a = alarm;
                 } else {
@@ -151,23 +151,15 @@ impl App {
         }
     }
 
+    /// The Stream Deck's status key: the sheet for the most severe alarm
+    /// (the list is sorted that way).
     pub fn on_deck(&mut self, c: DeckCommand) {
         match c {
-            DeckCommand::Press { alarm_id } if self.sheets.sheet_for() == Some(alarm_id) => {
-                self.sheets.confirm_open_sheet();
-            }
-            DeckCommand::Press { alarm_id } => self.open_sheet(alarm_id),
             DeckCommand::OpenList => {
                 if let Some(id) = self.alarms.first().map(|a| a.id) {
                     self.open_sheet(id);
                 }
             }
-            DeckCommand::OpenAllClear { alarm_id } => {
-                if let Some(id) = alarm_id.or(self.alarms.first().map(|a| a.id)) {
-                    self.open_hub(&format!("/alarms/{id}/all-clear"));
-                }
-            }
-            DeckCommand::OpenTestAlarm => self.open_hub("/settings#drill"),
         }
         self.changed();
     }
@@ -189,14 +181,11 @@ impl App {
 
     /// Sends an ack. Offline, it can't be sent, so the alert stays and
     /// says why.
-    pub fn ack(&mut self, id: i64, note: String) -> Result<(), String> {
+    pub fn ack(&mut self, id: i64) -> Result<(), String> {
         if !self.online() {
             return Err("Not connected to the hub, so this can't be acknowledged yet. Lockdown keeps trying.".into());
         }
-        let note = Some(note.trim().to_string()).filter(|n| !n.is_empty());
-        let _ = self
-            .net
-            .send(Cmd::Send(AgentMessage::Ack { alarm_id: id, note }));
+        let _ = self.net.send(Cmd::Send(AgentMessage::Ack { alarm_id: id }));
         // Show it straight away; the hub's next list confirms it.
         if let Some(a) = self.alarms.iter_mut().find(|a| a.id == id) {
             a.acked_by_me = true;
@@ -240,7 +229,6 @@ impl App {
         self.deck.publish(DeckMessage::Status {
             online: self.online(),
             alarms: self.alarms.clone(),
-            sheet_for: self.sheets.sheet_for(),
         });
         let signed_in = self.status != Status::SignInAgain
             && self.settings.device_id.is_some()
@@ -270,7 +258,8 @@ impl App {
             return;
         }
         self.mons = mons.to_vec();
-        self.alerts.render(&self.alarms, &self.alerted, mons);
+        self.alerts
+            .render(&self.alarms, &self.alerted, &self.settings, mons);
         self.frame.render(&self.alarms, &self.settings, mons);
         let mut showing = self.alerts.showing();
         showing.extend(self.frame.showing());

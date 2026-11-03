@@ -1,4 +1,4 @@
-//! The confirmation sheet (Acknowledge with an optional note,
+//! The alarm sheet (Ack, or "More on the hub page" for everything else,
 //! `alarm-lifecycle.md`) and the Settings window.
 
 use super::{with_app, App};
@@ -24,17 +24,6 @@ pub struct Sheets {
 impl Sheets {
     pub fn sheet_for(&self) -> Option<i64> {
         self.sheet.as_ref().map(|s| s.0)
-    }
-
-    /// A second Stream Deck press confirms the open sheet.
-    /// A second Stream Deck press: acknowledges, or closes the sheet if
-    /// this person already has.
-    pub fn confirm_open_sheet(&mut self) {
-        match &self.sheet {
-            Some((_, s)) if !s.get_acked() => s.invoke_confirm(s.get_note()),
-            Some(_) => self.close_sheet(),
-            None => {}
-        }
     }
 
     pub fn close_sheet(&mut self) {
@@ -84,9 +73,8 @@ impl App {
         if self.sheets.sheet_for() != Some(id) {
             self.sheets.close_sheet();
             let sheet = Sheet::new().expect("sheet window");
-            sheet.on_confirm(move |note| {
-                let note = note.to_string();
-                with_app(move |app| match app.ack(id, note) {
+            sheet.on_confirm(move || {
+                with_app(move |app| match app.ack(id) {
                     Ok(()) => {
                         app.sheets.close_sheet();
                         app.changed();
@@ -113,7 +101,7 @@ impl App {
                 CloseRequestResponse::HideWindow
             });
             fill_sheet(&sheet, &a);
-            ui::show(&sheet, Kind::Sheet, self.centered(440.0, 330.0));
+            ui::show(&sheet, Kind::Sheet, self.centered(440.0, 260.0));
             self.sheets.sheet = Some((id, sheet));
         }
         self.changed();
@@ -125,9 +113,9 @@ impl App {
         }
         let w = SettingsWindow::new().expect("settings window");
         w.set_hub_url(self.settings.hub_url.clone().into());
-        w.set_toast_level2(self.settings.toast_level2);
-        w.set_toast_level3(self.settings.toast_level3);
-        w.set_frame_level4(self.settings.frame_level4);
+        w.set_toast_p3(self.settings.toast_p3);
+        w.set_toast_p2(self.settings.toast_p2);
+        w.set_frame_p1(self.settings.frame_p1);
         w.set_start_at_sign_in(crate::startup::enabled());
         w.on_sign_in(|hub| {
             let hub = settings::normalize_hub(&hub);
@@ -158,9 +146,9 @@ impl App {
         let hub = settings::normalize_hub(&w.get_hub_url());
         let moved = hub != self.settings.hub_url;
         self.settings.hub_url = hub.clone();
-        self.settings.toast_level2 = w.get_toast_level2();
-        self.settings.toast_level3 = w.get_toast_level3();
-        self.settings.frame_level4 = w.get_frame_level4();
+        self.settings.toast_p3 = w.get_toast_p3();
+        self.settings.toast_p2 = w.get_toast_p2();
+        self.settings.frame_p1 = w.get_frame_p1();
         if let Err(e) = self.settings.save() {
             self.sheets.sign_in_error = Some(format!("Couldn't save: {e:#}"));
         }
@@ -239,7 +227,9 @@ impl App {
                 self.status = Status::Connecting;
                 // Back from the browser: show that it worked.
                 if let Some(w) = &self.sheets.settings {
-                    crate::ui::with_os_window(w, |w| crate::platform::decorate(w, Kind::Sheet));
+                    crate::ui::with_os_window(w, |w| {
+                        crate::platform::decorate(w, Kind::Sheet, None)
+                    });
                 }
             }
             Err(e) => self.sheets.sign_in_error = Some(e),

@@ -23,28 +23,31 @@ blueprint:
           multiple: true
     lowest_level:
       name: Lowest level that changes the lights
-      description: 3 Warning, 4 Critical or 5 Emergency. Below it, nothing changes.
-      default: 4
+      description: >-
+        2 is P2 High priority, 3 is P1 Critical, 4 is E Emergency (the hub's
+        sensor.lockdown_level). Below it, nothing changes. Automations made
+        before the levels changed (D55) should be set again: the old 4 is now 3.
+      default: 3
       selector:
-        number: { min: 3, max: 5, mode: slider }
+        number: { min: 2, max: 4, mode: slider }
     warning_color:
-      name: Level 3 Warning colour
+      name: P2 High priority colour
       default: [255, 200, 0]
       selector: { color_rgb: {} }
     critical_color:
-      name: Level 4 Critical colour
+      name: P1 Critical colour
       default: [255, 150, 0]
       selector: { color_rgb: {} }
     critical_flash:
-      name: Flash for Level 4
+      name: Flash for P1
       default: true
       selector: { boolean: {} }
     emergency_color:
-      name: Level 5 Emergency colour
+      name: E Emergency colour
       default: [255, 0, 0]
       selector: { color_rgb: {} }
     emergency_flash:
-      name: Flash for Level 5
+      name: Flash for E
       description: Off keeps it solid red, which is easier to see by.
       default: false
       selector: { boolean: {} }
@@ -75,13 +78,13 @@ variables:
   lowest: !input lowest_level
   drills: !input drills
   colors:
-    3: !input warning_color
-    4: !input critical_color
-    5: !input emergency_color
+    2: !input warning_color
+    3: !input critical_color
+    4: !input emergency_color
   flash:
-    3: false
-    4: !input critical_flash
-    5: !input emergency_flash
+    2: false
+    3: !input critical_flash
+    4: !input emergency_flash
   brightness: !input brightness
   raw: "{{ states('sensor.lockdown_level') | int(0) }}"
   drill: "{{ state_attr('sensor.lockdown_level', 'drill') | default(false, true) }}"

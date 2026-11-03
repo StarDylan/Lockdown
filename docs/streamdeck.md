@@ -1,10 +1,10 @@
 # Stream Deck plugin
 
-Lockdown on your Stream Deck: a status key that shows at a glance whether anything is wrong, and a key for each active alarm that you can acknowledge with two presses (D30). The plugin lives in [`streamdeck/`](../streamdeck/).
+Lockdown on your Stream Deck: one **Status** key that shows at a glance whether anything is wrong, and opens the most severe alarm when you press it (D30, D56). Per-alarm keys were tried and dropped: a key is too small to say enough about an alarm. The plugin lives in [`streamdeck/`](../streamdeck/).
 
 It talks **only to the Lockdown desktop agent on the same computer** (D35). It never contacts the hub, and there's no sign-in, pairing or setting: if the agent is running and signed in, the plugin works.
 
-![The keys](images/streamdeck-keys.png)
+![The status key](images/streamdeck-keys.png)
 
 ## What you need
 
@@ -21,12 +21,9 @@ Do this on each computer with a Stream Deck (the Mac, the Windows PC, or both).
 
    The pipeline's *publish* step prints a link to it.
 2. **Double-click the `.streamDeckPlugin` file.** The Stream Deck app asks to install it; say yes. A newer build installs over the old one, and your keys stay where they are.
-3. In the Stream Deck app, find the **Lockdown** group in the action list on the right and drag keys onto your deck:
-   - **Status**: one is enough.
-   - **Alarm**: as many as you want alarms visible at once (three or four is plenty). They fill left to right, top to bottom, most severe alarm first. Spare ones stay blank.
-   - **All clear** and **Test alarm**: optional.
+3. In the Stream Deck app, find the **Lockdown** group in the action list on the right and drag **Status** onto your deck.
 
-That's it. Within a second the keys show the agent's state. If the status key says **AGENT OFF**, see [Troubleshooting](#troubleshooting).
+That's it. Within a second the key shows the agent's state. (After updating from a build that had Alarm, All clear or Test alarm keys, those keys show Stream Deck's missing-action icon: delete them.) If the status key says **AGENT OFF**, see [Troubleshooting](#troubleshooting).
 
 ### Building the installer yourself
 
@@ -44,14 +41,15 @@ pnpm run pack
 
 ## Using it
 
-| Key | What it shows | When you press it |
-|---|---|---|
-| **Status** | Green check: all clear. Amber ring with a number: that many alarms active, none waiting on you. **Flashing red** with a number: a Level 4 or 5 alarm is waiting for your ack. Grey dashed ring: **AGENT OFF** (agent not running) or **HUB OFFLINE** (agent can't reach the hub) | Opens the confirmation sheet for the most severe alarm on screen |
-| **Alarm** | One alarm: its level (`L1`–`L5`) on a band in the level's colour (hazard tape for Level 5), a yellow **DRILL** stamp for drills, the title, the time it fired, and **NEEDS ACK**, **ACKED** (by you), **ACKED · OTHERS** (someone else has) or **HELD** (quiet while the alarm it depends on is active) | First press opens its confirmation sheet on screen, and the key turns white with **PRESS: ACK**. Press again to acknowledge. If you've already acked, the second press says **PRESS: CLOSE** and closes the sheet |
-| **All clear** | Green while anything is active, grey otherwise | Opens **All clear** for the most severe alarm on the hub page in your browser, where you pick the reason |
-| **Test alarm** | Yellow **DRILL** | Opens **Settings › Test alarm** on the hub page, to start a drill |
+| State | What the key shows |
+|---|---|
+| All clear | Green check, **ALL CLEAR** |
+| Alarms active, none waiting on you | Amber ring with the number of active alarms, **ACTIVE** |
+| An **E** or **P1** alarm is waiting for your ack | **Flashing red** with the number, **ACK NEEDED** |
+| Agent not running | Grey dashed ring, **AGENT OFF** |
+| Agent can't reach the hub | Grey dashed ring, **HUB OFFLINE** |
 
-Every action goes through a confirmation on screen, so a stray press never acknowledges or clears anything on its own. A press that can't reach the agent shows Stream Deck's alert triangle on the key.
+**Pressing it** opens the sheet for the most severe alarm on screen, with a green **Ack** and "More on the hub page" for everything else. With nothing active it shows Stream Deck's check mark. A press that can't reach the agent shows Stream Deck's alert triangle.
 
 Story 11 in [`user-stories.md`](user-stories.md) walks through an evening with it.
 
@@ -67,7 +65,7 @@ In the Stream Deck app: **Preferences › Plugins**, select **Lockdown**, then t
 
 **The status key says AGENT OFF.** The plugin can't find or reach the agent.
 - Check the agent is running: the Lockdown icon is in the menu bar (macOS) or the system tray (Windows).
-- The agent writes `streamdeck.json` (its local port and key) into its config folder when it starts: `~/Library/Application Support/Lockdown/` on macOS, `%APPDATA%\Lockdown\` on Windows. If that file is missing, restart the agent. The plugin looks for it every few seconds (up to every 30 s), so the keys come back by themselves; pressing any Lockdown key makes it look straight away.
+- The agent writes `streamdeck.json` (its local port and key) into its config folder when it starts: `~/Library/Application Support/Lockdown/` on macOS, `%APPDATA%\Lockdown\` on Windows. If that file is missing, restart the agent. The plugin looks for it every few seconds (up to every 30 s), so the keys come back by themselves; pressing the key makes it look straight away.
 
 **It says HUB OFFLINE.** The plugin is fine, but the agent isn't connected to the hub. The agent's tray menu says why ("Offline, retrying" or "Sign in again").
 
@@ -82,9 +80,9 @@ It records each connection to the agent and why one failed. The agent's own `age
 ## How it works
 
 - **The connection:** the agent listens on a random port on `127.0.0.1` and writes `{"port", "key"}` to `streamdeck.json`, a file only your user can read. The plugin connects to `ws://127.0.0.1:<port>/?key=<key>`; a wrong key is refused. It re-reads the file on every reconnect, because the agent picks a new port and key each time it starts.
-- **Messages:** the agent sends the whole status (online, every active alarm, which sheet is open) on connect and on every change. The plugin sends `press`, `open_list`, `open_all_clear` and `open_test_alarm`. The types are `DeckMessage` and `DeckCommand` in `crates/protocol/src/deck.rs`, mirrored in `streamdeck/src/protocol.ts`; `streamdeck/fixtures/status.json` is checked by tests on both sides so they can't drift apart.
-- **Staying light:** the plugin only reacts to the agent's messages and to key presses. Keys are drawn as SVG and sent to the deck only when their image changes, and the only timer is the status key's flash, which runs only while it's flashing.
-- Decisions: D30, D35, P39 and P43–P46 in [`decisions.md`](decisions.md).
+- **Messages:** the agent sends the whole status (online, every active alarm) on connect and on every change. The plugin sends only `open_list`. The types are `DeckMessage` and `DeckCommand` in `crates/protocol/src/deck.rs`, mirrored in `streamdeck/src/protocol.ts`; `streamdeck/fixtures/status.json` is checked by tests on both sides so they can't drift apart.
+- **Staying light:** the plugin only reacts to the agent's messages and to key presses. The key is drawn as SVG and sent to the deck only when its image changes, and the only timer is the status key's flash, which runs only while it's flashing.
+- Decisions: D30, D35, D56, P39, P45 and P46 in [`decisions.md`](decisions.md).
 
 ## Working on the plugin
 
@@ -97,16 +95,16 @@ In `streamdeck/`, after `npm ci` (or `pnpm install`; every command below works a
 | `npm run validate` | Checks `manifest.json` and its images with Elgato's validator |
 | `npm run link` | Builds and links the folder into the Stream Deck app, so rebuilding updates it in place (then `npx streamdeck restart com.lockdown.streamdeck`). If it doesn't appear, run `npx streamdeck dev` once to turn on developer mode and restart the Stream Deck app |
 | `npm run pack` | Builds the `.streamDeckPlugin` installer |
-| `npm run images` | Redraws the default key images from `src/keys.ts` |
+| `npm run images` | Redraws the default key image from `src/keys.ts` |
 
 | File | What's in it |
 |---|---|
-| `src/plugin.ts` | Entry point: registers the four keys and starts the agent connection |
+| `src/plugin.ts` | Entry point: registers the key and starts the agent connection |
 | `src/agent.ts` | The connection to the agent: finds `streamdeck.json`, connects, reconnects |
-| `src/actions.ts` | The four keys and what a press does |
-| `src/model.ts` | What each key shows, worked out from the status (no Stream Deck code, so it's tested directly) |
-| `src/keys.ts` | The key images, as SVG |
-| `src/board.ts` | The latest status shared by all keys, and the flash timer |
+| `src/actions.ts` | The Status key and what a press does |
+| `src/model.ts` | What the key shows, worked out from the status (no Stream Deck code, so it's tested directly) |
+| `src/keys.ts` | The key's images, as SVG |
+| `src/board.ts` | The latest status, and the flash timer |
 | `com.lockdown.streamdeck.sdPlugin/` | `manifest.json` and images; `bin/plugin.js` is built into it |
 
-CI runs `check`, `test` and `validate` on every change (`.woodpecker/streamdeck.yaml`); on `main` it also builds the installer, stamping the pipeline number as the plugin's build number, and publishes it to S3 with `artifact-publish` as above. Times on keys are 12-hour (D32), and the plugin must never talk to the hub directly.
+CI runs `check`, `test` and `validate` on every change (`.woodpecker/streamdeck.yaml`); on `main` it also builds the installer, stamping the pipeline number as the plugin's build number, and publishes it to S3 with `artifact-publish` as above. The plugin must never talk to the hub directly.

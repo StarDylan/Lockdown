@@ -1,57 +1,58 @@
-# Alarm lifecycle and actions (D16, D17, D18, D27)
+# Alarm lifecycle and actions (D17, D18, D55, D57, D58)
 
 Alarms follow PagerDuty's model.
 
 ```
-            Acknowledge                      All clear / Grafana resolves
+            Ack                              All clear / Grafana resolves
  TRIGGERED ─────────────▶ ACKNOWLEDGED ────────────────────────────────▶ RESOLVED
      ▲   ◀─────────────────────  │                                          │
      │   Mark as triggered,      │                                          │
-     │   snooze ends, ack timeout│                                          │
+     │   snooze ends             │                                          │
      │                                                                      │
-     └───────────── Reopen (only after All clear, if Grafana still fires) ──┘
+     └──── Reopen / Undo (only after All clear, if Grafana still fires) ────┘
  TRIGGERED can also go straight to RESOLVED.
 ```
 
-- **Alarm state** belongs to the alarm. **Acks** are also recorded per person: a person's ack stops their own repeats (D16), and an ack on any of a person's devices counts for all of them (D18).
-- *Acknowledged* means at least one person has acked.
+- **Alarm state** belongs to the alarm. **Acks** are also recorded per person: an ack on any of a person's devices counts for all of them, and CODE RED closes per person (D18).
+- The **first ack from anyone** stops everyone's remaining notification rules and cancels later layers (D55). *Acknowledged* means at least one person has acked.
 
-## Actions
-| Action | Allowed when | Effect | Note |
+## Actions (D58)
+
+The main path is **Ack, then All clear**: one big green button that's Ack while you haven't acked, then All clear. Each is one click, with **Undo** straight after. Everything else is under **More** and opens a short sheet that says what it will do first.
+
+| Action | Where | Allowed when | Effect |
 |---|---|---|---|
-| **Acknowledge** | Triggered, or acked by someone else but not you | Stops your repeats. The first ack cancels later escalation steps. Closes your CODE RED takeover and leaves the frame and bar | Optional |
-| **Mark as triggered** (unack) | Acknowledged | Clears every ack. Repeats resume for everyone already notified. Escalation continues from the current step with fresh timers. Full alerts return, including the CODE RED takeover | Optional reason |
-| **Snooze** | Acknowledged | Stays acked for 1 h, 4 h or until 8 AM, then becomes Triggered automatically | Optional |
-| **Escalate now** | Triggered or Acknowledged | Runs the next step immediately | Optional |
-| **All clear** (resolve) | Any active alarm | Resolves it everywhere and creates a Grafana silence until the source recovers | **Reason required** (P12): Fixed / False alarm / Planned work / Duplicate / Other. Details optional |
-| **Reopen** | Resolved by All clear while Grafana still fires | Removes the silence. Triggered again from step 1 | Optional reason |
-| **Add note** | Any time, including after resolution | Adds to the timeline only | The note |
+| **Ack** | Main | Triggered, or acked by someone else but not you | Stops every remaining notification and later layers. Closes your CODE RED takeover and leaves the frame and bar. Undo is Mark as triggered |
+| **All clear** (resolve) | Main | Any active alarm | Resolves it everywhere and creates a Grafana silence until the source recovers. The reason (P12: Fixed / False alarm / Planned work / Duplicate / Other) is a picker beside the button. Undo is Reopen |
+| **Mark as triggered** (unack) | More | Acknowledged | Clears every ack. Everyone reached so far starts their rules again from the beginning. Later layers follow with fresh timers. CODE RED comes back |
+| **Snooze** | More | Acknowledged | Stays acked for 1 h, 4 h or until 8 AM, then becomes Triggered automatically, as above |
+| **Escalate now** | More | Triggered or Acknowledged, with a layer still to come | Reaches the next layer straight away |
+| **Reopen** | More | Resolved by All clear while Grafana still fires (or a drill) | Removes the silence. Triggered again from layer 1 |
 
-Automatic changes, also recorded in the timeline: Grafana resolved, ack timeout, snooze ended, step escalated, level raised, alarm rerouted by Follow.
+Automatic changes, also recorded in the timeline: Grafana resolved, snooze ended, layer reached, "has no notification rules for P2".
 
-## Confirmation sheets
-Every action opens a sheet that:
-- states exactly what will happen, e.g. "Your repeats stop. Step 3 (Everyone, due at 2:34 AM) is cancelled. Sam keeps getting repeats until Sam acks."
-- has a note box (or the required reason chips for All clear)
-- confirms with Enter and cancels with Esc
+## The note (D57)
 
-| Place | How confirmation works |
+Each alarm has **one note**, shown above its timeline. Anyone can double-click it to edit it at any time, even after the alarm has resolved (Ctrl+Enter saves, Esc cancels). Each change is kept in the timeline. No action asks for a note.
+
+## Where you can act
+
+| Place | How |
 |---|---|
-| Hub page | Every action, with the full sheet |
-| Desktop agent | The same sheet as a small native window, opened from the tray list, a popup or the red/amber bar |
-| CODE RED screen | The takeover itself is the confirmation, with an optional note box above **"I understand."** |
-| iPhone push | **Acknowledge** acks instantly. **Ack with note** opens the iOS text box. Every other action opens the hub page |
-| Stream Deck | Pressing an alarm key opens the sheet on that computer through the agent. Press again, or Enter, to confirm |
-
-**Emergencies stay fast:** the quickest paths (iPhone Acknowledge, "I understand.") need no typing, and notes can be added later.
+| Hub page | Ack and All clear on the alarm, Ack on each row of the list and on the CODE RED banner. The rest under More |
+| Desktop agent | **Ack** on the corner card (P3, P2) and on the hazard popup (P1). The tray list, the card's Open and the red/amber bar open a small sheet with Ack and "More on the hub page" |
+| CODE RED screen | **"I understand."** acks. Keys do nothing, so a stray Enter can't |
+| iPhone push | **Ack** acks instantly. **Open** opens the alarm on the hub page |
+| Stream Deck | The status key opens the most severe alarm's sheet on that computer (D56) |
 
 ## Timeline
+
 Each alarm has a timeline built from the `alarm_events` and `deliveries` tables. Example:
 
-- 2:14 AM: Triggered. Step 1: Dylan.
-- 2:24 AM: Step 2: whoever's home (adds Sam).
-- 2:25 AM: **Sam acknowledged** from iPhone: "Going down to check it now."
-- 2:26 AM: **Dylan acknowledged** from Mac.
-- 2:40 AM: **Sam: All clear, Fixed.** "Door was ajar behind the ice tray…"
+- 2:14 AM: Triggered. Layer 1 (Admins): Dylan.
+- 2:24 AM: Layer 2 (Everyone): Dylan and Sam.
+- 2:25 AM: **Sam acknowledged** from iPhone.
+- 2:27 AM: **Sam edited the note:** "Going down to check it now."
+- 2:40 AM: **Sam pressed All clear (Fixed).**
 - 3:05 AM: Grafana resolved. Silence removed.
-- 9:12 AM: **Dylan added a note:** "Buying a door alarm for the freezer."
+- 9:12 AM: **Dylan edited the note:** "Door was ajar behind the ice tray. Buying a door alarm."

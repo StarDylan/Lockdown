@@ -1,7 +1,6 @@
-// The alerts: a toast (Levels 2-3) and the hazard popup (Level 4). The
-// CODE RED takeover (Level 5) is in takeover.slint. Each is its own window,
-// created when an alert arrives and destroyed when it's acked, resolved or
-// dismissed.
+// The alerts: a toast (P3, P2) and the hazard popup (P1). The CODE RED
+// takeover (E) is in takeover.slint. Each is its own window, created when
+// an alert arrives and destroyed when it's acked or resolved.
 import { Palette, Btn, Link, HazardTape, Field } from "parts.slint";
 
 // "DRILL" stamp, solid yellow like the hub page's.
@@ -19,18 +18,24 @@ component DrillStamp inherits Rectangle {
     }
 }
 
+// A card in the corner for P3 and P2. It stays until this person
+// acknowledges the alarm or it resolves: no close button, no timeout.
 export component Toast inherits Window {
     in property <string> heading;
     in property <string> detail;
     in property <int> level;
+    in property <string> code;
     in property <bool> drill;
+    in property <string> error;
+    // Toasts that didn't fit, summed up on the last one.
+    in property <int> more;
+    callback ack();
     callback open();
-    callback dismiss();
     title: "Lockdown";
     no-frame: true;
     always-on-top: true;
-    width: 360px;
-    height: 92px;
+    width: 380px;
+    height: 112px;
     background: Palette.paper;
     Rectangle {
         border-width: 1px;
@@ -41,17 +46,25 @@ export component Toast inherits Window {
         width: 6px;
         background: Palette.level[root.level];
     }
-    TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.open(); }
-    }
     VerticalLayout {
-        padding: 14px;
+        padding: 12px;
         padding-left: 20px;
-        padding-right: 36px;
         spacing: 4px;
         HorizontalLayout {
             spacing: 8px;
+            Rectangle {
+                width: badge.preferred-width + 12px;
+                height: badge.preferred-height + 4px;
+                border-radius: 8px;
+                border-width: 1.5px;
+                border-color: Palette.level[root.level];
+                badge := Text {
+                    text: root.code;
+                    color: Palette.level[root.level];
+                    font-size: 11px;
+                    font-weight: 800;
+                }
+            }
             if root.drill: DrillStamp { }
             Text {
                 text: root.heading;
@@ -59,21 +72,38 @@ export component Toast inherits Window {
                 font-size: 15px;
                 font-weight: 800;
                 overflow: elide;
+                horizontal-stretch: 1;
             }
         }
         Text {
-            text: root.detail;
-            color: Palette.muted;
+            text: root.error != "" ? root.error : root.detail;
+            color: root.error != "" ? Palette.red : Palette.muted;
             font-size: 12px;
             overflow: elide;
         }
-    }
-    Link {
-        x: parent.width - 26px;
-        y: 8px;
-        text: "×";
-        font-size: 18px;
-        clicked => { root.dismiss(); }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            spacing: 12px;
+            Btn {
+                text: "Ack";
+                primary: true;
+                bg: Palette.go;
+                edge: Palette.go;
+                clicked => { root.ack(); }
+            }
+            Link {
+                text: "Open";
+                vertical-alignment: center;
+                clicked => { root.open(); }
+            }
+            Rectangle { }
+            if root.more > 0: Text {
+                text: "+" + root.more + " more in the tray";
+                color: Palette.muted;
+                font-size: 12px;
+                vertical-alignment: center;
+            }
+        }
     }
 }
 
@@ -84,7 +114,6 @@ export component Popup inherits Window {
     in property <bool> drill;
     in property <string> error;
     callback ack();
-    callback ack-with-note();
     callback hide-it();
     title: "Lockdown";
     no-frame: true;
@@ -130,13 +159,12 @@ export component Popup inherits Window {
             HorizontalLayout {
                 spacing: 10px;
                 Btn {
-                    text: "Acknowledge";
+                    text: "Ack";
                     primary: true;
+                    bg: Palette.go;
+                    edge: Palette.go;
+                    size: 16px;
                     clicked => { root.ack(); }
-                }
-                Btn {
-                    text: "Ack with note…";
-                    clicked => { root.ack-with-note(); }
                 }
                 Rectangle { }
                 Link {

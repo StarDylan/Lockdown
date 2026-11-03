@@ -13,10 +13,15 @@ pub struct Settings {
     pub hub_url: String,
     /// Set once this computer is linked (D47).
     pub device_id: Option<String>,
-    pub toast_level2: bool,
-    pub toast_level3: bool,
-    /// The amber frame and bar after acking Level 4 (P10).
-    pub frame_level4: bool,
+    /// A card in the corner for P3 alarms. (`toast_level2` before D55.)
+    #[serde(alias = "toast_level2")]
+    pub toast_p3: bool,
+    /// A card in the corner for P2 alarms. (`toast_level3` before D55.)
+    #[serde(alias = "toast_level3")]
+    pub toast_p2: bool,
+    /// The amber frame and bar after acking a P1 (P10).
+    #[serde(alias = "frame_level4")]
+    pub frame_p1: bool,
 }
 
 impl Default for Settings {
@@ -24,9 +29,9 @@ impl Default for Settings {
         Settings {
             hub_url: String::new(),
             device_id: None,
-            toast_level2: true,
-            toast_level3: true,
-            frame_level4: true,
+            toast_p3: true,
+            toast_p2: true,
+            frame_p1: true,
         }
     }
 }
@@ -107,7 +112,11 @@ mod tests {
     #[test]
     fn old_settings_files_keep_new_defaults() {
         let s: Settings = serde_json::from_str(r#"{"hub_url":"http://hub"}"#).unwrap();
-        assert!(s.toast_level2 && s.frame_level4);
+        assert!(s.toast_p3 && s.frame_p1);
         assert_eq!(s.hub_url, "http://hub");
+        // Settings saved before the levels changed keep their choices.
+        let s: Settings =
+            serde_json::from_str(r#"{"toast_level2":false,"frame_level4":false}"#).unwrap();
+        assert!(!s.toast_p3 && s.toast_p2 && !s.frame_p1);
     }
 }

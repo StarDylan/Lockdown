@@ -1,0 +1,5 @@
+{# The level badge: its own shape and colour per level, so it reads at a
+   glance and without colour. E is a stop sign, P1 a warning triangle, P2
+   a diamond, P3 a circle (D55). `n` is the stored level, 1 P3 … 4 E. #}
+{% macro icon(n) %}{% let k = n.clone() %}<svg class="lvicon" viewBox="0 0 20 20" aria-hidden="true">{% if k >= 4 %}<path d="M6.2 1h7.6L19 6.2v7.6L13.8 19H6.2L1 13.8V6.2z"/><path class="mark" d="M9 4.5h2v7H9zM9 13.5h2v2H9z"/>{% else if k == 3 %}<path d="M10 1.5 19.5 18h-19z"/><path class="mark" d="M9 7h2v5.5H9zM9 14h2v2H9z"/>{% else if k == 2 %}<path d="M10 1 19 10l-9 9-9-9z"/><path class="mark" d="M9 5.5h2v6H9zM9 12.5h2v2H9z"/>{% else %}<circle cx="10" cy="10" r="8.5"/>{% endif %}</svg>{% endmacro %}
+{% macro badge(n) %}{% let k = n.clone() %}<span class="lvbadge lvl{{ k }}" title="{% if k >= 4 %}E · Emergency{% else if k == 3 %}P1 · Critical{% else if k == 2 %}P2 · High priority{% else %}P3 · Low priority{% endif %}">{% call icon(k) %}<span class="code">{% if k >= 4 %}E{% else if k == 3 %}P1{% else if k == 2 %}P2{% else %}P3{% endif %}</span></span>{% endmacro %}

@@ -5,7 +5,7 @@ use super::{not_found, render, Layout, St, User, WebResult};
 use crate::db;
 use crate::time::clock_time_seconds;
 use askama::Template;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::Html;
 use serde_json::Value;
 
@@ -35,6 +35,20 @@ struct AlarmPage {
     timeline: Vec<TimelineRow>,
     deliveries: Vec<DeliveryRow>,
     labels: Vec<(String, String)>,
+    /// Just acked or cleared: what happened, and the action that undoes it.
+    undo: Option<Undo>,
+    reasons: Vec<(String, String)>,
+}
+
+pub struct Undo {
+    pub text: &'static str,
+    pub slug: &'static str,
+}
+
+#[derive(serde::Deserialize)]
+pub struct DetailQuery {
+    #[serde(default)]
+    done: String,
 }
 
 fn event_text(action: &str, data: &Value, reason: Option<&str>) -> String {
@@ -47,19 +61,26 @@ fn event_text(action: &str, data: &Value, reason: Option<&str>) -> String {
         "ack" => format!("acknowledged{via}."),
         "unack" => match data["why"].as_str() {
             Some("snooze_end") => "Snooze ended: back to Triggered.".into(),
-            Some("ack_timeout") => "Ack timed out: back to Triggered.".into(),
             _ => format!("marked it as triggered{via}."),
         },
         "all_clear" => format!("pressed All clear ({}){via}.", reason.unwrap_or("Other")),
-        "note" => "added a note.".into(),
+        "note" => data["text"]
+            .as_str()
+            .unwrap_or("edited the note.")
+            .to_string(),
         "reopen" => format!("reopened it{via}."),
-        "escalate" => format!("escalated to step {}{via}.", data["step"]),
+        "escalate" => format!("escalated to layer {}{via}.", data["layer"]),
         "snooze" => format!("{}{via}.", data["text"].as_str().unwrap_or("snoozed")),
         _ => data["text"].as_str().unwrap_or(action).to_string(),
     }
 }
 
-pub async fn detail(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Html<String>> {
+pub async fn detail(
+    State(s): St,
+    u: User,
+    Path(id): Path<i64>,
+    Query(q): Query<DetailQuery>,
+) -> WebResult<Html<String>> {
     let a = db::alarm(&s.engine.db, id)
         .await?
         .ok_or_else(|| not_found("That alarm"))?;
@@ -99,7 +120,20 @@ pub async fn detail(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Htm
         })
         .collect();
     let c = card(&s.engine, &a, &u.person.id).await?;
+    let undo = match q.done.as_str() {
+        "ack" if c.more.iter().any(|(k, _)| k == "unack") => Some(Undo {
+            text: "You acknowledged it.",
+            slug: "unack",
+        }),
+        "all-clear" if c.more.iter().any(|(k, _)| k == "reopen") => Some(Undo {
+            text: "All clear: it's resolved.",
+            slug: "reopen",
+        }),
+        _ => None,
+    };
     Ok(render(&AlarmPage {
+        undo,
+        reasons: super::sheet::reasons(),
         l: u.page("alarms", a.title.clone()).live(),
         labels: a.labels().into_iter().collect(),
         crumb: String::new(),

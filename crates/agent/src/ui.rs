@@ -14,6 +14,7 @@ pub struct Shown<C: ComponentHandle>(pub C);
 
 impl<C: ComponentHandle> Drop for Shown<C> {
     fn drop(&mut self) {
+        with_os_window(&self.0, platform::unpin);
         let _ = self.0.hide();
     }
 }
@@ -98,7 +99,7 @@ pub fn show_then<C: ComponentHandle + 'static>(
             if !c.window().is_visible() {
                 return;
             }
-            platform::decorate(&w, kind);
+            platform::decorate(&w, kind, place.map(|p| p.rect));
             then(&w);
         }
     });

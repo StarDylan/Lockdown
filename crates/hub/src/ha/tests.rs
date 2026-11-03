@@ -9,7 +9,7 @@ fn msg(level: Level, kind: PushKind) -> PushMessage {
         level,
         kind,
         title: "Freezer failing".into(),
-        message: "Level 4 Critical · 2:14 AM".into(),
+        message: "P1 Critical · 2:14 AM".into(),
         url: "http://hub/alarms/9".into(),
         is_drill: false,
     }
@@ -21,18 +21,20 @@ fn critical_pushes_sound_through_silent_mode() {
     assert_eq!(d["data"]["push"]["interruption-level"], "critical");
     assert_eq!(d["data"]["push"]["sound"]["critical"], 1);
     assert_eq!(d["data"]["actions"][0]["action"], "LOCKDOWN_ACK:9:sam");
-    assert_eq!(d["data"]["actions"][1]["behavior"], "textInput");
+    assert_eq!(d["data"]["actions"][0]["title"], "Ack");
+    // "Ack with note" is gone: the note is edited on the alarm's page (D57).
+    assert_eq!(d["data"]["actions"][1]["action"], "URI");
     assert_eq!(d["data"]["tag"], "lockdown-9");
 }
 
 #[test]
 fn interruption_levels_by_level() {
     let il = |l, k| push_service_data(&msg(l, k))["data"]["push"]["interruption-level"].clone();
-    assert_eq!(il(Level::Notice, PushKind::Alert), "passive");
-    assert_eq!(il(Level::Warning, PushKind::Alert), "time-sensitive");
+    assert_eq!(il(Level::Low, PushKind::Alert), "passive");
+    assert_eq!(il(Level::High, PushKind::Alert), "time-sensitive");
     assert_eq!(il(Level::Emergency, PushKind::Repeat), "critical");
     assert_eq!(il(Level::Emergency, PushKind::Test), "passive");
-    assert!(push_service_data(&msg(Level::Warning, PushKind::Test))["data"]["actions"].is_null());
+    assert!(push_service_data(&msg(Level::High, PushKind::Test))["data"]["actions"].is_null());
 }
 
 #[test]

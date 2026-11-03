@@ -4,7 +4,7 @@
   "Name": "Lockdown",
   "Version": "0.1.0.0",
   "Author": "Dylan",
-  "Description": "Lockdown alarms on your Stream Deck: an all-clear status key and a key per active alarm. Talks only to the Lockdown desktop agent on this computer.",
+  "Description": "Lockdown on your Stream Deck: one status key that shows whether all is clear, and opens the most severe alarm when pressed. Talks only to the Lockdown desktop agent on this computer.",
   "Icon": "imgs/plugin/icon",
   "Category": "Lockdown",
   "CategoryIcon": "imgs/plugin/category",
@@ -30,7 +30,7 @@
     {
       "UUID": "com.lockdown.streamdeck.status",
       "Name": "Status",
-      "Tooltip": "Green when all is clear, amber while alarms are active, flashing red while one needs you. Press to open the most severe alarm.",
+      "Tooltip": "Green when all is clear, amber while alarms are active, flashing red while an E or P1 alarm needs you. Press to open the most severe alarm.",
       "Icon": "imgs/actions/status",
       "Controllers": [
         "Keypad"
@@ -39,54 +39,6 @@
       "States": [
         {
           "Image": "imgs/keys/status",
-          "ShowTitle": false
-        }
-      ]
-    },
-    {
-      "UUID": "com.lockdown.streamdeck.alarm",
-      "Name": "Alarm",
-      "Tooltip": "Shows one active alarm. Place several: they fill with alarms in reading order, most severe first. Press to open it, press again to acknowledge.",
-      "Icon": "imgs/actions/alarm",
-      "Controllers": [
-        "Keypad"
-      ],
-      "SupportedInMultiActions": false,
-      "States": [
-        {
-          "Image": "imgs/keys/alarm",
-          "ShowTitle": false
-        }
-      ]
-    },
-    {
-      "UUID": "com.lockdown.streamdeck.all-clear",
-      "Name": "All clear",
-      "Tooltip": "Opens All clear for the most severe alarm on the hub page, where you give a reason.",
-      "Icon": "imgs/actions/all-clear",
-      "Controllers": [
-        "Keypad"
-      ],
-      "SupportedInMultiActions": false,
-      "States": [
-        {
-          "Image": "imgs/keys/all-clear",
-          "ShowTitle": false
-        }
-      ]
-    },
-    {
-      "UUID": "com.lockdown.streamdeck.test-alarm",
-      "Name": "Test alarm",
-      "Tooltip": "Opens Test alarm on the hub page's Settings, to start a drill.",
-      "Icon": "imgs/actions/test-alarm",
-      "Controllers": [
-        "Keypad"
-      ],
-      "SupportedInMultiActions": false,
-      "States": [
-        {
-          "Image": "imgs/keys/test-alarm",
           "ShowTitle": false
         }
       ]

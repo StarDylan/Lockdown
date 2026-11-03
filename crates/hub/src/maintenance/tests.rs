@@ -76,7 +76,7 @@ async fn alarm(pool: &SqlitePool, resolved_at: Option<Millis>, firing: bool) -> 
     };
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO alarms (label_key, alertname, title, labels_json, level, original_level,
-            route, kind, state, source_firing, fired_at, resolved_at)
+            policy, kind, state, source_firing, fired_at, resolved_at)
          VALUES ('k', 'A', 'A', '{}', 3, 3, 'household', 'condition', ?, ?, 0, ?) RETURNING id",
     )
     .bind(state)
@@ -110,7 +110,7 @@ async fn prune_removes_only_what_is_past_keeping() {
         .unwrap();
     }
     for at in [NOW - KEEP_AUDIT - 1, NOW - DAY] {
-        db::audit(&pool, at, None, "chain", "x", &serde_json::json!({}))
+        db::audit(&pool, at, None, "policy", "x", &serde_json::json!({}))
             .await
             .unwrap();
     }

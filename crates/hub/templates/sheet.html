@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block content %}
 {% include "_hero.html" %}
 <section class="card sheet">
@@ -7,23 +8,18 @@
   {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
   <form method="post" action="/alarms/{{ c.id }}/{{ slug }}" class="stack" data-sheet>
     {% if is_clear %}
-    <fieldset class="chips-input"><legend>Reason (required)</legend>
-      {% for (code, name) in reasons %}<label class="chip-radio"><input type="radio" name="reason" value="{{ code }}" required> {{ name }}</label>{% endfor %}
-    </fieldset>
+    <label>Reason <select name="reason">{% for (code, name) in reasons %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></label>
     {% endif %}
     {% if is_snooze %}
     <fieldset><legend>Snooze for</legend>
       {% for (code, name) in snooze %}<label class="choice"><input type="radio" name="snooze" value="{{ code }}"{% if loop.first %} checked{% endif %}> {{ name }}</label>{% endfor %}
     </fieldset>
     {% endif %}
-    <label>{% if is_clear %}Details{% else if note_required %}Note{% else %}Note (optional){% endif %}
-      <textarea name="note" rows="3"{% if note_required %} required{% endif %} placeholder="What's happening?"></textarea>
-    </label>
     <div class="actions">
-      <button class="primary" autofocus>{{ label }}</button>
+      <button class="{% if slug == "ack" || slug == "all-clear" %}go{% else %}primary{% endif %}" autofocus>{{ label }}</button>
       <a class="button" href="/alarms/{{ c.id }}" data-cancel>Cancel</a>
     </div>
-    <p class="muted small">Enter confirms, Esc cancels. Shift+Enter adds a new line.</p>
+    <p class="muted small">Enter confirms, Esc cancels.</p>
   </form>
 </section>
 {% endblock %}

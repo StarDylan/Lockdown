@@ -2,7 +2,7 @@
 //! the page's static files.
 
 use super::{St, User};
-use crate::engine::{IncomingAlert, Source};
+use crate::engine::IncomingAlert;
 use crate::grafana::WebhookPayload;
 use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -34,9 +34,20 @@ fn bearer_ok(headers: &HeaderMap, expected: &str) -> bool {
             == 0
 }
 
+/// The old per-chain address, `/hooks/grafana/<chain>`, still works: a
+/// contact point left over from before escalation policies is just
+/// another way in.
+pub async fn grafana_hook_old(
+    s: St,
+    Path(_chain): Path<String>,
+    headers: HeaderMap,
+    body: Json<WebhookPayload>,
+) -> Response {
+    grafana_hook(s, headers, body).await
+}
+
 pub async fn grafana_hook(
     State(s): St,
-    Path(slug): Path<String>,
     headers: HeaderMap,
     Json(body): Json<WebhookPayload>,
 ) -> Response {
@@ -53,9 +64,6 @@ pub async fn grafana_hook(
                 annotations: a.annotations,
                 fingerprint: a.fingerprint,
                 firing,
-                source: Source::Webhook {
-                    chain: slug.clone(),
-                },
             })
             .await
         {
@@ -89,7 +97,10 @@ pub async fn css() -> Response {
             (header::CONTENT_TYPE, "text/css"),
             (header::CACHE_CONTROL, "max-age=300"),
         ],
-        include_str!("../../static/app.css"),
+        concat!(
+            include_str!("../../static/app.css"),
+            include_str!("../../static/guide.css")
+        ),
     )
         .into_response()
 }

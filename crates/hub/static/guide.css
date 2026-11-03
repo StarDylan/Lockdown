@@ -1,0 +1,43 @@
+/* Guide: big numbered steps with lots of air; the values to type look
+   like form fields; "why" lives in drop-downs. */
+.guide { max-width: 40rem; margin: 0 auto; }
+.g-head { margin: 24px 0 72px; }
+.g-head h1 { font-size: 2.8rem; margin: 0 0 12px; }
+.g-lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 20px; }
+.g-open { margin: 0; }
+.g-path { font-family: var(--mono); font-size: .9em; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+.g-steps { list-style: none; counter-reset: gstep; margin: 0; padding: 0; }
+.g-step { counter-increment: gstep; position: relative; padding: 0 0 80px 72px; }
+.g-step::before { content: counter(gstep); position: absolute; left: 0; top: -6px; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; background: var(--fg); color: var(--bg); font: 800 1.2rem/1 var(--display); }
+.g-step::after { content: ""; position: absolute; left: calc(1.375rem - 1px); top: 3.25rem; bottom: 20px; width: 2px; background: var(--line); }
+.g-step h2 { font-size: 1.6rem; margin: 0 0 8px; }
+.g-why { font-size: 1.05rem; color: var(--muted); margin: 0 0 24px; }
+.g-fields { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; }
+.g-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.g-field.wide { flex-basis: 100%; }
+.g-field > span { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.g-field > code { background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 10px 14px; font-size: .92rem; }
+.g-levels { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+.g-levels span { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font: .85rem/1.4 var(--mono); }
+.g-tip { margin: 0 0 24px; padding-left: 14px; border-left: 3px solid var(--edge); }
+.g-more { border-top: 1px solid var(--line); margin: 0; }
+.g-more:last-child { border-bottom: 1px solid var(--line); }
+.g-more > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 0; margin: 0; color: var(--fg); font-weight: 600; }
+.g-more > summary::-webkit-details-marker { display: none; }
+.g-more > summary::before { content: "+"; flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--edge); border-radius: 50%; font: 700 1rem/1 var(--mono); color: var(--muted); }
+.g-more > summary:hover::before { border-color: var(--fg); color: var(--fg); }
+.g-more[open] > summary::before { content: "−"; }
+.g-more > :not(summary) { margin: 0 0 16px 2.25rem; line-height: 1.6; }
+.g-more ol, .g-more ul { padding-left: 1.2rem; } .g-more li { margin: 6px 0; }
+.g-more .g-tip { margin-left: 2.25rem; }
+.g-defs dt { margin-top: 14px; } .g-defs dt:first-child { margin-top: 0; } .g-defs dd { margin: 2px 0 0; color: var(--muted); }
+.g-done { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 28px; margin: 0 0 32px; }
+.g-done-k { font: 800 1.6rem/1.1 var(--display); margin: 0 0 8px; color: var(--ok); }
+.g-done p:last-child { margin: 0; color: var(--muted); }
+@media (max-width: 40rem) {
+  .g-head { margin-bottom: 56px; } .g-head h1 { font-size: 2.1rem; }
+  .g-step { padding: 0 0 64px 52px; }
+  .g-step::before { width: 2.2rem; height: 2.2rem; font-size: 1rem; }
+  .g-step::after { left: calc(1.1rem - 1px); top: 2.7rem; }
+  .g-more > :not(summary), .g-more .g-tip { margin-left: 0; }
+}

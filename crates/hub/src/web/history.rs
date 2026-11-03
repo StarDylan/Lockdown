@@ -107,6 +107,7 @@ pub async fn history(State(s): St, u: User, Query(f): Query<Filter>) -> WebResul
         top,
         levels: Level::ALL
             .iter()
+            .rev()
             .map(|l| (l.number().to_string(), l.to_string()))
             .collect(),
         people,

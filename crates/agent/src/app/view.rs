@@ -19,25 +19,24 @@ pub fn alert_for(a: &AgentAlarm, s: &Settings) -> Alert {
         return Alert::None;
     }
     match a.level {
-        Level::Info => Alert::None,
-        Level::Notice if s.toast_level2 => Alert::Toast,
-        Level::Warning if s.toast_level3 => Alert::Toast,
-        Level::Notice | Level::Warning => Alert::None,
+        Level::Low if s.toast_p3 => Alert::Toast,
+        Level::High if s.toast_p2 => Alert::Toast,
+        Level::Low | Level::High => Alert::None,
         Level::Critical => Alert::Popup,
         Level::Emergency => Alert::Takeover,
     }
 }
 
-/// Whether a popup or takeover already open for this alarm should stay:
+/// Whether a toast, popup or takeover for this alarm should stay:
 /// until this person acks it or it resolves (D18: takeovers close per
 /// person). `alarm` is `None` once it has dropped out of the list.
 pub fn alert_stays(alarm: Option<&AgentAlarm>) -> bool {
     alarm.is_some_and(|a| !a.acked_by_me && a.state != AlarmState::Resolved)
 }
 
-/// CODE RED opens for any Level 5 alarm this person hasn't acked, straight
-/// from the list (safety rule 1: Level 5 reaches every device), unless
-/// `depends` holds it. Lower levels wait for the hub's `alert`.
+/// CODE RED opens for any E alarm this person hasn't acked, straight from
+/// the list, unless `depends` holds it: it's on every screen of the house,
+/// whatever anyone's rules say. Lower levels wait for the hub's `alert`.
 pub fn takes_over(a: &AgentAlarm) -> bool {
     a.level == Level::Emergency && !a.held && alert_stays(Some(a))
 }
@@ -56,7 +55,7 @@ pub fn frame_for(a: &AgentAlarm, s: &Settings) -> Frame {
     }
     match a.level {
         Level::Emergency => Frame::Red,
-        Level::Critical if s.frame_level4 => Frame::Amber,
+        Level::Critical if s.frame_p1 => Frame::Amber,
         _ => Frame::None,
     }
 }
@@ -81,7 +80,7 @@ pub fn bar_text(list: &[&AgentAlarm], now_ms: i64) -> String {
     let head = if a.level == Level::Emergency {
         "CODE RED".to_string()
     } else {
-        format!("LEVEL {}", a.level.number())
+        a.level.code().to_string()
     };
     let mut t = format!("{head} · {}", a.title);
     if a.is_drill {
@@ -101,7 +100,7 @@ pub fn bar_text(list: &[&AgentAlarm], now_ms: i64) -> String {
 pub fn pill_text(list: &[&AgentAlarm]) -> String {
     match list.first() {
         Some(a) if a.level == Level::Emergency => format!("CODE RED · {}", list.len()),
-        Some(a) => format!("LEVEL {} · {}", a.level.number(), list.len()),
+        Some(a) => format!("{} · {}", a.level.code(), list.len()),
         None => String::new(),
     }
 }
@@ -140,9 +139,8 @@ mod tests {
     #[test]
     fn each_level_gets_its_alert() {
         let s = Settings::default();
-        assert_eq!(alert_for(&alarm(Level::Info, false), &s), Alert::None);
-        assert_eq!(alert_for(&alarm(Level::Notice, false), &s), Alert::Toast);
-        assert_eq!(alert_for(&alarm(Level::Warning, false), &s), Alert::Toast);
+        assert_eq!(alert_for(&alarm(Level::Low, false), &s), Alert::Toast);
+        assert_eq!(alert_for(&alarm(Level::High, false), &s), Alert::Toast);
         assert_eq!(alert_for(&alarm(Level::Critical, false), &s), Alert::Popup);
         assert_eq!(
             alert_for(&alarm(Level::Emergency, false), &s),
@@ -154,12 +152,12 @@ mod tests {
     #[test]
     fn toasts_can_be_turned_off_but_not_popups_or_code_red() {
         let s = Settings {
-            toast_level2: false,
-            toast_level3: false,
-            frame_level4: false,
+            toast_p3: false,
+            toast_p2: false,
+            frame_p1: false,
             ..Settings::default()
         };
-        assert_eq!(alert_for(&alarm(Level::Notice, false), &s), Alert::None);
+        assert_eq!(alert_for(&alarm(Level::Low, false), &s), Alert::None);
         assert_eq!(alert_for(&alarm(Level::Critical, false), &s), Alert::Popup);
         assert_eq!(
             alert_for(&alarm(Level::Emergency, false), &s),

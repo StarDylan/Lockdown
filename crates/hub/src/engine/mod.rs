@@ -7,35 +7,24 @@
 
 use crate::agents::AgentRegistry;
 use crate::db::{self, AlarmRow, PersonRow};
-use crate::defaults::{builtin_routes, RouteDef, StepDef, DEFAULT_ROUTE};
+use crate::escalation::{self, Channel, Policy, DEFAULT_POLICY};
 use crate::grafana::{label_key, public_labels, ActiveAlert, GrafanaOps, Labels};
 use crate::notify::{Notifier, PushKind, PushMessage};
 use crate::presence::{Field, PresenceStore};
-use crate::routing::{self, AlarmCtx, Chain, DeviceCtx, Endpoint, Outcome, PersonCtx};
-use crate::time::{clock_time, human_duration, Clock, Millis, MINUTE, SECOND};
+use crate::time::{clock_time, human_duration, Clock, Millis, MINUTE};
 use anyhow::{anyhow, bail, Context, Result};
 use lockdown_protocol::{AgentAlarm, AlarmState, HubMessage, Level};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::SqlitePool;
-use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, RwLock};
+use std::collections::HashSet;
+use std::sync::Arc;
 use tokio::sync::{watch, Mutex, Notify};
 
-/// Presence changes must hold this long before Follow reroutes (safety rule 4).
-pub const SETTLE: Millis = 2 * MINUTE;
-/// Level 5 repeats at least this often.
-pub const EMERGENCY_REPEAT: Millis = MINUTE;
+/// Pushes for an alarm older than this say how long it's been going.
+pub const SINCE_AFTER: Millis = 2 * MINUTE;
 /// How long an All clear silence lasts if the source never recovers.
 pub const ALL_CLEAR_SILENCE: Millis = 30 * 24 * 60 * MINUTE;
-
-#[derive(Debug, Clone)]
-pub enum Source {
-    /// Grafana's webhook, sent to this chain's contact point.
-    Webhook { chain: String },
-    /// Found in Grafana's active alerts by reconciliation.
-    Reconcile,
-}
 
 #[derive(Debug, Clone)]
 pub struct IncomingAlert {
@@ -43,7 +32,6 @@ pub struct IncomingAlert {
     pub annotations: Labels,
     pub fingerprint: Option<String>,
     pub firing: bool,
-    pub source: Source,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,28 +58,19 @@ impl ClearReason {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum Action {
-    Ack {
-        note: Option<String>,
-    },
+    Ack,
     /// "Mark as triggered".
-    Unack {
-        reason: Option<String>,
-    },
+    Unack,
     Snooze {
         until: Millis,
-        note: Option<String>,
     },
-    EscalateNow {
-        note: Option<String>,
-    },
+    EscalateNow,
     AllClear {
         reason: ClearReason,
-        details: Option<String>,
     },
-    Reopen {
-        reason: Option<String>,
-    },
-    Note {
+    Reopen,
+    /// Replaces the alarm's one shared note (D57). Empty clears it.
+    SetNote {
         note: String,
     },
 }
@@ -126,8 +105,6 @@ pub struct Engine {
     grafana: Arc<dyn GrafanaOps>,
     pub presence: PresenceStore,
     pub agents: AgentRegistry,
-    routes: RwLock<HashMap<String, RouteDef>>,
-    timings: RwLock<crate::quiet::Timings>,
     lock: Mutex<()>,
     /// Woken when timers change, so the scheduler re-reads the next due time.
     pub timers_changed: Notify,
@@ -164,8 +141,6 @@ impl Engine {
             grafana,
             presence,
             agents: AgentRegistry::default(),
-            routes: RwLock::new(HashMap::new()),
-            timings: RwLock::new(HashMap::new()),
             lock: Mutex::new(()),
             timers_changed: Notify::new(),
             changed,
@@ -181,96 +156,41 @@ impl Engine {
         self.changed.send_modify(|v| *v += 1);
     }
 
-    // ---------------------------------------------------------------- routes
-
-    /// Replaces the routes read from Grafana's policy tree.
-    pub fn set_routes(&self, routes: Vec<RouteDef>) {
-        let mut map = self.routes.write().unwrap();
-        map.clear();
-        for r in routes {
-            map.insert(r.name.clone(), r);
+    /// The alarm's escalation policy: by its slug, else Household, else
+    /// the built-in Household if even that was deleted from the database.
+    pub async fn policy(&self, slug: &str) -> Result<Policy> {
+        if let Some(p) = db::policy(&self.db, slug).await? {
+            return Ok(p);
         }
-    }
-
-    pub fn route(&self, name: &str) -> RouteDef {
-        if let Some(chain) = name.strip_prefix("chain:") {
-            return RouteDef {
-                name: name.to_string(),
-                steps: vec![StepDef {
-                    chain_slug: chain.to_string(),
-                    delay: 0,
-                    repeat: 60 * MINUTE,
-                    quiet: Default::default(),
-                }],
-            };
+        if let Some(p) = db::policy(&self.db, DEFAULT_POLICY).await? {
+            return Ok(p);
         }
-        if let Some(r) = self.routes.read().unwrap().get(name) {
-            return r.clone();
+        Ok(escalation::builtin_policies()
+            .into_iter()
+            .find(|p| p.slug == DEFAULT_POLICY)
+            .expect("household policy exists"))
+    }
+
+    /// Records a presence value from Home Assistant (shown on the People
+    /// page and published over MQTT; alarms don't depend on it).
+    pub async fn presence_changed(
+        &self,
+        person: &str,
+        field: Field,
+        value: Option<bool>,
+    ) -> Result<()> {
+        let _g = self.lock.lock().await;
+        if db::person(&self.db, person).await?.is_none() {
+            return Ok(());
         }
-        let builtin = builtin_routes();
-        builtin
-            .iter()
-            .find(|r| r.name == name)
-            .or_else(|| builtin.iter().find(|r| r.name == DEFAULT_ROUTE))
-            .cloned()
-            .expect("household route exists")
-    }
-
-    fn route_has_chain(&self, route: &str, chain: &str) -> bool {
-        self.route(route)
-            .steps
-            .iter()
-            .any(|s| s.chain_slug == chain)
-    }
-
-    async fn chain(&self, slug: &str) -> Result<Chain> {
-        let rows = db::chains(&self.db).await?;
-        rows.into_iter()
-            .find(|c| c.slug == slug)
-            .or_else(|| {
-                crate::defaults::builtin_chains()
-                    .into_iter()
-                    .find(|c| c.slug == slug)
-            })
-            .ok_or_else(|| anyhow!("no chain {slug:?}"))
-    }
-
-    // ---------------------------------------------------------------- people
-
-    async fn people_ctx(&self) -> Result<(Vec<PersonRow>, Vec<PersonCtx>)> {
-        let people = db::people(&self.db).await?;
-        let devices: Vec<(String, String)> = sqlx::query_as("SELECT id, person_id FROM devices")
-            .fetch_all(&self.db)
-            .await?;
-        let ctx = people
-            .iter()
-            .map(|p| PersonCtx {
-                id: p.id.clone(),
-                roles: p.role_list(),
-                has_phone: p.ha_notify_service.is_some(),
-                presence: self.presence.get(&p.id),
-                devices: devices
-                    .iter()
-                    .filter(|(_, owner)| owner == &p.id)
-                    .map(|(id, _)| {
-                        let live = self.agents.presence(id);
-                        DeviceCtx {
-                            id: id.clone(),
-                            online: live.is_some(),
-                            in_use: live.map(|l| l.in_use).unwrap_or(false),
-                        }
-                    })
-                    .collect(),
-            })
-            .collect();
-        Ok((people, ctx))
-    }
-
-    /// Who a chain would reach right now for an alarm like this (the chain
-    /// builder's live preview, and every delivery).
-    pub async fn preview(&self, chain: &Chain, alarm: &AlarmCtx) -> Result<routing::Resolution> {
-        let (_, ctx) = self.people_ctx().await?;
-        Ok(routing::resolve(chain, alarm, &ctx))
+        if self
+            .presence
+            .set(&self.db, person, field, value, self.now())
+            .await?
+        {
+            tracing::debug!(person, field = field.as_str(), ?value, "presence changed");
+        }
+        Ok(())
     }
 }
 
@@ -278,12 +198,11 @@ mod actions;
 mod agents;
 mod alerts;
 mod explain;
-mod follow;
-mod quiet;
+mod layers;
 mod resolve;
 mod send;
-mod steps;
+mod summary;
 mod timers;
 
 pub use explain::ActionKind;
-pub use follow::Summary;
+pub use summary::Summary;

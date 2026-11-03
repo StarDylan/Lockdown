@@ -1,8 +1,20 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block content %}
+{% if let Some(u) = undo %}
+<form method="post" action="/alarms/{{ c.id }}/{{ u.slug }}" class="flash" role="status">
+  <span>{{ u.text }}</span><button class="link">Undo</button>
+</form>
+{% endif %}
 {% include "_hero.html" %}
 <div class="detail">
   <section class="detail-main">
+    <h2 class="section">Note</h2>
+    <form method="post" action="/alarms/{{ c.id }}/note" class="note" data-note>
+      <div class="note-view" tabindex="0" title="Double-click to edit">{% if c.note.is_empty() %}<span class="muted">No note yet. Double-click to add one.</span>{% else %}{{ c.note }}{% endif %}</div>
+      <textarea name="note" rows="4" placeholder="What's happening? Anyone can edit this at any time.">{{ c.note }}</textarea>
+      <div class="note-actions"><button class="primary">Save note</button> <button type="button" class="link" data-note-cancel>Cancel</button> <span class="muted small">Ctrl+Enter saves, Esc cancels.</span></div>
+    </form>
     <h2 class="section">Timeline</h2>
     <ol class="timeline">
       {% for e in timeline %}
@@ -16,7 +28,7 @@
   <aside class="detail-side">
     <section>
       <h2 class="section">People</h2>
-      {% if c.people.is_empty() %}<p class="muted">Nobody has been notified yet.</p>{% else %}
+      {% if c.people.is_empty() %}<p class="muted">Nobody has been reached yet.</p>{% else %}
       <ul class="people">
         {% for p in c.people %}<li><span>{{ p.name }}</span>{% if let Some(at) = p.acked %}<span class="ok">✓ <time>{{ at }}</time></span>{% else %}<span class="muted">not yet</span>{% endif %}</li>{% endfor %}
       </ul>{% endif %}

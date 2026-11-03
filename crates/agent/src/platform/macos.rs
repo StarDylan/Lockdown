@@ -53,7 +53,7 @@ fn ns_window(w: &Window) -> Option<&AnyObject> {
 
 /// Above other windows and on every Space, including over full-screen
 /// apps; CODE RED goes above the menu bar and the Dock too.
-pub fn decorate_os(w: &Window, kind: Kind) {
+pub fn decorate_os(w: &Window, kind: Kind, _rect: Option<[i32; 4]>) {
     let Some(win) = ns_window(w) else { return };
     let level = match kind {
         Kind::Takeover => SCREEN_SAVER_LEVEL,
@@ -135,6 +135,15 @@ pub fn appbar_remove(_w: &Window) {}
 
 /// Only Windows' taskbar climbs over always-on-top windows.
 pub fn raise(_w: &Window) {}
+
+pub fn unpin(_w: &Window) {}
+
+/// CODE RED takes the keyboard on the monitor in use.
+pub fn take_focus(w: &Window) {
+    w.focus_window();
+}
+
+pub fn keep_focus(_w: &Window) {}
 
 thread_local! {
     static SOUND: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };

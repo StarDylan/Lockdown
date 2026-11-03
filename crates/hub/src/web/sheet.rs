@@ -1,5 +1,6 @@
-//! Confirmation sheets (D27, `alarm-lifecycle.md`): every action says what
-//! it will do and takes a note before it happens.
+//! Actions on an alarm (D58, `alarm-lifecycle.md`). Ack and All clear are
+//! one click, with Undo after. The rest (under More) open a short sheet
+//! that says what they'll do first. The alarm's note is edited in place.
 
 use super::alarms::{card, Card};
 use super::{not_found, render, Layout, St, User, WebError, WebResult};
@@ -19,6 +20,13 @@ pub const REASONS: [(&str, &str); 5] = [
     ("duplicate", "Duplicate"),
     ("other", "Other"),
 ];
+
+pub fn reasons() -> Vec<(String, String)> {
+    REASONS
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
+}
 
 fn reason(code: &str) -> Option<ClearReason> {
     Some(match code {
@@ -72,7 +80,6 @@ struct SheetPage {
     lines: Vec<String>,
     is_clear: bool,
     is_snooze: bool,
-    note_required: bool,
     reasons: Vec<(String, String)>,
     snooze: Vec<(String, String)>,
     error: Option<String>,
@@ -88,7 +95,7 @@ async fn page(
     let a = db::alarm(&s.engine.db, id)
         .await?
         .ok_or_else(|| not_found("That alarm"))?;
-    let lines = s.engine.explain(&a, kind, &u.person.id).await?;
+    let lines = s.engine.explain(&a, kind).await?;
     let c = card(&s.engine, &a, &u.person.id).await?;
     Ok(render(&SheetPage {
         l: u.page("alarms", format!("{} · {}", kind.label(), a.title)),
@@ -99,11 +106,7 @@ async fn page(
         lines,
         is_clear: kind == ActionKind::AllClear,
         is_snooze: kind == ActionKind::Snooze,
-        note_required: kind == ActionKind::Note,
-        reasons: REASONS
-            .iter()
-            .map(|(a, b)| (a.to_string(), b.to_string()))
-            .collect(),
+        reasons: reasons(),
         snooze: snooze_options(s.engine.clock.now()),
         error,
     }))
@@ -124,8 +127,6 @@ pub async fn sheet(
 #[derive(Deserialize)]
 pub struct SheetForm {
     #[serde(default)]
-    note: String,
-    #[serde(default)]
     reason: String,
     #[serde(default)]
     snooze: String,
@@ -138,47 +139,33 @@ pub async fn act(
     Form(f): Form<SheetForm>,
 ) -> WebResult<Response> {
     let kind = kind_of(&slug)?;
-    let note = Some(f.note.trim().to_string()).filter(|n| !n.is_empty());
     let now = s.engine.clock.now();
     let action = match kind {
-        ActionKind::Ack => Action::Ack { note },
-        ActionKind::Unack => Action::Unack { reason: note },
+        ActionKind::Ack => Action::Ack,
+        ActionKind::Unack => Action::Unack,
         ActionKind::Snooze => Action::Snooze {
             until: match f.snooze.as_str() {
                 "4h" => now + 240 * MINUTE,
                 "8am" => next_8am(now),
                 _ => now + 60 * MINUTE,
             },
-            note,
         },
-        ActionKind::EscalateNow => Action::EscalateNow { note },
-        ActionKind::AllClear => match reason(&f.reason) {
-            Some(reason) => Action::AllClear {
-                reason,
-                details: note,
-            },
-            None => {
-                let p = page(
-                    &s,
-                    &u,
-                    id,
-                    kind,
-                    Some("Choose a reason for the All clear.".into()),
-                )
-                .await?;
-                return Ok((StatusCode::UNPROCESSABLE_ENTITY, p).into_response());
-            }
+        ActionKind::EscalateNow => Action::EscalateNow,
+        // The page's picker always sends one; "Other" if not.
+        ActionKind::AllClear => Action::AllClear {
+            reason: reason(&f.reason).unwrap_or(ClearReason::Other),
         },
-        ActionKind::Reopen => Action::Reopen { reason: note },
-        ActionKind::Note => Action::Note {
-            note: note.unwrap_or_default(),
-        },
+        ActionKind::Reopen => Action::Reopen,
     };
     match s
         .engine
         .act(id, action, &Actor::person(&u.person.id, "hub page"))
         .await
     {
+        // Ack and All clear come back with Undo.
+        Ok(()) if kind.is_primary() => {
+            Ok(Redirect::to(&format!("/alarms/{id}?done={slug}")).into_response())
+        }
         Ok(()) => Ok(Redirect::to(&format!("/alarms/{id}")).into_response()),
         Err(e) => {
             let p = page(&s, &u, id, kind, Some(format!("{e:#}")))
@@ -187,4 +174,27 @@ pub async fn act(
             Ok((StatusCode::UNPROCESSABLE_ENTITY, p).into_response())
         }
     }
+}
+
+#[derive(Deserialize)]
+pub struct NoteForm {
+    #[serde(default)]
+    note: String,
+}
+
+/// Saves the alarm's one shared note (D57).
+pub async fn note(
+    State(s): St,
+    u: User,
+    Path(id): Path<i64>,
+    Form(f): Form<NoteForm>,
+) -> WebResult<Response> {
+    s.engine
+        .act(
+            id,
+            Action::SetNote { note: f.note },
+            &Actor::person(&u.person.id, "hub page"),
+        )
+        .await?;
+    Ok(Redirect::to(&format!("/alarms/{id}")).into_response())
 }

@@ -2,7 +2,8 @@
 // and `DeckCommand` in `crates/protocol/src/deck.rs`; the shared fixture in
 // `fixtures/status.json` is checked by tests on both sides.
 
-export type LevelName = "info" | "notice" | "warning" | "critical" | "emergency";
+/** `e` Emergency, `p1` Critical, `p2` High priority, `p3` Low priority (D55). */
+export type LevelName = "e" | "p1" | "p2" | "p3";
 export type AlarmState = "triggered" | "acknowledged" | "resolved";
 
 export interface AgentAlarm {
@@ -27,16 +28,10 @@ export interface Status {
 	online: boolean;
 	/** Every active alarm, highest level first. */
 	alarms: AgentAlarm[];
-	/** The alarm whose confirmation sheet is open. */
-	sheet_for: number | null;
 }
 
-/** Plugin → agent. Every action goes through the agent's sheets. */
-export type Command =
-	| { type: "press"; alarm_id: number }
-	| { type: "open_list" }
-	| { type: "open_all_clear"; alarm_id?: number | null }
-	| { type: "open_test_alarm" };
+/** Plugin → agent: the status key opens the most severe alarm's sheet. */
+export type Command = { type: "open_list" };
 
 /** `{"port", "key"}`, written by the agent to its config directory. */
 export interface DeckFile {
@@ -44,12 +39,17 @@ export interface DeckFile {
 	key: string;
 }
 
-export const LEVELS: Record<LevelName, number> = {
+/** Stored level, 1 P3 … 4 E. An agent from before D55 sends the old names. */
+export const LEVELS: Record<string, number> = {
+	p3: 1,
+	p2: 2,
+	p1: 3,
+	e: 4,
 	info: 1,
-	notice: 2,
-	warning: 3,
-	critical: 4,
-	emergency: 5,
+	notice: 1,
+	warning: 2,
+	critical: 3,
+	emergency: 4,
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -82,7 +82,6 @@ export function parseStatus(text: string): Status | null {
 		type: "status",
 		online: v.online,
 		alarms: v.alarms.filter(isAlarm).map((a) => ({ ...a, is_drill: a.is_drill === true, held: a.held === true })),
-		sheet_for: typeof v.sheet_for === "number" ? v.sheet_for : null,
 	};
 }
 

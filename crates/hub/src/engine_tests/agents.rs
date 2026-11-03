@@ -1,10 +1,9 @@
-//! Desktop computers (Phase 3): alerts reach a connected computer, acks
-//! from it count for its person, and a computer going away reroutes once
-//! the change has settled.
+//! Desktop computers (Phase 3): a "desktop" rule reaches every computer of
+//! the person's that's online, and acks from it count for its person.
 
 use super::*;
-use crate::engine::SETTLE;
-use lockdown_protocol::{AgentPresence, AlarmState, HubMessage};
+use crate::time::MINUTE;
+use lockdown_protocol::{AgentPresence, AlarmState, HubMessage, Level};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 struct Computer {
@@ -26,18 +25,12 @@ impl Computer {
 }
 
 impl World {
-    /// Links and connects a computer for `person`, in use, and lets that settle.
+    /// Links and connects a computer for `person`.
     async fn computer(&self, person: &str, name: &str) -> Computer {
         let (id, _) = db::create_device(&self.engine.db, person, name, Some("macos"), START)
             .await
             .unwrap();
         let row = db::device(&self.engine.db, &id).await.unwrap().unwrap();
-        let c = self.connect(row).await;
-        self.advance(SETTLE + MINUTE).await;
-        c
-    }
-
-    async fn connect(&self, row: db::DeviceRow) -> Computer {
         let (tx, rx) = unbounded_channel();
         let conn = self.engine.agents.connect(&row.id, tx);
         self.engine
@@ -46,33 +39,44 @@ impl World {
             .unwrap();
         Computer { row, conn, rx }
     }
-
-    async fn disconnect(&self, c: &Computer) {
-        self.engine
-            .agent_presence(&c.row.id, c.conn, None)
-            .await
-            .unwrap();
-    }
 }
 
-const PRINTER: &[(&str, &str)] = &[
-    ("alertname", "PrinterPaper"),
-    ("severity", "notice"),
-    ("route", "desk-first"),
-];
+const PRINTER: &[(&str, &str)] = &[("alertname", "PrinterPaper"), ("severity", "p3")];
 
 #[tokio::test]
-async fn an_alert_reaches_the_computer_in_use_instead_of_phones() {
+async fn a_desktop_rule_reaches_the_persons_computers() {
     let w = world().await;
     let mut mac = w.computer("dylan", "Dylan's Mac").await;
-    w.ha.take();
+    let mut pc = w.computer("sam", "Sam's PC").await;
+    w.rules("dylan", &[(Level::Low, 0, "desktop")]).await;
+    w.rules("sam", &[(Level::Low, 10, "desktop")]).await;
     let id = w.fire(PRINTER).await;
     assert_eq!(mac.alerts(), [id]);
+    assert!(pc.alerts().is_empty(), "Sam's rule waits 10 minutes");
     assert!(w.ha.take().is_empty(), "nobody's phone buzzes");
     let d = db::deliveries(&w.engine.db, id).await.unwrap();
     assert!(d
         .iter()
         .any(|d| d.channel == "desktop" && d.device_id.as_deref() == Some("dylans_mac")));
+    w.advance(10 * MINUTE).await;
+    assert_eq!(pc.alerts(), [id]);
+}
+
+#[tokio::test]
+async fn a_desktop_rule_with_no_computer_online_is_recorded() {
+    let w = world().await;
+    let mac = w.computer("dylan", "Dylan's Mac").await;
+    w.engine
+        .agent_presence(&mac.row.id, mac.conn, None)
+        .await
+        .unwrap();
+    w.rules("dylan", &[(Level::Low, 0, "desktop")]).await;
+    let id = w.fire(PRINTER).await;
+    let d = db::deliveries(&w.engine.db, id).await.unwrap();
+    let mine: Vec<_> = d.iter().filter(|d| d.person_id == "dylan").collect();
+    assert_eq!(mine.len(), 1);
+    assert_eq!(mine[0].outcome, "failed");
+    assert_eq!(mine[0].error.as_deref(), Some("no computer online"));
 }
 
 #[tokio::test]
@@ -80,10 +84,7 @@ async fn an_ack_on_the_computer_counts_for_its_person() {
     let w = world().await;
     let mac = w.computer("dylan", "Dylan's Mac").await;
     let id = w.fire(PRINTER).await;
-    w.engine
-        .agent_ack(&mac.row, id, Some("Loaded paper".into()))
-        .await
-        .unwrap();
+    w.engine.agent_ack(&mac.row, id).await.unwrap();
     assert_eq!(w.alarm(id).await.state(), AlarmState::Acknowledged);
     let ev = db::alarm_events(&w.engine.db, id).await.unwrap();
     let ack = ev.iter().find(|e| e.action == "ack").unwrap();
@@ -95,32 +96,4 @@ async fn an_ack_on_the_computer_counts_for_its_person() {
     // Sam's computer would show it too (D25), not acked by Sam.
     let sams = w.engine.agent_alarms("sam").await.unwrap();
     assert!(sams.iter().any(|a| a.id == id && !a.acked_by_me));
-}
-
-#[tokio::test]
-async fn a_computer_going_away_reroutes_to_phones_after_the_settle() {
-    let w = world().await;
-    let mac = w.computer("dylan", "Dylan's Mac").await;
-    let id = w.fire(PRINTER).await;
-    w.ha.take();
-    w.disconnect(&mac).await;
-    w.advance(MINUTE).await;
-    assert!(w.ha.take().is_empty(), "not before the settle time");
-    w.advance(SETTLE).await;
-    // Nobody at a computer: the chain's next target, phones at home.
-    assert_eq!(who(&w.ha.take()), ["dylan", "sam"]);
-    assert!(w.events(id).await.contains(&"rerouted".to_string()));
-}
-
-#[tokio::test]
-async fn a_computer_that_drops_and_comes_back_doesnt_reroute() {
-    let w = world().await;
-    let mac = w.computer("dylan", "Dylan's Mac").await;
-    w.fire(PRINTER).await;
-    w.ha.take();
-    w.disconnect(&mac).await;
-    w.advance(30 * crate::time::SECOND).await;
-    let _back = w.connect(mac.row.clone()).await;
-    w.advance(SETTLE + MINUTE).await;
-    assert!(w.ha.take().is_empty());
 }

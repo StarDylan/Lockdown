@@ -1,4 +1,4 @@
-//! Sending one delivery, repeats, and who has been notified.
+//! Sending one notification, and who an alarm has reached.
 
 use super::*;
 
@@ -8,7 +8,7 @@ impl Engine {
         let drill = if alarm.is_drill { "DRILL · " } else { "" };
         let title = match (kind, level) {
             (_, Level::Emergency) => format!("{drill}CODE RED · {}", alarm.title),
-            _ => format!("{drill}{}", alarm.title),
+            _ => format!("{drill}{} · {}", level.code(), alarm.title),
         };
         let ann: Labels = serde_json::from_str(&alarm.annotations_json).unwrap_or_default();
         let detail = ann
@@ -18,7 +18,7 @@ impl Engine {
             .unwrap_or_else(|| level.to_string());
         let now = self.now();
         let message = match kind {
-            _ if now - alarm.fired_at > SETTLE => format!(
+            _ if now - alarm.fired_at > SINCE_AFTER => format!(
                 "{detail} · since {} ({} ago)",
                 clock_time(alarm.fired_at),
                 human_duration(now - alarm.fired_at)
@@ -28,66 +28,127 @@ impl Engine {
         (title, message)
     }
 
-    pub(super) async fn send(
+    /// Sends one notification to a person: a push to their phone, or the
+    /// alert on every computer of theirs that's online.
+    pub(super) async fn deliver(
+        &self,
+        alarm: &AlarmRow,
+        person: &str,
+        channel: Channel,
+        layer: i64,
+    ) -> Result<()> {
+        let Some(p) = db::person(&self.db, person).await? else {
+            return Ok(());
+        };
+        match channel {
+            Channel::Phone => {
+                let first: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM deliveries WHERE alarm_id = ? AND person_id = ? AND channel = 'phone'",
+                )
+                .bind(alarm.id)
+                .bind(person)
+                .fetch_one(&self.db)
+                .await?;
+                let kind = if first == 0 {
+                    PushKind::Alert
+                } else {
+                    PushKind::Repeat
+                };
+                let result = match p.ha_notify_service.as_deref().filter(|s| !s.is_empty()) {
+                    Some(service) => {
+                        let (title, message) = self.push_text(alarm, &kind);
+                        self.notifier
+                            .push(&PushMessage {
+                                notify_service: service.to_string(),
+                                person_id: p.id.clone(),
+                                alarm_id: alarm.id,
+                                level: alarm.level(),
+                                kind: kind.clone(),
+                                title,
+                                message,
+                                url: format!("{}/alarms/{}", self.config.public_url, alarm.id),
+                                is_drill: alarm.is_drill,
+                            })
+                            .await
+                    }
+                    None => Err(anyhow!("{} has no phone set up", p.name)),
+                };
+                let dkind = if kind == PushKind::Alert {
+                    "push"
+                } else {
+                    "repeat"
+                };
+                self.record(alarm, &p, None, "phone", layer, dkind, result)
+                    .await
+            }
+            Channel::Desktop => {
+                let devices: Vec<String> =
+                    sqlx::query_scalar("SELECT id FROM devices WHERE person_id = ? ORDER BY id")
+                        .bind(person)
+                        .fetch_all(&self.db)
+                        .await?;
+                let online: Vec<&String> = devices
+                    .iter()
+                    .filter(|d| self.agents.presence(d).is_some())
+                    .collect();
+                if online.is_empty() {
+                    let why = if devices.is_empty() {
+                        "no computer linked"
+                    } else {
+                        "no computer online"
+                    };
+                    return self
+                        .record(
+                            alarm,
+                            &p,
+                            None,
+                            "desktop",
+                            layer,
+                            "desktop",
+                            Err(anyhow!(why)),
+                        )
+                        .await;
+                }
+                let a = self.agent_alarm(alarm, person).await?;
+                for d in online {
+                    let r = self.agents.send(d, HubMessage::Alert { alarm: a.clone() });
+                    self.record(alarm, &p, Some(d.clone()), "desktop", layer, "desktop", r)
+                        .await?;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn record(
         &self,
         alarm: &AlarmRow,
         person: &PersonRow,
-        ep: &Endpoint,
-        step: i64,
-        kind: PushKind,
+        device: Option<String>,
+        channel: &str,
+        layer: i64,
+        kind: &str,
+        result: Result<()>,
     ) -> Result<()> {
-        let (channel, device, result, dkind) = match ep {
-            Endpoint::Phone { .. } => {
-                let Some(service) = &person.ha_notify_service else {
-                    return Ok(());
-                };
-                let (title, message) = self.push_text(alarm, &kind);
-                let msg = PushMessage {
-                    notify_service: service.clone(),
-                    person_id: person.id.clone(),
-                    alarm_id: alarm.id,
-                    level: alarm.level(),
-                    kind: kind.clone(),
-                    title,
-                    message,
-                    url: format!("{}/alarms/{}", self.config.public_url, alarm.id),
-                    is_drill: alarm.is_drill,
-                };
-                let dkind = match kind {
-                    PushKind::Alert => "push",
-                    PushKind::Repeat => "repeat",
-                    PushKind::Test => "test",
-                };
-                ("phone", None, self.notifier.push(&msg).await, dkind)
-            }
-            Endpoint::Desktop { device, .. } => {
-                let a = self.agent_alarm(alarm, &person.id).await?;
-                (
-                    "desktop",
-                    Some(device.clone()),
-                    self.agents.send(device, HubMessage::Alert { alarm: a }),
-                    "desktop",
-                )
-            }
-        };
         let (outcome, error) = match &result {
             Ok(()) => ("sent", None),
             Err(e) => {
-                tracing::warn!(alarm = alarm.id, person = %person.id, "delivery failed: {e:#}");
+                tracing::warn!(alarm = alarm.id, person = %person.id, channel, "delivery failed: {e:#}");
                 ("failed", Some(format!("{e:#}")))
             }
         };
         sqlx::query(
-            "INSERT INTO deliveries (alarm_id, person_id, device_id, channel, step, level, kind, sent_at, outcome, error)
+            "INSERT INTO deliveries (alarm_id, person_id, device_id, channel, layer, level, kind, sent_at, outcome, error)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(alarm.id)
         .bind(&person.id)
         .bind(device)
         .bind(channel)
-        .bind(step)
+        .bind(layer)
         .bind(alarm.level)
-        .bind(dkind)
+        .bind(kind)
         .bind(self.now())
         .bind(outcome)
         .bind(error)
@@ -117,51 +178,12 @@ impl Engine {
         })
     }
 
-    /// People who were alerted and haven't acked.
-    pub(super) async fn unacked_recipients(&self, alarm_id: i64) -> Result<Vec<String>> {
-        Ok(sqlx::query_scalar(
-            "SELECT DISTINCT d.person_id FROM deliveries d
-             WHERE d.alarm_id = ? AND d.kind IN ('push', 'desktop')
-               AND NOT EXISTS (SELECT 1 FROM alarm_acks k WHERE k.alarm_id = d.alarm_id AND k.person_id = d.person_id)
-             ORDER BY d.person_id",
-        )
-        .bind(alarm_id)
-        .fetch_all(&self.db)
-        .await?)
-    }
-
+    /// Everyone the alarm has reached.
     pub(super) async fn notified(&self, alarm_id: i64) -> Result<Vec<String>> {
-        Ok(sqlx::query_scalar(
-            "SELECT DISTINCT person_id FROM deliveries WHERE alarm_id = ? AND kind IN ('push', 'desktop')
-             ORDER BY person_id",
-        )
-        .bind(alarm_id)
-        .fetch_all(&self.db)
-        .await?)
-    }
-
-    pub(super) async fn repeat(&self, alarm: &AlarmRow) -> Result<()> {
-        let recipients = self.unacked_recipients(alarm.id).await?;
-        if recipients.is_empty() {
-            return Ok(());
-        }
-        if let Some(until) = self.quiet_until(alarm, alarm.current_step as usize) {
-            self.schedule(Some(alarm.id), "repeat", 0, until, None)
-                .await?;
-            return self.note_quiet(alarm, "repeats", until).await;
-        }
-        let people = db::people(&self.db).await?;
-        for id in &recipients {
-            if let Some(p) = people.iter().find(|p| &p.id == id) {
-                let ep = Endpoint::Phone { person: id.clone() };
-                self.send(alarm, p, &ep, alarm.current_step, PushKind::Repeat)
-                    .await?;
-            }
-        }
-        if let Some(interval) = alarm.repeat_interval_ms.filter(|i| *i > 0) {
-            self.schedule(Some(alarm.id), "repeat", 0, self.now() + interval, None)
-                .await?;
-        }
-        Ok(())
+        Ok(db::alarm_people(&self.db, alarm_id)
+            .await?
+            .into_iter()
+            .map(|(p, _)| p)
+            .collect())
     }
 }

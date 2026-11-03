@@ -1,6 +1,5 @@
-// The four keys. Every action goes through the agent: a press opens its
-// confirmation sheet, and pressing the same alarm's key again confirms it.
-// "All clear" and "Test alarm" open the hub page, where a person confirms.
+// The one key, Status (D56). Pressing it opens the most severe alarm's
+// sheet on this computer, through the agent; acknowledging happens there.
 
 import {
 	action,
@@ -13,8 +12,8 @@ import {
 } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
 import type { Board } from "./board.ts";
-import { allClearKey, alarmKey, dataUrl, emptyKey, statusKey, testKey } from "./keys.ts";
-import { active, assignSlots, type KeySpot, statusView } from "./model.ts";
+import { dataUrl, statusKey } from "./keys.ts";
+import { statusView } from "./model.ts";
 
 type Key = KeyAction<JsonObject>;
 
@@ -28,15 +27,9 @@ function keys(all: Iterable<Action<JsonObject>>, without?: string): Key[] {
 	return out;
 }
 
-/** Redraws a key only when its image changed. */
-function draw(board: Board, key: Key, svg: string): void {
-	if (board.cache.update(key.id, svg)) {
-		void key.setImage(dataUrl(svg));
-	}
-}
-
-abstract class LockdownKey extends SingletonAction {
-	protected readonly board: Board;
+@action({ UUID: "com.lockdown.streamdeck.status" })
+export class StatusAction extends SingletonAction {
+	private readonly board: Board;
 
 	constructor(board: Board) {
 		super();
@@ -44,7 +37,15 @@ abstract class LockdownKey extends SingletonAction {
 		board.onChange(() => this.render());
 	}
 
-	abstract render(without?: string): void;
+	/** Redraws the keys whose image changed. */
+	render(without?: string): void {
+		const svg = statusKey(statusView(this.board.status), this.board.lit);
+		for (const k of keys(this.actions, without)) {
+			if (this.board.cache.update(k.id, svg)) {
+				void k.setImage(dataUrl(svg));
+			}
+		}
+	}
 
 	override onWillAppear(ev: WillAppearEvent): void {
 		this.board.cache.forget(ev.action.id);
@@ -53,104 +54,18 @@ abstract class LockdownKey extends SingletonAction {
 
 	override onWillDisappear(ev: WillDisappearEvent): void {
 		this.board.cache.forget(ev.action.id);
-		// Per-alarm keys move up to fill the gap.
 		this.render(ev.action.id);
 	}
 
-	/** The agent isn't there: say so on the key and try to reach it now. */
-	protected unreachable(key: Key): void {
-		this.board.link.poke();
-		void key.showAlert();
-	}
-}
-
-@action({ UUID: "com.lockdown.streamdeck.status" })
-export class StatusAction extends LockdownKey {
-	render(without?: string): void {
-		const svg = statusKey(statusView(this.board.status), this.board.lit);
-		keys(this.actions, without).forEach((k) => draw(this.board, k, svg));
-	}
-
 	override onKeyDown(ev: KeyDownEvent): void {
+		if (!ev.action.isKey()) return;
 		const s = this.board.status;
-		if (!s || !ev.action.isKey()) {
-			if (ev.action.isKey()) this.unreachable(ev.action);
-			return;
-		}
-		if (s.alarms.length === 0) {
+		if (s && s.alarms.length === 0) {
 			void ev.action.showOk();
-		} else if (!this.board.link.send({ type: "open_list" })) {
-			this.unreachable(ev.action);
-		}
-	}
-}
-
-@action({ UUID: "com.lockdown.streamdeck.alarm" })
-export class AlarmAction extends LockdownKey {
-	private slots(without?: string) {
-		const ks = keys(this.actions, without);
-		const spots: KeySpot[] = ks.map((k) => ({
-			id: k.id,
-			device: k.device.id,
-			row: k.coordinates?.row ?? 0,
-			column: k.coordinates?.column ?? 0,
-		}));
-		return { ks, slots: assignSlots(spots, this.board.status?.alarms ?? []) };
-	}
-
-	render(without?: string): void {
-		const { ks, slots } = this.slots(without);
-		const open = this.board.status?.sheet_for ?? null;
-		for (const k of ks) {
-			const a = slots.get(k.id);
-			draw(this.board, k, a ? alarmKey(a, open === a.id) : emptyKey());
-		}
-	}
-
-	override onKeyDown(ev: KeyDownEvent): void {
-		if (!ev.action.isKey()) return;
-		const a = this.slots().slots.get(ev.action.id);
-		if (!this.board.status) {
-			this.unreachable(ev.action);
-		} else if (a && !this.board.link.send({ type: "press", alarm_id: a.id })) {
-			this.unreachable(ev.action);
-		}
-	}
-}
-
-@action({ UUID: "com.lockdown.streamdeck.all-clear" })
-export class AllClearAction extends LockdownKey {
-	private enabled(): boolean {
-		const s = this.board.status;
-		return !!s && s.online && active(s).length > 0;
-	}
-
-	render(without?: string): void {
-		const svg = allClearKey(this.enabled());
-		keys(this.actions, without).forEach((k) => draw(this.board, k, svg));
-	}
-
-	override onKeyDown(ev: KeyDownEvent): void {
-		if (!ev.action.isKey()) return;
-		if (!this.enabled()) {
+		} else if (!s || !this.board.link.send({ type: "open_list" })) {
+			// The agent isn't there: say so on the key and try to reach it now.
+			this.board.link.poke();
 			void ev.action.showAlert();
-		} else if (!this.board.link.send({ type: "open_all_clear", alarm_id: null })) {
-			this.unreachable(ev.action);
-		}
-	}
-}
-
-@action({ UUID: "com.lockdown.streamdeck.test-alarm" })
-export class TestAlarmAction extends LockdownKey {
-	render(without?: string): void {
-		const svg = testKey(this.board.status !== null);
-		keys(this.actions, without).forEach((k) => draw(this.board, k, svg));
-	}
-
-	override onKeyDown(ev: KeyDownEvent): void {
-		if (!ev.action.isKey()) return;
-		if (!this.board.link.send({ type: "open_test_alarm" })) {
-			this.unreachable(ev.action);
 		}
 	}
 }

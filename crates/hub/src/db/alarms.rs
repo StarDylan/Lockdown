@@ -13,29 +13,28 @@ pub struct AlarmRow {
     pub annotations_json: String,
     pub level: i64,
     pub original_level: i64,
-    pub route: String,
+    pub policy: String,
     pub kind: String,
     pub person: Option<String>,
     pub backup: Option<String>,
     pub depends: Option<String>,
     pub state: String,
-    pub current_step: i64,
+    pub current_layer: i64,
     pub held: bool,
-    pub waiting: bool,
     pub is_drill: bool,
     pub source_firing: bool,
-    pub repeat_interval_ms: Option<i64>,
     pub fired_at: Millis,
     pub first_acked_at: Option<Millis>,
     pub resolved_at: Option<Millis>,
     pub resolved_by: Option<String>,
     pub silence_id: Option<String>,
+    /// The alarm's one shared note (D57).
+    pub note: Option<String>,
 }
 
 impl AlarmRow {
     pub fn level(&self) -> lockdown_protocol::Level {
-        lockdown_protocol::Level::from_number(self.level)
-            .unwrap_or(lockdown_protocol::Level::Warning)
+        lockdown_protocol::Level::from_number(self.level).unwrap_or(lockdown_protocol::Level::High)
     }
     pub fn state(&self) -> lockdown_protocol::AlarmState {
         self.state
@@ -51,9 +50,9 @@ impl AlarmRow {
 }
 
 pub const ALARM_COLS: &str = "id, label_key, grafana_fingerprint, alertname, title, labels_json,
-    annotations_json, level, original_level, route, kind, person, backup, depends, state,
-    current_step, held, waiting, is_drill, source_firing, repeat_interval_ms, fired_at,
-    first_acked_at, resolved_at, resolved_by, silence_id";
+    annotations_json, level, original_level, policy, kind, person, backup, depends, state,
+    current_layer, held, is_drill, source_firing, fired_at,
+    first_acked_at, resolved_at, resolved_by, silence_id, note";
 
 pub async fn alarm(pool: &SqlitePool, id: i64) -> Result<Option<AlarmRow>> {
     Ok(
@@ -98,7 +97,7 @@ pub struct DeliveryRow {
     pub person_id: String,
     pub device_id: Option<String>,
     pub channel: String,
-    pub step: i64,
+    pub layer: i64,
     pub level: i64,
     pub kind: String,
     pub sent_at: Millis,
@@ -108,7 +107,7 @@ pub struct DeliveryRow {
 
 pub async fn deliveries(pool: &SqlitePool, alarm_id: i64) -> Result<Vec<DeliveryRow>> {
     Ok(sqlx::query_as(
-        "SELECT person_id, device_id, channel, step, level, kind, sent_at, outcome, error
+        "SELECT person_id, device_id, channel, layer, level, kind, sent_at, outcome, error
          FROM deliveries WHERE alarm_id = ? ORDER BY sent_at, id",
     )
     .bind(alarm_id)
@@ -119,6 +118,16 @@ pub async fn deliveries(pool: &SqlitePool, alarm_id: i64) -> Result<Vec<Delivery
 pub async fn acks(pool: &SqlitePool, alarm_id: i64) -> Result<Vec<(String, Millis)>> {
     Ok(sqlx::query_as(
         "SELECT person_id, acked_at FROM alarm_acks WHERE alarm_id = ? ORDER BY acked_at",
+    )
+    .bind(alarm_id)
+    .fetch_all(pool)
+    .await?)
+}
+
+/// Everyone the alarm's layers have reached, with the layer, in order.
+pub async fn alarm_people(pool: &SqlitePool, alarm_id: i64) -> Result<Vec<(String, i64)>> {
+    Ok(sqlx::query_as(
+        "SELECT person_id, layer FROM alarm_people WHERE alarm_id = ? ORDER BY reached_at, person_id",
     )
     .bind(alarm_id)
     .fetch_all(pool)

@@ -16,9 +16,6 @@ impl GrafanaOps for NoGrafana {
     async fn put_policy_tree(&self, _: &Value) -> Result<()> {
         Err(anyhow!("GRAFANA_URL is not set"))
     }
-    async fn mute_timings(&self) -> Result<Value> {
-        Err(anyhow!("GRAFANA_URL is not set"))
-    }
     async fn upsert_contact_point(&self, _: &ContactPoint) -> Result<String> {
         Err(anyhow!("GRAFANA_URL is not set"))
     }

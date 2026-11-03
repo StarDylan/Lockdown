@@ -48,29 +48,24 @@ pub fn tag_for(alarm_id: i64) -> String {
 pub fn ack_action(alarm_id: i64, person_id: &str) -> String {
     format!("LOCKDOWN_ACK:{alarm_id}:{person_id}")
 }
-pub fn ack_note_action(alarm_id: i64, person_id: &str) -> String {
-    format!("LOCKDOWN_ACKNOTE:{alarm_id}:{person_id}")
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParsedAction {
     pub alarm_id: i64,
     pub person_id: String,
-    pub with_note: bool,
 }
 
 pub fn parse_action(action: &str) -> Option<ParsedAction> {
     let mut parts = action.splitn(3, ':');
     let kind = parts.next()?;
-    let with_note = match kind {
-        "LOCKDOWN_ACK" => false,
-        "LOCKDOWN_ACKNOTE" => true,
-        _ => return None,
-    };
+    // "Ack with note" (LOCKDOWN_ACKNOTE) is gone from new pushes, but one
+    // still on a lock screen acks the same way.
+    if !matches!(kind, "LOCKDOWN_ACK" | "LOCKDOWN_ACKNOTE") {
+        return None;
+    }
     Some(ParsedAction {
         alarm_id: parts.next()?.parse().ok()?,
         person_id: parts.next()?.to_string(),
-        with_note,
     })
 }
 
@@ -92,13 +87,11 @@ mod tests {
             Some(ParsedAction {
                 alarm_id: 12,
                 person_id: "sam".into(),
-                with_note: false
             })
         );
-        assert!(
-            parse_action(&ack_note_action(3, "dylan"))
-                .unwrap()
-                .with_note
+        assert_eq!(
+            parse_action("LOCKDOWN_ACKNOTE:3:dylan").map(|a| a.alarm_id),
+            Some(3)
         );
         assert_eq!(parse_action("SOMETHING_ELSE"), None);
         assert_eq!(parse_action("LOCKDOWN_ACK:x:sam"), None);

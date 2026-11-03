@@ -48,15 +48,15 @@ Everything is set up on the hub page, and the page signs people in with your OID
 2. Make sure the ID token or userinfo includes the person's groups in a `groups` claim (or set `OIDC_GROUPS_CLAIM`), and create a `lockdown-admin` group with yourself in it.
 3. Set `OIDC_ISSUER` (the URL the discovery document hangs off, without `/.well-known/…`), `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, and restart the hub.
 
-Anyone the provider signs in can use the hub. The first time someone signs in, the hub links them to a person: automatically if their username, name or email matches one person, otherwise it asks who they are. Members of `lockdown-admin` can change chains, routes, people and settings; everyone can act on alarms. The provider must be reachable over **HTTPS**: the hub trusts the ID token because it comes straight from the token endpoint over TLS (OIDC Core 3.1.3.7).
+Anyone the provider signs in can use the hub. The first time someone signs in, the hub links them to a person: automatically if their username, name or email matches one person, otherwise it asks who they are. Members of `lockdown-admin` can change escalation policies, people and settings; everyone can act on alarms and set their own notification rules. The provider must be reachable over **HTTPS**: the hub trusts the ID token because it comes straight from the token endpoint over TLS (OIDC Core 3.1.3.7).
 
 ## 4. Grafana (13.0.2)
 
 1. **Administration > Users and access > Service accounts > Add service account**, role **Admin** (or Editor with the alerting provisioning permissions), then **Add service account token**. Put the token in `GRAFANA_TOKEN`.
 2. Start the hub. Within 30 seconds it:
-   - creates a webhook contact point per chain, named `Lockdown: <chain>` (for example `Lockdown: Everyone`). They're provisioned, so Grafana shows them as read-only: change chains in the hub.
-   - adds one notification policy at the top of the tree, matching `severity=~"info|notice|warning|critical|emergency"`, with a child policy per ready-made route (`routing.md`). This happens once; after that the routes are yours to edit in Grafana's policy editor, and the hub reads them back every minute. Alerts without a Lockdown `severity` label keep going wherever they went before.
-3. Give a rule a `severity` label (and a `route` label if it isn't `household`). For urgent rules, use a 10 s evaluation interval and no pending period.
+   - creates one webhook contact point, **Lockdown**.
+   - adds one notification policy at the top of the tree, **Lockdown**, matching the Lockdown `severity` values (`e`, `p1`, `p2`, `p3`, and the old five-level names) and sending to that contact point. This happens once (an older hub's route subtree is replaced, keeping its mute timings, and the old chains' contact points are removed). Add quiet hours to it as mute timings in Grafana's policy editor. Alerts without a Lockdown `severity` label keep going wherever they went before.
+3. Give a rule a `severity` label (`e`, `p1`, `p2` or `p3`) and a `policy` label if it isn't `household` (see the hub page's **Escalation**; `routing.md`). Each person sets how they're told on **My rules**. For urgent rules, use a 10 s evaluation interval and no pending period.
 
 The hub reconciles with Grafana's active alerts on startup and every 30 s, so a missed webhook never loses an alarm.
 
@@ -76,7 +76,7 @@ Metrics: `lockdown_hub_up` and `lockdown_alarms_active{level,state}`. Presence i
 
 ### Hub heartbeat rule (user story 12)
 
-A Grafana rule on the VictoriaMetrics data source, sent to the **existing email contact point**, not to a Lockdown chain (a broken hub can't deliver its own alarm):
+A Grafana rule on the VictoriaMetrics data source, sent to the **existing email contact point**, not to the Lockdown contact point (a broken hub can't deliver its own alarm):
 
 - Query: `sum(count_over_time(lockdown_hub_up[2m])) or vector(0)`, alert when it's **below 1**. (It always returns a value, so Grafana never sees "no data" while the hub is healthy.)
 - No `severity` label, so it skips the Lockdown policy and follows your existing email routing.
@@ -85,7 +85,7 @@ To make it: **Alerting › Alert rules › New alert rule**, pick the VictoriaMe
 
 ### Dashboard (optional)
 
-[`grafana/lockdown-hub-dashboard.json`](../grafana/lockdown-hub-dashboard.json) shows whether the hub is up, how many alarms need attention, are acknowledged or are Level 5, and active alarms over time by level and by state. In Grafana: **Dashboards › New › Import**, upload the file (or paste it), and pick the VictoriaMetrics data source when asked. History, timelines and who acked stay on the hub page.
+[`grafana/lockdown-hub-dashboard.json`](../grafana/lockdown-hub-dashboard.json) shows whether the hub is up, how many alarms need attention, are acknowledged or are E, and active alarms over time by level and by state. In Grafana: **Dashboards › New › Import**, upload the file (or paste it), and pick the VictoriaMetrics data source when asked. History, timelines and who acked stay on the hub page.
 
 ## 6. Home Assistant
 
@@ -96,7 +96,7 @@ To make it: **Alerting › Alert rules › New alert rule**, pick the VictoriaMe
   - *In a meeting*: see below.
 - **MQTT discovery** adds `sensor.lockdown_level`, `sensor.lockdown_active_count`, `binary_sensor.lockdown_hub` and `switch.lockdown_drill_mode` under a "Lockdown" device.
 - **Blueprints** (P47): import each one in **Settings › Automations & scenes › Blueprints › Import blueprint** with its GitHub link, then **Create automation** from it and fill in the form. (Or copy the files to `config/blueprints/automation/lockdown/` and reload.)
-  - [**Lockdown lights by level**](../homeassistant/blueprints/automation/lockdown/lights-by-level.yaml): pick the lights, the lowest level that changes them (Level 4 by default), a colour and whether to flash for Levels 3, 4 and 5 (amber flashing for 4, solid red for 5 by default), the brightness, and whether drills light them up. The lights go back to how they were when the level drops below it. That uses a scene saved at the start, which Home Assistant forgets when it restarts, so lights changed before an HA restart aren't restored afterwards.
+  - [**Lockdown lights by level**](../homeassistant/blueprints/automation/lockdown/lights-by-level.yaml): pick the lights, the lowest level that changes them (P1 by default), a colour and whether to flash for P2, P1 and E (amber flashing for P1, solid red for E by default), the brightness, and whether drills light them up. The lights go back to how they were when the level drops below it. That uses a scene saved at the start, which Home Assistant forgets when it restarts, so lights changed before an HA restart aren't restored afterwards.
   - [**Lockdown hub offline**](../homeassistant/blueprints/automation/lockdown/hub-offline.yaml): pick the phones (their Companion app devices) and how long the hub must be offline first (1 minute by default). It pushes "Lockdown hub offline" straight from HA, since a stopped hub can't, and "back online" when it returns.
 
 ### Work calendar (D42)
@@ -109,7 +109,7 @@ All-day events also turn a calendar entity `on`. If the calendar has those, buil
 ## 7. Try it
 
 1. Open the hub page and sign in.
-2. **Settings › Test alarm**: choose a level and route and press **Start drill**. Every phone it reaches gets a push marked DRILL.
+2. **Settings › Test alarm**: choose a level and escalation policy and press **Start drill**. Every phone it reaches gets a push marked DRILL.
 3. Acknowledge it from the iPhone or the page, then press **All clear**.
 
 ## 8. Backups

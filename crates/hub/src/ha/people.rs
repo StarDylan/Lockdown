@@ -107,16 +107,11 @@ pub(super) async fn on_action(engine: &Engine, data: &Value) -> Result<()> {
     let Some(parsed) = data["action"].as_str().and_then(parse_action) else {
         return Ok(());
     };
-    let note = data["reply_text"]
-        .as_str()
-        .or_else(|| data["textInput"].as_str())
-        .map(str::to_string)
-        .filter(|s| !s.trim().is_empty());
     tracing::info!(alarm = parsed.alarm_id, person = %parsed.person_id, "acknowledged from iPhone");
     engine
         .act(
             parsed.alarm_id,
-            Action::Ack { note },
+            Action::Ack,
             &Actor::person(&parsed.person_id, "iPhone"),
         )
         .await

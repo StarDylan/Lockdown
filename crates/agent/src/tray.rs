@@ -34,11 +34,11 @@ impl MenuCmd {
     }
 }
 
-/// "● L5 Smoke in the kitchen · 5:31 PM · acked by you".
+/// "E Smoke in the kitchen · 5:31 PM · acked by you".
 pub fn alarm_label(a: &AgentAlarm) -> String {
     let mut t = format!(
-        "L{} {} · {}",
-        a.level.number(),
+        "{} {} · {}",
+        a.level.code(),
         a.title,
         fmt::clock(a.fired_at)
     );

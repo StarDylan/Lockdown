@@ -71,15 +71,11 @@ test("connects with the key from streamdeck.json, gets the status, sends presses
 
 		writeFileSync(join(dir, DECK_FILE), JSON.stringify({ port: agent.port, key: "right-key" }));
 		await until(() => seen.length === 2);
-		assert.equal(seen[1]?.sheet_for, 7);
+		assert.equal(seen[1]?.alarms[0]?.id, 7);
 
-		assert.equal(link.send({ type: "press", alarm_id: 7 }), true);
-		assert.equal(link.send({ type: "open_all_clear", alarm_id: null }), true);
-		await until(() => agent.got.length === 2);
-		assert.deepEqual(agent.got, [
-			{ type: "press", alarm_id: 7 },
-			{ type: "open_all_clear", alarm_id: null },
-		]);
+		assert.equal(link.send({ type: "open_list" }), true);
+		await until(() => agent.got.length === 1);
+		assert.deepEqual(agent.got, [{ type: "open_list" }]);
 
 		// The agent quits: keys go grey.
 		for (const c of agent.wss.clients) c.terminate();

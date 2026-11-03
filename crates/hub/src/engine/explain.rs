@@ -1,4 +1,4 @@
-//! What the page needs: allowed actions, confirmation-sheet text, routes, test pushes.
+//! What the page needs: allowed actions, confirmation-sheet text, test pushes.
 
 use super::*;
 
@@ -11,18 +11,16 @@ pub enum ActionKind {
     EscalateNow,
     AllClear,
     Reopen,
-    Note,
 }
 
 impl ActionKind {
-    pub const ALL: [ActionKind; 7] = [
+    pub const ALL: [ActionKind; 6] = [
         ActionKind::Ack,
         ActionKind::Unack,
         ActionKind::Snooze,
         ActionKind::EscalateNow,
         ActionKind::AllClear,
         ActionKind::Reopen,
-        ActionKind::Note,
     ];
     /// The URL segment.
     pub fn slug(self) -> &'static str {
@@ -33,66 +31,29 @@ impl ActionKind {
             ActionKind::EscalateNow => "escalate",
             ActionKind::AllClear => "all-clear",
             ActionKind::Reopen => "reopen",
-            ActionKind::Note => "note",
         }
     }
     pub fn label(self) -> &'static str {
         match self {
-            ActionKind::Ack => "Acknowledge",
+            ActionKind::Ack => "Ack",
             ActionKind::Unack => "Mark as triggered",
             ActionKind::Snooze => "Snooze",
             ActionKind::EscalateNow => "Escalate now",
             ActionKind::AllClear => "All clear",
             ActionKind::Reopen => "Reopen",
-            ActionKind::Note => "Add note",
         }
+    }
+    /// Ack and All clear are the main path; the rest live under More.
+    pub fn is_primary(self) -> bool {
+        matches!(self, ActionKind::Ack | ActionKind::AllClear)
     }
     pub fn from_slug(s: &str) -> Option<ActionKind> {
         ActionKind::ALL.into_iter().find(|a| a.slug() == s)
     }
 }
 
-/// A route as the Routes page shows it.
-#[derive(Debug, Clone)]
-pub struct RouteView {
-    pub def: RouteDef,
-    /// Read from Grafana's policy tree (otherwise the built-in fallback).
-    pub from_grafana: bool,
-}
-
 impl Engine {
-    /// Routes read from Grafana, or the built-in ones if none were read.
-    pub fn routes_list(&self) -> Vec<RouteView> {
-        let map = self.routes.read().unwrap();
-        if map.is_empty() {
-            return builtin_routes()
-                .into_iter()
-                .map(|def| RouteView {
-                    def,
-                    from_grafana: false,
-                })
-                .collect();
-        }
-        let mut v: Vec<RouteView> = map
-            .values()
-            .cloned()
-            .map(|def| RouteView {
-                def,
-                from_grafana: true,
-            })
-            .collect();
-        v.sort_by(|a, b| a.def.name.cmp(&b.def.name));
-        v
-    }
-
-    pub async fn chain_name(&self, slug: &str) -> String {
-        self.chain(slug)
-            .await
-            .map(|c| c.name)
-            .unwrap_or_else(|_| slug.to_string())
-    }
-
-    /// Which actions `person` can take on this alarm now.
+    /// Which actions `person` can take on this alarm now, main path first.
     pub async fn allowed_actions(&self, alarm: &AlarmRow, person: &str) -> Result<Vec<ActionKind>> {
         let acked: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM alarm_acks WHERE alarm_id = ? AND person_id = ?",
@@ -107,133 +68,78 @@ impl Engine {
                 if acked == 0 {
                     v.push(ActionKind::Ack);
                 }
+                v.push(ActionKind::AllClear);
                 if alarm.state() == AlarmState::Acknowledged {
                     v.push(ActionKind::Unack);
                     v.push(ActionKind::Snooze);
                 }
-                if (alarm.current_step as usize) < self.route(&alarm.route).steps.len() {
+                let layers = self.policy(&alarm.policy).await?.layers.len();
+                if (alarm.current_layer as usize) < layers {
                     v.push(ActionKind::EscalateNow);
                 }
-                v.push(ActionKind::AllClear);
             }
             AlarmState::Resolved => {
-                if alarm.resolved_by.as_deref() == Some("all_clear") && alarm.source_firing {
+                if alarm.resolved_by.as_deref() == Some("all_clear")
+                    && (alarm.source_firing || alarm.is_drill)
+                {
                     v.push(ActionKind::Reopen);
                 }
             }
         }
-        v.push(ActionKind::Note);
         Ok(v)
     }
 
-    pub async fn next_step_due(&self, alarm_id: i64) -> Result<Option<(i64, Millis)>> {
+    pub async fn next_layer_due(&self, alarm_id: i64) -> Result<Option<(i64, Millis)>> {
         Ok(sqlx::query_as(
-            "SELECT step, due_at FROM timers WHERE alarm_id = ? AND kind = 'step' ORDER BY due_at LIMIT 1",
+            "SELECT step, due_at FROM timers WHERE alarm_id = ? AND kind = 'layer' ORDER BY due_at LIMIT 1",
         )
         .bind(alarm_id)
         .fetch_optional(&self.db)
         .await?)
     }
 
-    pub(super) fn list_names(names: &[String]) -> String {
-        match names.len() {
-            0 => String::new(),
-            1 => names[0].clone(),
-            n => format!("{} and {}", names[..n - 1].join(", "), names[n - 1]),
-        }
-    }
-
     /// What an action will do, in plain words, for its confirmation sheet
-    /// (`alarm-lifecycle.md` § Confirmation sheets).
-    pub async fn explain(
-        &self,
-        alarm: &AlarmRow,
-        action: ActionKind,
-        person: &str,
-    ) -> Result<Vec<String>> {
-        let route = self.route(&alarm.route);
-        let mut out = vec![];
-        let others: Vec<String> = self
-            .unacked_recipients(alarm.id)
-            .await?
-            .into_iter()
-            .filter(|p| p != person)
-            .collect();
-        let others = self.names(&others).await?;
+    /// (`alarm-lifecycle.md` § Actions).
+    pub async fn explain(&self, alarm: &AlarmRow, action: ActionKind) -> Result<Vec<String>> {
+        let policy = self.policy(&alarm.policy).await?;
         let notified = self.names(&self.notified(alarm.id).await?).await?;
+        let mut out = vec![];
         match action {
             ActionKind::Ack => {
-                out.push("Your repeats stop, on every device of yours.".into());
-                if alarm.state() == AlarmState::Triggered {
-                    if let Some((step, due)) = self.next_step_due(alarm.id).await? {
-                        let chain = route
-                            .steps
-                            .get(step as usize - 1)
-                            .map(|s| s.chain_slug.clone())
-                            .unwrap_or_default();
-                        out.push(format!(
-                            "Step {step} ({}, due at {}) is cancelled.",
-                            self.chain_name(&chain).await,
-                            clock_time(due)
-                        ));
-                    }
-                }
+                out.push("Everyone's remaining notifications for it stop, and later layers are cancelled.".into());
                 if alarm.kind == "event" {
-                    out.push("This alarm is an event, so your acknowledgement ends it.".into());
-                } else if !others.is_empty() {
-                    out.push(format!(
-                        "{} {} getting repeats until they acknowledge.",
-                        Self::list_names(&others),
-                        if others.len() == 1 { "keeps" } else { "keep" }
-                    ));
+                    out.push("This alarm is an event, so the acknowledgement ends it.".into());
                 }
             }
             ActionKind::Unack => {
-                out.push("Every acknowledgement is cleared and full alerts come back.".into());
+                out.push("Every acknowledgement is cleared.".into());
                 if !notified.is_empty() {
                     out.push(format!(
-                        "Repeats resume for {}.",
+                        "{} start their notification rules again from the beginning.",
                         Self::list_names(&notified)
                     ));
                 }
-                let next = alarm.current_step as usize + 1;
-                if let (Some(cur), Some(n)) = (
-                    route.steps.get(alarm.current_step.max(1) as usize - 1),
-                    route.steps.get(next - 1),
-                ) {
-                    out.push(format!(
-                        "Escalation continues with fresh timers: step {next} ({}) at {}.",
-                        self.chain_name(&n.chain_slug).await,
-                        clock_time(self.now() + (n.delay - cur.delay).max(0))
-                    ));
+                if (alarm.current_layer as usize) < policy.layers.len() {
+                    out.push("Later layers run again if nobody acknowledges in time.".into());
                 }
             }
             ActionKind::Snooze => {
-                out.push("It stays acknowledged until the time you choose, then becomes Triggered again and alerts return.".into());
+                out.push("It stays acknowledged until the time you choose, then becomes Triggered again and notifications start over.".into());
             }
             ActionKind::EscalateNow => {
-                let next = alarm.current_step as usize + 1;
-                if let Some(s) = route.steps.get(next - 1) {
-                    let chain = self.chain(&s.chain_slug).await?;
-                    let r = self
-                        .preview(
-                            &chain,
-                            &AlarmCtx {
-                                level: alarm.level(),
-                                person: alarm.person.clone(),
-                                backup: alarm.backup.clone(),
-                            },
-                        )
+                let next = alarm.current_layer as usize + 1;
+                if let Some(layer) = policy.layers.get(next - 1) {
+                    let people = db::people(&self.db).await?;
+                    let ctx = escalation::AlarmCtx {
+                        person: alarm.person.as_deref(),
+                        backup: alarm.backup.as_deref(),
+                    };
+                    let who = self
+                        .names(&escalation::resolve(layer, &ctx, &people))
                         .await?;
-                    let who = self.names(&r.people()).await?;
                     out.push(format!(
-                        "Step {next} ({}) runs now{}.",
-                        chain.name,
-                        if who.is_empty() {
-                            String::new()
-                        } else {
-                            format!(" and reaches {}", Self::list_names(&who))
-                        }
+                        "Layer {next} runs now and reaches {}.",
+                        Self::list_names(&who)
                     ));
                 }
             }
@@ -242,23 +148,15 @@ impl Engine {
                     "The alarm is resolved everywhere: screens clear and the lights go back."
                         .into(),
                 );
-                if !notified.is_empty() {
-                    out.push(format!(
-                        "Its alerts are removed from the phones of {}; no new push is sent.",
-                        Self::list_names(&notified)
-                    ));
-                }
                 if !alarm.is_drill {
-                    out.push("Grafana silences this alert until its source recovers, so it won't fire again meanwhile.".into());
+                    out.push("Grafana silences this alert until its source recovers.".into());
                 }
             }
             ActionKind::Reopen => {
                 out.push(
-                    "The Grafana silence is removed and the alarm starts again from step 1.".into(),
+                    "The Grafana silence is removed and the alarm starts again from layer 1."
+                        .into(),
                 );
-            }
-            ActionKind::Note => {
-                out.push("Adds your note to the timeline. Nothing else changes.".into())
             }
         }
         Ok(out)
@@ -276,7 +174,7 @@ impl Engine {
                 notify_service: service,
                 person_id: person.id.clone(),
                 alarm_id: 0,
-                level: Level::Notice,
+                level: Level::Low,
                 kind: PushKind::Test,
                 title: "Lockdown test".into(),
                 message: format!(

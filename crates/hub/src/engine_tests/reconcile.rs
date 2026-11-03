@@ -20,7 +20,7 @@ fn active(pairs: &[(&str, &str)], state: &str, silenced: bool) -> ActiveAlert {
 #[tokio::test]
 async fn reconciliation_finds_missed_alerts_and_resolves_gone_ones() {
     let w = world().await;
-    let leak = [("alertname", "Leak"), ("severity", "critical")];
+    let leak = [("alertname", "Leak"), ("severity", "p1")];
     let other = [("alertname", "CPU hot")]; // not a Lockdown alert
     w.engine
         .reconcile(vec![
@@ -46,15 +46,15 @@ async fn reconciliation_finds_missed_alerts_and_resolves_gone_ones() {
 }
 
 #[tokio::test]
-async fn reconciliation_respects_silences_and_quiet_hours_except_level_4() {
+async fn reconciliation_respects_silences_and_quiet_hours_except_e() {
     let w = world().await;
-    let fridge = [("alertname", "Fridge"), ("severity", "warning")];
-    let smoke = [("alertname", "Smoke"), ("severity", "emergency")];
-    let freezer = [("alertname", "Freezer"), ("severity", "emergency")];
+    let fridge = [("alertname", "Fridge"), ("severity", "p2")];
+    let smoke = [("alertname", "Smoke"), ("severity", "e")];
+    let freezer = [("alertname", "Freezer"), ("severity", "e")];
     w.engine
         .reconcile(vec![
             active(&fridge, "suppressed", false), // quiet hours
-            active(&smoke, "suppressed", false),  // quiet hours, but Level 5
+            active(&smoke, "suppressed", false),  // quiet hours, but E
             active(&freezer, "suppressed", true), // silenced by Dylan
         ])
         .await
@@ -70,8 +70,8 @@ async fn timers_survive_a_restart() {
     let id = w
         .fire(&[
             ("alertname", "Freezer failing"),
-            ("severity", "critical"),
-            ("route", "critical"),
+            ("severity", "p1"),
+            ("policy", "critical"),
         ])
         .await;
     w.ha.take();
@@ -81,16 +81,14 @@ async fn timers_survive_a_restart() {
 
     let w2 = world_on(pool, clock).await; // "restart": a new engine, same database
     w2.advance(10 * MINUTE).await;
-    assert_eq!(w2.alarm(id).await.current_step, 2);
+    assert_eq!(w2.alarm(id).await.current_layer, 2);
     assert!(w2.ha.take().iter().any(|m| m.person_id == "sam"));
 }
 
 #[tokio::test]
 async fn iphone_action_identifiers_ack_the_right_person() {
     let w = world().await;
-    let id = w
-        .fire(&[("alertname", "Fridge"), ("severity", "warning")])
-        .await;
+    let id = w.fire(&[("alertname", "Fridge"), ("severity", "p2")]).await;
     let p = w.ha.take();
     let sams = p.iter().find(|m| m.person_id == "sam").unwrap();
     let data = crate::ha::push_service_data(sams);

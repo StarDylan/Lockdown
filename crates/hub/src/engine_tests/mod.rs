@@ -1,12 +1,12 @@
 //! Engine scenarios from `docs/user-stories.md`, against fake Grafana and
-//! Home Assistant with a hand-moved clock.
+//! Home Assistant with a hand-moved clock. Dylan (admin) and Sam start
+//! with the default notification rules.
 
 use crate::db::{self, PersonRow};
-use crate::engine::{Action, Actor, Engine, EngineConfig, IncomingAlert, Source};
+use crate::engine::{Action, Actor, Engine, EngineConfig, IncomingAlert};
 use crate::grafana::{ActiveAlert, ActiveAlertStatus, ContactPoint, GrafanaOps, Labels};
 use crate::notify::{Notifier, PushMessage};
-use crate::presence::Field;
-use crate::time::{FakeClock, MINUTE};
+use crate::time::FakeClock;
 use anyhow::Result;
 use async_trait::async_trait;
 use serde_json::Value;
@@ -52,9 +52,6 @@ impl GrafanaOps for FakeGrafana {
     }
     async fn put_policy_tree(&self, _: &Value) -> Result<()> {
         Ok(())
-    }
-    async fn mute_timings(&self) -> Result<Value> {
-        Ok(serde_json::json!([]))
     }
     async fn upsert_contact_point(&self, cp: &ContactPoint) -> Result<String> {
         Ok(cp.uid.clone())
@@ -124,14 +121,7 @@ pub(super) async fn world_on(pool: sqlx::SqlitePool, clock: Arc<FakeClock>) -> W
         )
         .await
         .unwrap();
-        engine
-            .presence_changed(id, Field::Home, Some(true))
-            .await
-            .unwrap();
     }
-    // Let the initial presence settle and clear the follow timers.
-    clock.advance(3 * MINUTE);
-    engine.run_due().await.unwrap();
     World {
         engine,
         clock,
@@ -155,9 +145,6 @@ impl World {
                 annotations: Labels::new(),
                 fingerprint: None,
                 firing: true,
-                source: Source::Webhook {
-                    chain: "everyone".into(),
-                },
             })
             .await
             .unwrap()
@@ -171,9 +158,6 @@ impl World {
                 annotations: Labels::new(),
                 fingerprint: None,
                 firing: false,
-                source: Source::Webhook {
-                    chain: "everyone".into(),
-                },
             })
             .await
             .unwrap();
@@ -184,15 +168,15 @@ impl World {
         self.engine.run_due().await.unwrap();
     }
 
-    pub(super) async fn ack(&self, id: i64, who: &str, note: Option<&str>) -> Result<()> {
+    pub(super) async fn ack(&self, id: i64, who: &str) -> Result<()> {
         self.engine
-            .act(
-                id,
-                Action::Ack {
-                    note: note.map(str::to_string),
-                },
-                &Actor::person(who, "iPhone"),
-            )
+            .act(id, Action::Ack, &Actor::person(who, "iPhone"))
+            .await
+    }
+
+    pub(super) async fn act(&self, id: i64, action: Action) -> Result<()> {
+        self.engine
+            .act(id, action, &Actor::person("dylan", "hub page"))
             .await
     }
 
@@ -200,11 +184,17 @@ impl World {
         db::alarm(&self.engine.db, id).await.unwrap().unwrap()
     }
 
-    pub(super) async fn away(&self, who: &str) {
-        self.engine
-            .presence_changed(who, Field::Home, Some(false))
-            .await
-            .unwrap();
+    /// Replaces a person's notification rules.
+    pub(super) async fn rules(&self, who: &str, rules: &[(lockdown_protocol::Level, i64, &str)]) {
+        let rules: Vec<_> = rules
+            .iter()
+            .map(|(level, delay_minutes, channel)| crate::escalation::Rule {
+                level: *level,
+                delay_minutes: *delay_minutes,
+                channel: crate::escalation::Channel::parse(channel).unwrap(),
+            })
+            .collect();
+        db::save_rules(&self.engine.db, who, &rules).await.unwrap();
     }
 
     pub(super) async fn events(&self, id: i64) -> Vec<String> {
@@ -231,7 +221,7 @@ impl FakeClock {
 
 mod actions;
 mod agents;
-mod quiet;
 mod reconcile;
+mod rules;
 mod safety;
 mod stories;

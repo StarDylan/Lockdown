@@ -1,5 +1,5 @@
 //! After an ack, until the alarm resolves: a frame around every monitor
-//! that ignores clicks, and a slim top bar (D31; amber for Level 4, P10).
+//! that ignores clicks, and a slim top bar (D31; amber for P1, P10).
 //! On Windows the bar is an AppBar; on macOS it floats under the menu bar
 //! and can collapse to a small pill.
 
@@ -17,6 +17,11 @@ const THICK: f64 = 6.0;
 const BAR: f64 = 28.0;
 const PILL: [f64; 2] = [200.0, 24.0];
 const RAISE_EVERY: Duration = Duration::from_secs(3);
+/// Milliseconds after building when the frame is put back in place once
+/// more. The windows are pinned as soon as they exist; these catch the
+/// shell moving them while it reserves the bar's strip, which used to
+/// leave the frame a little low until the next raise, a few seconds on.
+const SETTLE: [u64; 2] = [150, 600];
 
 /// A side of the frame, and the monitor it's on (by index).
 struct Side {
@@ -41,6 +46,9 @@ pub struct Frame {
     /// Windows: puts the frame back over the taskbar every few seconds,
     /// since clicking the taskbar brings it in front.
     raise: Option<slint::Timer>,
+    /// Windows: right after building, puts every window back in its
+    /// pinned place, in case reserving the bar's strip moved anything.
+    settle: Vec<slint::Timer>,
 }
 
 fn rgb(c: Color) -> SColor {
@@ -73,6 +81,7 @@ impl Frame {
         self.key = None;
         self.tick = None;
         self.raise = None;
+        self.settle.clear();
         self.ids.clear();
     }
 
@@ -90,6 +99,20 @@ impl Frame {
                 self.build(i, m, rgb(color));
             }
             self.key = Some(key);
+            if cfg!(windows) {
+                self.settle = SETTLE
+                    .iter()
+                    .map(|ms| {
+                        let t = slint::Timer::default();
+                        t.start(
+                            slint::TimerMode::SingleShot,
+                            Duration::from_millis(*ms),
+                            || with_app(|a| a.frame.raise_all()),
+                        );
+                        t
+                    })
+                    .collect();
+            }
         }
         self.ids = list.iter().map(|a| a.id).collect();
         let text = if self.pill {

@@ -48,7 +48,6 @@ pub fn start(on_cmd: impl Fn(DeckCommand) + Send + Sync + 'static) -> Deck {
     let (tx, rx) = watch::channel(DeckMessage::Status {
         online: false,
         alarms: vec![],
-        sheet_for: None,
     });
     let clients = Arc::new(AtomicUsize::new(0));
     let deck = Deck {

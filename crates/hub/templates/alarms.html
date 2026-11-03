@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block content %}
 {% if needs.is_empty() && acked.is_empty() %}
 <header class="headline clear">
@@ -10,7 +11,7 @@
 <header class="headline lvl{{ top }}">
   <div class="strip" aria-hidden="true"></div>
   <h1>{% if needs.is_empty() %}Nothing needs attention{% else if needs.len() == 1 %}1 alarm needs attention{% else %}{{ needs.len() }} alarms need attention{% endif %}</h1>
-  <p>{% for (_, name, count) in chips %}{% if !loop.first %} · {% endif %}{{ count }} {{ name|lower }}{% endfor %}{% if waiting > 0 %} · {{ waiting }} waiting for someone{% endif %}</p>
+  <p class="chips">{% for (n, _, count) in chips %}<span class="chip">{% call m::badge(n) %} {{ count }}</span>{% endfor %}</p>
 </header>
 {% if !needs.is_empty() %}
 <section class="group-block">

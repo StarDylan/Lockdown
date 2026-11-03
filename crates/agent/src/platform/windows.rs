@@ -12,11 +12,16 @@ use windows_sys::Win32::Foundation::{HWND, RECT};
 use windows_sys::Win32::Media::Audio::{
     PlaySoundW, SND_ASYNC, SND_LOOP, SND_MEMORY, SND_NODEFAULT,
 };
+use windows_sys::Win32::System::Threading::{
+    AttachThreadInput, GetCurrentProcessId, GetCurrentThreadId,
+};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows_sys::Win32::UI::Shell::{
     SHAppBarMessage, ABE_TOP, ABM_GETTASKBARPOS, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS,
     APPBARDATA,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
+    BringWindowToTop, GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow,
     SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
 };
 
@@ -31,14 +36,57 @@ fn hwnd(w: &Window) -> Option<HWND> {
     }
 }
 
-pub fn decorate_os(w: &Window, kind: Kind) {
+pub fn decorate_os(w: &Window, kind: Kind, rect: Option<[i32; 4]>) {
     if kind != Kind::Sheet {
         w.set_skip_taskbar(true);
     }
-    // The frame and CODE RED cover the taskbar too.
+    // The frame and CODE RED cover the taskbar too, exactly where they
+    // were put: pinned now, as soon as the OS window exists, so they don't
+    // show a few pixels off and jump into place at the next raise.
     if matches!(kind, Kind::Edge | Kind::Bar | Kind::Takeover) {
+        if let (Some(h), Some(r)) = (hwnd(w), rect) {
+            PINNED.with(|d| d.borrow_mut().insert(h as isize, r));
+        }
         raise(w);
     }
+}
+
+/// Makes this window the foreground window, so CODE RED covers the
+/// taskbar: Windows keeps the taskbar above every always-on-top window
+/// except a full-screen one that's in front. Windows only lets the app in
+/// front change the foreground, so this briefly joins that app's input
+/// queue to do it (and winit's `focus_window` adds its own fallback).
+pub fn take_focus(w: &Window) {
+    let Some(h) = hwnd(w) else { return };
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg != h {
+            let theirs = GetWindowThreadProcessId(fg, std::ptr::null_mut());
+            let me = GetCurrentThreadId();
+            let joined = theirs != 0 && theirs != me && AttachThreadInput(me, theirs, 1) != 0;
+            BringWindowToTop(h);
+            SetForegroundWindow(h);
+            SetFocus(h);
+            if joined {
+                AttachThreadInput(me, theirs, 0);
+            }
+        }
+    }
+    w.focus_window();
+}
+
+/// Takes the focus back for CODE RED if another app has it (say the
+/// taskbar was clicked). Lockdown's own windows, like a sheet or CODE RED
+/// on another monitor, keep it.
+pub fn keep_focus(w: &Window) {
+    let mut pid = 0;
+    unsafe {
+        GetWindowThreadProcessId(GetForegroundWindow(), &mut pid);
+        if pid == GetCurrentProcessId() {
+            return;
+        }
+    }
+    take_focus(w);
 }
 
 pub fn open_url_os(url: &str) -> std::io::Result<()> {
@@ -112,24 +160,32 @@ pub fn appbar_add(w: &Window, rect: [i32; 4]) -> [i32; 4] {
         abd = appbar_data(h, want);
         SHAppBarMessage(ABM_SETPOS, &mut abd);
     }
-    DOCKED.with(|d| d.borrow_mut().insert(h as isize, want));
+    PINNED.with(|d| d.borrow_mut().insert(h as isize, want));
     raise(w);
     tracing::info!("bar {h:?} docked at {want:?} (monitor strip {rect:?})");
     want
 }
 
 thread_local! {
-    /// Where each docked bar belongs, so raising it also puts it back.
-    static DOCKED: RefCell<HashMap<isize, [i32; 4]>> = RefCell::new(HashMap::new());
+    /// Where each frame, bar and CODE RED window belongs, so raising it
+    /// also puts it back.
+    static PINNED: RefCell<HashMap<isize, [i32; 4]>> = RefCell::new(HashMap::new());
+}
+
+/// Forgets where a window belongs, before it goes.
+pub fn unpin(w: &Window) {
+    if let Some(h) = hwnd(w) {
+        PINNED.with(|d| d.borrow_mut().remove(&(h as isize)));
+    }
 }
 
 /// Puts a window back above the taskbar, which comes to the front of the
-/// always-on-top windows whenever it's clicked.
-/// A docked bar also goes back to its strip, in case anything moved it.
+/// always-on-top windows whenever it's clicked. A pinned window also goes
+/// back to its place, in case anything moved it.
 pub fn raise(w: &Window) {
     let Some(h) = hwnd(w) else { return };
-    let docked = DOCKED.with(|d| d.borrow().get(&(h as isize)).copied());
-    let (rect, keep) = match docked {
+    let pinned = PINNED.with(|d| d.borrow().get(&(h as isize)).copied());
+    let (rect, keep) = match pinned {
         Some(r) => (r, 0),
         None => ([0; 4], SWP_NOMOVE | SWP_NOSIZE),
     };
@@ -149,7 +205,7 @@ pub fn raise(w: &Window) {
 /// Gives the strip back. Must run before the bar's window goes away.
 pub fn appbar_remove(w: &Window) {
     let Some(h) = hwnd(w) else { return };
-    DOCKED.with(|d| d.borrow_mut().remove(&(h as isize)));
+    PINNED.with(|d| d.borrow_mut().remove(&(h as isize)));
     let mut abd = appbar_data(h, [0; 4]);
     unsafe {
         SHAppBarMessage(ABM_REMOVE, &mut abd);

@@ -2,9 +2,9 @@
 # that already runs Grafana, Home Assistant and Mosquitto, and change the
 # names, network and addresses to match yours.
 #
-# Only connection details and secrets belong here (D7). People, devices and
-# chains are set up on the hub; routes, levels and quiet hours in Grafana;
-# light behaviour in Home Assistant.
+# Only connection details and secrets belong here (D7). People, devices,
+# escalation policies and notification rules are set up on the hub; rules,
+# levels and quiet hours in Grafana; light behaviour in Home Assistant.
 
 services:
   lockdown-hub:

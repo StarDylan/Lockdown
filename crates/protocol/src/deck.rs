@@ -25,29 +25,15 @@ pub enum DeckMessage {
         online: bool,
         /// Every active alarm, highest level first.
         alarms: Vec<AgentAlarm>,
-        /// The alarm whose confirmation sheet is open, if any.
-        sheet_for: Option<i64>,
     },
 }
 
-/// Stream Deck plugin → agent. Actions always go through the agent's
-/// sheets: the first press opens one, a second press confirms it.
+/// Stream Deck plugin → agent. The plugin has one key, Status (D56).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum DeckCommand {
-    /// A per-alarm key.
-    Press { alarm_id: i64 },
-    /// The status key: show the alarm list.
+    /// The status key: open the sheet for the most severe alarm.
     OpenList,
-    /// The "All clear" key: opens the hub page's All clear sheet for this
-    /// alarm, or for the most severe one (a reason is needed, so it's
-    /// done on the page).
-    OpenAllClear {
-        #[serde(default)]
-        alarm_id: Option<i64>,
-    },
-    /// The "Test alarm" key: opens Settings › Test alarm on the hub page.
-    OpenTestAlarm,
 }
 
 #[cfg(test)]
@@ -88,14 +74,13 @@ mod tests {
                 alarm(
                     3,
                     "Freezer warm",
-                    Level::Warning,
+                    Level::High,
                     AlarmState::Acknowledged,
                     true,
                     Some(1_793_000_060_000),
                     1_792_999_000_000,
                 ),
             ],
-            sheet_for: Some(7),
         };
         assert_eq!(serde_json::to_value(&status).unwrap(), fixture);
         assert_eq!(

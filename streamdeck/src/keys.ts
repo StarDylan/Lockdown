@@ -1,10 +1,9 @@
-// Key images, drawn as 144×144 SVG (sharp on every Stream Deck model).
+// The status key's images, drawn as 144×144 SVG (sharp on every Stream
+// Deck model).
 // Colours match the hub page's dark theme; red means CODE RED.
 
-import { alarmFoot, clockTime, level, type StatusView, wrap } from "./model.ts";
-import type { AgentAlarm } from "./protocol.ts";
+import type { StatusView } from "./model.ts";
 
-export const LEVEL_COLORS = ["#8a8a8a", "#8a8a8a", "#7fa9dc", "#e2b04a", "#f0883e", "#ff5c5c"];
 const GREEN = "#3fb950";
 const GREY = "#6e6e6e";
 const AMBER = "#f0a020";
@@ -79,49 +78,4 @@ export function statusKey(v: StatusView, lit = true): string {
 			);
 		}
 	}
-}
-
-/** A per-alarm key: level band, title, then the state or what a press does. */
-export function alarmKey(a: AgentAlarm, sheetOpen: boolean): string {
-	const n = level(a);
-	const color = LEVEL_COLORS[n] ?? GREY;
-	const dim = a.held || (a.acked_by_me && !sheetOpen);
-	const band = n >= 5 ? tape(color) + `<rect y="14" width="144" height="22" fill="${color}"/>` : `<rect width="144" height="36" fill="${color}"/>`;
-	const head =
-		text(a.is_drill ? 30 : 72, 29, 21, "#000", `L${n}`, 800) +
-		(a.is_drill ? `<rect x="58" y="12" width="78" height="22" rx="3" fill="#ffd400"/>` + text(97, 29, 16, "#000", "DRILL", 800) : "");
-	const title = wrap(a.title, 13, 3);
-	const lines = title.map((l, i) => text(72, 60 + i * 21, 18, dim ? "#999" : "#fff", l, 600)).join("");
-	const foot = alarmFoot(a, sheetOpen);
-	const footColor = sheetOpen ? "#000" : a.acked_by_me || a.held ? "#888" : color;
-	const footBg = sheetOpen ? `<rect y="114" width="144" height="30" fill="#fff"/>` : "";
-	// The time fits under one or two lines of title.
-	const time = sheetOpen || title.length > 2 ? "" : text(72, 110, 14, "#888", clockTime(a.fired_at), 500);
-	const border = sheetOpen ? `<rect x="2" y="2" width="140" height="140" fill="none" stroke="#fff" stroke-width="4"/>` : "";
-	return svg(band + head + lines + time + footBg + text(72, 135, 16, footColor, foot, 800) + border);
-}
-
-/** A per-alarm key with no alarm to show. */
-export function emptyKey(): string {
-	return svg(`<rect x="52" y="70" width="40" height="4" rx="2" fill="#333"/>`);
-}
-
-/** "All clear" opens the hub page's sheet, which asks for a reason. */
-export function allClearKey(enabled: boolean): string {
-	const c = enabled ? GREEN : "#444";
-	return svg(
-		`<rect x="22" y="22" width="100" height="70" rx="10" fill="none" stroke="${c}" stroke-width="7"/>` +
-			text(72, 68, 22, c, "CLEAR", 800) +
-			text(72, 126, 17, enabled ? "#ddd" : "#555", "ALL CLEAR"),
-	);
-}
-
-/** "Test alarm" opens Settings › Test alarm on the hub page. */
-export function testKey(enabled: boolean): string {
-	const c = enabled ? "#ffd400" : "#444";
-	return svg(
-		`<rect x="24" y="26" width="96" height="58" rx="6" fill="${c}"/>` +
-			text(72, 64, 22, "#000", "DRILL", 800) +
-			text(72, 126, 17, enabled ? "#ddd" : "#555", "TEST ALARM"),
-	);
 }

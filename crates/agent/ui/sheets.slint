@@ -8,14 +8,13 @@ export component Sheet inherits Window {
     in property <string> level-name;
     in property <bool> acked;
     in property <string> error;
-    in-out property <string> note;
-    callback confirm(string);
+    callback confirm();
     callback cancel();
     callback open-hub();
     title: "Acknowledge · Lockdown";
     always-on-top: true;
     width: 440px;
-    height: 330px;
+    height: 260px;
     background: Palette.paper;
     Rectangle {
         y: 0;
@@ -45,12 +44,6 @@ export component Sheet inherits Window {
             color: Palette.muted;
             font-size: 13px;
         }
-        if !root.acked: Field {
-            text <=> root.note;
-            placeholder: "What did you do? (optional)";
-            multiline: true;
-            vertical-stretch: 1;
-        }
         if root.acked: Text {
             text: "You've acknowledged this. It stays on screen until it's resolved.";
             color: Palette.ink;
@@ -66,9 +59,12 @@ export component Sheet inherits Window {
         HorizontalLayout {
             spacing: 10px;
             if !root.acked: Btn {
-                text: "Acknowledge";
+                text: "Ack";
                 primary: true;
-                clicked => { root.confirm(root.note); }
+                bg: Palette.go;
+                edge: Palette.go;
+                size: 16px;
+                clicked => { root.confirm(); }
             }
             Btn {
                 text: root.acked ? "Close" : "Cancel";
@@ -76,7 +72,7 @@ export component Sheet inherits Window {
             }
             Rectangle { }
             Link {
-                text: "Open in hub page";
+                text: "More on the hub page";
                 vertical-alignment: center;
                 clicked => { root.open-hub(); }
             }
@@ -89,9 +85,9 @@ export component SettingsWindow inherits Window {
     in property <string> status;
     in property <bool> signed-in;
     in property <bool> busy;
-    in-out property <bool> toast-level2;
-    in-out property <bool> toast-level3;
-    in-out property <bool> frame-level4;
+    in-out property <bool> toast-p3;
+    in-out property <bool> toast-p2;
+    in-out property <bool> frame-p1;
     in-out property <bool> start-at-sign-in;
     callback sign-in(string);
     callback sign-out();
@@ -143,23 +139,23 @@ export component SettingsWindow inherits Window {
             letter-spacing: 1.5px;
         }
         Toggle {
-            text: "Toast for Level 2 Notice";
-            checked <=> root.toast-level2;
+            text: "Card in the corner for P3 Low priority";
+            checked <=> root.toast-p3;
         }
         Toggle {
-            text: "Toast for Level 3 Warning";
-            checked <=> root.toast-level3;
+            text: "Card in the corner for P2 High priority";
+            checked <=> root.toast-p2;
         }
         Toggle {
-            text: "Amber frame and bar after acking Level 4";
-            checked <=> root.frame-level4;
+            text: "Amber frame and bar after acking P1 Critical";
+            checked <=> root.frame-p1;
         }
         Toggle {
             text: "Start Lockdown when I sign in to this computer";
             checked <=> root.start-at-sign-in;
         }
         Text {
-            text: "Level 4 always pops up and Level 5 is always CODE RED.";
+            text: "P1 always pops up and E is always CODE RED. Cards stay until you acknowledge them.";
             color: Palette.muted;
             font-size: 12px;
             wrap: word-wrap;

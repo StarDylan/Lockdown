@@ -1,7 +1,6 @@
 //! Where people are: home/away and awake from Home Assistant, meetings
 //! from the calendar, computer use from the agents.
 
-use crate::routing::Presence;
 use crate::time::Millis;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -25,10 +24,20 @@ impl Field {
             Field::InMeeting => "in_meeting",
         }
     }
-    pub fn parse(s: &str) -> Option<Field> {
-        [Field::Home, Field::Awake, Field::InMeeting]
-            .into_iter()
-            .find(|f| f.as_str() == s)
+}
+
+/// A person's presence from Home Assistant. `None` is unknown.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Presence {
+    pub home: Option<bool>,
+    pub awake: Option<bool>,
+    pub in_meeting: Option<bool>,
+}
+
+impl Presence {
+    /// Not in a meeting, by the person's HA meeting entity. Unknown is free.
+    pub fn is_free(&self) -> bool {
+        !self.in_meeting.unwrap_or(false)
     }
 }
 
@@ -69,20 +78,6 @@ impl PresenceStore {
         Ok(PresenceStore {
             current: RwLock::new(current),
         })
-    }
-
-    pub fn get(&self, person: &str) -> Presence {
-        self.current
-            .read()
-            .unwrap()
-            .get(person)
-            .copied()
-            .unwrap_or_default()
-    }
-
-    pub fn value(&self, person: &str, field: Field) -> Option<bool> {
-        let mut p = self.get(person);
-        *slot(&mut p, field)
     }
 
     /// Records a value. Returns true if it changed.

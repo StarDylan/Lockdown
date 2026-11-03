@@ -11,25 +11,24 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::str::FromStr;
 
-/// Alarm severity, set in Grafana with the `severity` label (D13).
+/// Alarm severity, set in Grafana with the `severity` label (D13, D55):
+/// `e` Emergency, `p1` Critical, `p2` High priority, `p3` Low priority.
+/// Stored as 1 (P3) to 4 (E), so a higher number is more severe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
 pub enum Level {
-    Info = 1,
-    Notice = 2,
-    Warning = 3,
-    Critical = 4,
-    Emergency = 5,
+    #[serde(rename = "p3", alias = "low", alias = "notice", alias = "info")]
+    Low = 1,
+    #[serde(rename = "p2", alias = "high", alias = "warning")]
+    High = 2,
+    #[serde(rename = "p1", alias = "critical")]
+    Critical = 3,
+    #[serde(rename = "e", alias = "emergency")]
+    Emergency = 4,
 }
 
 impl Level {
-    pub const ALL: [Level; 5] = [
-        Level::Info,
-        Level::Notice,
-        Level::Warning,
-        Level::Critical,
-        Level::Emergency,
-    ];
+    /// Least to most severe.
+    pub const ALL: [Level; 4] = [Level::Low, Level::High, Level::Critical, Level::Emergency];
 
     pub fn number(self) -> u8 {
         self as u8
@@ -42,20 +41,28 @@ impl Level {
     /// The `severity=` label value.
     pub fn label(self) -> &'static str {
         match self {
-            Level::Info => "info",
-            Level::Notice => "notice",
-            Level::Warning => "warning",
-            Level::Critical => "critical",
-            Level::Emergency => "emergency",
+            Level::Low => "p3",
+            Level::High => "p2",
+            Level::Critical => "p1",
+            Level::Emergency => "e",
         }
     }
 
-    /// Name shown to people, e.g. "Level 4 Critical".
+    /// The short code people see on badges: `E`, `P1`, `P2`, `P3`.
+    pub fn code(self) -> &'static str {
+        match self {
+            Level::Low => "P3",
+            Level::High => "P2",
+            Level::Critical => "P1",
+            Level::Emergency => "E",
+        }
+    }
+
+    /// Name shown to people, e.g. "Critical".
     pub fn display_name(self) -> &'static str {
         match self {
-            Level::Info => "Info",
-            Level::Notice => "Notice",
-            Level::Warning => "Warning",
+            Level::Low => "Low priority",
+            Level::High => "High priority",
             Level::Critical => "Critical",
             Level::Emergency => "Emergency",
         }
@@ -63,8 +70,9 @@ impl Level {
 }
 
 impl fmt::Display for Level {
+    /// "P1 Critical", "E Emergency".
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Level {} {}", self.number(), self.display_name())
+        write!(f, "{} {}", self.code(), self.display_name())
     }
 }
 
@@ -82,14 +90,17 @@ impl std::error::Error for UnknownLevel {}
 impl FromStr for Level {
     type Err = UnknownLevel;
 
-    /// Accepts the label value (`critical`), case-insensitively, or the
-    /// number (`3`).
+    /// Accepts the label value (`p1`), case-insensitively, or the level's
+    /// name (`critical`). The old five-level names still parse: `warning`
+    /// is P2, `notice` and `info` are P3.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let t = s.trim().to_ascii_lowercase();
-        Level::ALL
-            .into_iter()
-            .find(|l| l.label() == t || l.number().to_string() == t)
-            .ok_or_else(|| UnknownLevel(s.to_string()))
+        Ok(match s.trim().to_ascii_lowercase().as_str() {
+            "e" | "emergency" => Level::Emergency,
+            "p1" | "critical" => Level::Critical,
+            "p2" | "high" | "warning" => Level::High,
+            "p3" | "low" | "notice" | "info" => Level::Low,
+            _ => return Err(UnknownLevel(s.to_string())),
+        })
     }
 }
 
@@ -195,7 +206,6 @@ pub enum AgentMessage {
     },
     Ack {
         alarm_id: i64,
-        note: Option<String>,
     },
     Pong,
 }
@@ -235,30 +245,35 @@ mod tests {
 
     #[test]
     fn levels_parse_from_labels_and_numbers() {
-        assert_eq!("critical".parse::<Level>().unwrap(), Level::Critical);
-        assert_eq!("EMERGENCY".parse::<Level>().unwrap(), Level::Emergency);
-        assert_eq!("3".parse::<Level>().unwrap(), Level::Warning);
+        assert_eq!("p1".parse::<Level>().unwrap(), Level::Critical);
+        assert_eq!("E".parse::<Level>().unwrap(), Level::Emergency);
+        assert_eq!("emergency".parse::<Level>().unwrap(), Level::Emergency);
+        assert_eq!("warning".parse::<Level>().unwrap(), Level::High);
+        assert_eq!("info".parse::<Level>().unwrap(), Level::Low);
         assert!("fire".parse::<Level>().is_err());
+        assert!("3".parse::<Level>().is_err());
     }
 
     #[test]
     fn levels_order_by_severity() {
         assert!(Level::Emergency > Level::Critical);
-        assert_eq!(Level::from_number(2), Some(Level::Notice));
+        assert_eq!(Level::from_number(2), Some(Level::High));
         assert_eq!(Level::from_number(0), None);
-        assert_eq!(Level::Critical.to_string(), "Level 4 Critical");
+        assert_eq!(Level::Critical.to_string(), "P1 Critical");
+        assert_eq!(Level::Emergency.code(), "E");
     }
 
     #[test]
     fn messages_are_tagged_json() {
-        let m = AgentMessage::Ack {
-            alarm_id: 7,
-            note: None,
-        };
+        let m = AgentMessage::Ack { alarm_id: 7 };
         assert_eq!(
             serde_json::to_string(&m).unwrap(),
-            r#"{"type":"ack","alarm_id":7,"note":null}"#
+            r#"{"type":"ack","alarm_id":7}"#
         );
+        // An older agent still sends a note; it's ignored.
+        let old: AgentMessage =
+            serde_json::from_str(r#"{"type":"ack","alarm_id":7,"note":"hi"}"#).unwrap();
+        assert_eq!(old, m);
         let h: AgentMessage =
             serde_json::from_str(r#"{"type":"showing","alarm_ids":[3,4]}"#).unwrap();
         assert_eq!(
@@ -276,11 +291,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(a.my_ack_at, None);
-        let d: DeckCommand = serde_json::from_str(r#"{"type":"press","alarm_id":4}"#).unwrap();
-        assert_eq!(d, DeckCommand::Press { alarm_id: 4 });
-        let d: DeckCommand = serde_json::from_str(r#"{"type":"open_all_clear"}"#).unwrap();
-        assert_eq!(d, DeckCommand::OpenAllClear { alarm_id: None });
-        let d: DeckCommand = serde_json::from_str(r#"{"type":"open_test_alarm"}"#).unwrap();
-        assert_eq!(d, DeckCommand::OpenTestAlarm);
+        assert_eq!(a.level, Level::Emergency);
+        let d: DeckCommand = serde_json::from_str(r#"{"type":"open_list"}"#).unwrap();
+        assert_eq!(d, DeckCommand::OpenList);
     }
 }

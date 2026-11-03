@@ -2,7 +2,7 @@
 // desktop agent on this computer (D35); see docs/desktop-agent.md.
 
 import streamDeck from "@elgato/streamdeck";
-import { AllClearAction, AlarmAction, StatusAction, TestAlarmAction } from "./actions.ts";
+import { StatusAction } from "./actions.ts";
 import { AgentLink } from "./agent.ts";
 import { Board } from "./board.ts";
 
@@ -15,9 +15,6 @@ const link = new AgentLink({
 board = new Board(link);
 
 streamDeck.actions.registerAction(new StatusAction(board));
-streamDeck.actions.registerAction(new AlarmAction(board));
-streamDeck.actions.registerAction(new AllClearAction(board));
-streamDeck.actions.registerAction(new TestAlarmAction(board));
 
 link.start();
 void streamDeck.connect();

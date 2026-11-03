@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+{% if !mine %}<p><a href="/people/{{ person_id }}">← {{ person_name }}</a></p>{% endif %}
+<h1>{% if mine %}My rules{% else %}{{ person_name }}'s rules{% endif %}</h1>
+<p class="lead muted">When an alarm reaches {% if mine %}you{% else %}{{ person_name }}{% endif %} (see <a href="/escalation">Escalation</a>), these rules say how {% if mine %}you're{% else %}they're{% endif %} told, for each level. They run once each, in order; the first acknowledgement from anyone stops the rest. Nothing repeats beyond them.</p>
+{% if saved %}<p class="notice ok">Saved.</p>{% endif %}
+<form method="post" action="/rules/{{ person_id }}" class="stack">
+<button class="sr-only" name="op" value="save" tabindex="-1" aria-hidden="true">Save</button>
+<fieldset class="bare"{% if !can_edit %} disabled{% endif %}>
+{% for lv in levels %}
+{% let n = lv.n %}
+<section class="card rules lvl{{ n }}">
+  <div class="rules-head">{% call m::badge(n) %}<h2>{{ lv.name }}</h2></div>
+  <p class="muted small">{{ lv.about }}</p>
+  <input type="hidden" name="n{{ n }}" value="{{ lv.rules.len() }}">
+  {% if lv.rules.is_empty() %}<p class="warn">No rules: {% if mine %}you won't{% else %}they won't{% endif %} be told about {{ lv.name|lower }} alarms.</p>{% endif %}
+  <ol class="rule-list">
+  {% for r in lv.rules %}
+    {% let i = loop.index0 %}
+    <li class="rule">
+      <span class="rule-when">{% if loop.first %}When it reaches {% if mine %}me{% else %}them{% endif %}, after{% else %}Then after{% endif %}</span>
+      <input type="number" name="d{{ n }}_{{ i }}" value="{{ r.delay }}" min="0" max="1440" class="num" aria-label="Minutes">
+      <span>min:</span>
+      <select name="c{{ n }}_{{ i }}" aria-label="Where">{% for (v, label) in channels %}<option value="{{ v }}"{% if *v == r.channel %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <button name="op" value="remove-{{ n }}-{{ i }}" class="link" title="Remove this rule">Remove</button>
+    </li>
+  {% endfor %}
+  </ol>
+  <button name="op" value="add-{{ n }}">Add a rule</button>
+</section>
+{% endfor %}
+</fieldset>
+{% if can_edit %}<div class="actions sticky-actions"><button class="primary" name="op" value="save">Save rules</button></div>{% endif %}
+</form>
+{% endblock %}

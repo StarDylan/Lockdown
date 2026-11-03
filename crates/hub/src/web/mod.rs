@@ -7,8 +7,6 @@ mod agent;
 mod alarm;
 mod alarms;
 mod auth;
-mod chain_form;
-mod chains;
 mod code_red;
 mod devices;
 mod guide;
@@ -16,8 +14,11 @@ mod history;
 mod hooks;
 mod oidc;
 mod people;
+mod policies;
+mod policy_form;
 mod presence;
 mod request;
+mod rules;
 mod sheet;
 mod welcome;
 
@@ -74,15 +75,19 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/people/{id}/unlink", post(people::unlink))
         .route("/people/{id}/delete", post(people::delete))
         .route("/entity-state", get(presence::entity_state))
-        .route("/chains", get(chains::list))
+        .route("/escalation", get(policies::list))
         .route(
-            "/chains/new",
-            get(chains::new_form).post(chains::submit_new),
+            "/escalation/new",
+            get(policies::new_form).post(policies::submit_new),
         )
-        .route("/chains/{slug}", get(chains::edit).post(chains::submit))
-        .route("/chains/{slug}/test", post(chains::test))
-        .route("/chains/{slug}/delete", post(chains::delete))
-        .route("/routes", get(admin::routes).post(admin::save_routes))
+        .route(
+            "/escalation/{slug}",
+            get(policies::edit).post(policies::submit),
+        )
+        .route("/escalation/{slug}/delete", post(policies::delete))
+        .route("/rules", get(rules::mine))
+        .route("/rules/{person}", get(rules::edit).post(rules::save))
+        .route("/alarms/{id}/note", post(alarms::note))
         .route("/guide", get(guide::guide))
         .route("/settings", get(admin::settings))
         .route("/settings/drill", post(admin::drill))
@@ -109,7 +114,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/static/app.js", get(hooks::js))
         .route("/healthz", get(|| async { "ok" }))
         .route("/metrics", get(hooks::metrics))
-        .route("/hooks/grafana/{slug}", post(hooks::grafana_hook))
+        .route("/hooks/grafana", post(hooks::grafana_hook))
+        .route("/hooks/grafana/{chain}", post(hooks::grafana_hook_old))
         .route(lockdown_protocol::TOKEN_PATH, post(devices::token))
         .route(lockdown_protocol::WS_PATH, get(agent::ws))
         .with_state(state)

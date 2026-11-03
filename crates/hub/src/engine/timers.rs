@@ -137,23 +137,6 @@ impl Engine {
     }
 
     pub(super) async fn fire_timer(&self, t: &TimerRow) -> Result<()> {
-        if t.kind == "follow" {
-            let d: serde_json::Value =
-                serde_json::from_str(t.data_json.as_deref().unwrap_or("{}"))?;
-            let person = d["person"].as_str().unwrap_or_default();
-            let field = Field::parse(d["field"].as_str().unwrap_or_default());
-            let value = d["value"].as_bool();
-            // Only if the change held for the whole settle time.
-            if d.get("device").is_some() && !self.agent_still(&d) {
-                return Ok(());
-            }
-            if let Some(f) = field {
-                if self.presence.value(person, f) != value {
-                    return Ok(());
-                }
-            }
-            return self.follow_all().await;
-        }
         let Some(alarm_id) = t.alarm_id else {
             return Ok(());
         };
@@ -164,22 +147,19 @@ impl Engine {
             return Ok(());
         }
         match t.kind.as_str() {
-            "step" => {
+            "layer" => {
                 if a.state() == AlarmState::Triggered && !a.held {
-                    self.run_step(&a, t.step as usize).await?;
+                    self.run_layer(&a, t.step as usize).await?;
                 }
             }
-            "repeat" => self.repeat(&a).await?,
+            "rule" => {
+                let d: serde_json::Value =
+                    serde_json::from_str(t.data_json.as_deref().unwrap_or("{}"))?;
+                self.rule_due(&a, t.step, &d).await?;
+            }
             "snooze_end" => {
                 if a.state() == AlarmState::Acknowledged {
-                    self.unack(&a, &Actor::default(), Some("Snooze ended"), "snooze_end")
-                        .await?;
-                }
-            }
-            "ack_timeout" => {
-                if a.state() == AlarmState::Acknowledged {
-                    self.unack(&a, &Actor::default(), Some("Ack timed out"), "ack_timeout")
-                        .await?;
+                    self.unack(&a, &Actor::default(), "snooze_end").await?;
                 }
             }
             other => tracing::warn!("unknown timer kind {other}"),

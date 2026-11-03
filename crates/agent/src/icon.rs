@@ -22,9 +22,8 @@ const DIGITS: [[u8; 5]; 10] = [
 
 pub fn color(level: Level) -> [u8; 3] {
     match level {
-        Level::Info => [0x8a, 0x8a, 0x8a],
-        Level::Notice => [0x2f, 0x6f, 0xae],
-        Level::Warning => [0xa8, 0x6f, 0x00],
+        Level::Low => [0x2f, 0x6f, 0xae],
+        Level::High => [0xa8, 0x6f, 0x00],
         Level::Critical => [0xc4, 0x52, 0x0c],
         Level::Emergency => [0xd4, 0x11, 0x1e],
     }

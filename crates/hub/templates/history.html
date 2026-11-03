@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block content %}
 <h1>History</h1>
 <form method="get" class="filters">
@@ -22,7 +23,7 @@
   <tbody>
   {% for r in rows %}
   <tr><td><a href="/alarms/{{ r.id }}">{{ r.title }}</a>{% if r.drill %} <span class="tag drill">DRILL</span>{% endif %}</td>
-    <td><span class="dot lvl{{ r.level }}"></span>{{ r.level_name }}</td><td>{{ r.fired }}</td>
+    <td>{% call m::badge(r.level) %} <span class="muted small">{{ r.level_name }}</span></td><td>{{ r.fired }}</td>
     <td>{{ r.to_ack }}</td><td>{{ r.to_resolve }}</td><td>{{ r.ended }}</td></tr>
   {% endfor %}
   </tbody>

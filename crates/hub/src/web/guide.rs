@@ -1,17 +1,16 @@
 //! Guide: how to make a Grafana alert rule that Lockdown picks up, step
-//! by step, with the routes and people filled in from this hub.
+//! by step, with the escalation policies and people filled in from this hub.
 
 use super::{render, Layout, St, User, WebResult};
 use crate::db;
-use crate::time::format_duration;
 use askama::Template;
 use axum::extract::State;
 use axum::response::Html;
-use std::time::Duration;
 
 pub struct GuideRoute {
+    /// The `policy` label value.
     pub name: String,
-    /// e.g. "right away: Person on the alarm · after 30m: Their backup".
+    /// e.g. "right away: Person on the alarm · after 30 min: Their backup".
     pub steps: String,
 }
 
@@ -25,31 +24,16 @@ struct GuidePage {
 }
 
 pub async fn guide(State(s): St, u: User) -> WebResult<Html<String>> {
-    let mut routes = vec![];
-    for r in s.engine.routes_list() {
-        let mut steps = vec![];
-        for st in &r.def.steps {
-            let when = if st.delay == 0 {
-                "right away".to_string()
-            } else {
-                let d = Duration::from_millis(st.delay.max(0) as u64);
-                format!("after {}", format_duration(d))
-            };
-            steps.push(format!(
-                "{when}: {}",
-                s.engine.chain_name(&st.chain_slug).await
-            ));
-        }
-        routes.push(GuideRoute {
-            name: r.def.name,
-            steps: steps.join(" · "),
-        });
-    }
-    let people = db::people(&s.engine.db)
+    let people_rows = db::people(&s.engine.db).await?;
+    let routes = db::policies(&s.engine.db)
         .await?
         .into_iter()
-        .map(|p| (p.id, p.name))
+        .map(|p| GuideRoute {
+            steps: super::policies::summary(&p, &people_rows),
+            name: p.slug,
+        })
         .collect();
+    let people = people_rows.into_iter().map(|p| (p.id, p.name)).collect();
     Ok(render(&GuidePage {
         l: u.page("guide", "Guide: a Grafana alert"),
         routes,
@@ -62,7 +46,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn renders_routes_people_and_grafana_templates() {
+    fn renders_policies_people_and_grafana_templates() {
         let page = GuidePage {
             l: Layout {
                 title: "Guide".into(),
@@ -75,7 +59,7 @@ mod tests {
             },
             routes: vec![GuideRoute {
                 name: "with-backup".into(),
-                steps: "right away: Person on the alarm · after 30m: Their backup".into(),
+                steps: "right away: Person on the alarm · after 30 min: Their backup".into(),
             }],
             people: vec![
                 ("dylan".into(), "Dylan".into()),

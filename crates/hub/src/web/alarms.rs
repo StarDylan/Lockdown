@@ -2,7 +2,7 @@
 
 use super::{render, Layout, St, User, WebResult};
 use crate::db::{self, AlarmRow};
-use crate::engine::Engine;
+use crate::engine::{ActionKind, Engine};
 use crate::time::{clock_time, human_duration};
 use anyhow::Result;
 use askama::Template;
@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 pub use super::alarm::detail;
 pub use super::history::history;
-pub use super::sheet::{act, sheet};
+pub use super::sheet::{act, note, sheet};
 
 #[derive(Clone)]
 pub struct Ack {
@@ -29,22 +29,29 @@ pub struct Card {
     pub title: String,
     pub level: i64,
     pub state: String,
-    /// triggered | acknowledged | resolved | waiting | held, for styling.
+    /// triggered | acknowledged | resolved | held, for styling.
     pub state_key: &'static str,
-    /// "Critical", and the level number for "L4".
+    /// "Critical".
     pub level_word: &'static str,
     pub drill: bool,
     pub acked_count: usize,
-    /// "Step 3 (Everyone) at 2:34 AM" while escalation is pending.
+    /// "Layer 2 at 2:34 AM" while escalation is pending.
     pub next: String,
     /// How it ends: by the source recovering, or when someone acks.
     pub ends: &'static str,
     pub since: String,
     pub ago: String,
-    pub route: String,
-    pub step: String,
+    pub policy: String,
+    /// "layer 1 of 2".
+    pub layer: String,
     pub people: Vec<Ack>,
-    pub actions: Vec<(String, String)>,
+    /// The main path (D58): Ack, then All clear. `ack` is set while this
+    /// person hasn't acked; `clear` while All clear is possible.
+    pub ack: bool,
+    pub clear: bool,
+    /// Everything else, for the More menu: (slug, label).
+    pub more: Vec<(String, String)>,
+    pub note: String,
 }
 
 pub async fn names(engine: &Engine) -> Result<HashMap<String, String>> {
@@ -60,11 +67,10 @@ pub async fn card(engine: &Engine, a: &AlarmRow, me: &str) -> Result<Card> {
     let names = names(engine).await?;
     let name = |id: &str| names.get(id).cloned().unwrap_or_else(|| id.to_string());
     let acks = db::acks(&engine.db, a.id).await?;
-    let mut ids: Vec<String> = db::deliveries(&engine.db, a.id)
+    let mut ids: Vec<String> = db::alarm_people(&engine.db, a.id)
         .await?
         .into_iter()
-        .filter(|d| d.kind == "push" || d.kind == "desktop")
-        .map(|d| d.person_id)
+        .map(|(p, _)| p)
         .collect();
     ids.extend(acks.iter().map(|(p, _)| p.clone()));
     ids.sort();
@@ -79,49 +85,40 @@ pub async fn card(engine: &Engine, a: &AlarmRow, me: &str) -> Result<Card> {
                 .map(|(_, at)| clock_time(*at)),
         })
         .collect();
-    let route = engine.route(&a.route);
-    let step = match route.steps.get((a.current_step.max(1) - 1) as usize) {
-        Some(s) if a.current_step > 0 => format!(
-            "step {} of {} ({})",
-            a.current_step,
-            route.steps.len(),
-            engine.chain_name(&s.chain_slug).await
-        ),
+    let policy = engine.policy(&a.policy).await?;
+    let layer = match a.current_layer {
+        n if n > 0 && policy.layers.len() > 1 => {
+            format!("layer {n} of {}", policy.layers.len())
+        }
         _ => String::new(),
     };
-    let state = match (a.state.as_str(), a.held, a.waiting) {
-        ("resolved", _, _) => match a.resolved_by.as_deref() {
+    let state = match (a.state.as_str(), a.held) {
+        ("resolved", _) => match a.resolved_by.as_deref() {
             Some("all_clear") => "Resolved (All clear)".to_string(),
             Some("event_ack") => "Resolved (acknowledged event)".to_string(),
             _ => "Resolved by Grafana".to_string(),
         },
-        (_, true, _) => "Quiet: depends on another active alarm".to_string(),
-        ("triggered", _, true) => "Triggered · waiting for someone to match".to_string(),
-        ("triggered", _, _) => "Triggered".to_string(),
+        (_, true) => "Quiet: depends on another active alarm".to_string(),
+        ("triggered", _) => "Triggered".to_string(),
         _ => "Acknowledged".to_string(),
     };
-    let state_key = match (a.state.as_str(), a.held, a.waiting) {
-        ("resolved", _, _) => "resolved",
-        (_, true, _) => "held",
-        ("triggered", _, true) => "waiting",
-        ("triggered", _, _) => "triggered",
+    let state_key = match (a.state.as_str(), a.held) {
+        ("resolved", _) => "resolved",
+        (_, true) => "held",
+        ("triggered", _) => "triggered",
         _ => "acknowledged",
     };
-    let next = match engine.next_step_due(a.id).await? {
+    let next = match engine.next_layer_due(a.id).await? {
         Some((n, due)) if state_key == "triggered" => {
-            let chain = match route.steps.get(n as usize - 1) {
-                Some(s) => engine.chain_name(&s.chain_slug).await,
-                None => String::new(),
-            };
-            format!("Step {n} ({chain}) at {}", clock_time(due))
+            format!("Layer {n} at {}", clock_time(due))
         }
         _ => String::new(),
     };
     let acked_count = acks.len();
-    let actions = engine
-        .allowed_actions(a, me)
-        .await?
-        .into_iter()
+    let allowed = engine.allowed_actions(a, me).await?;
+    let more = allowed
+        .iter()
+        .filter(|k| !k.is_primary())
         .map(|k| (k.slug().to_string(), k.label().to_string()))
         .collect();
     Ok(Card {
@@ -141,10 +138,13 @@ pub async fn card(engine: &Engine, a: &AlarmRow, me: &str) -> Result<Card> {
         },
         since: clock_time(a.fired_at),
         ago: human_duration(a.resolved_at.unwrap_or(now) - a.fired_at),
-        route: a.route.clone(),
-        step,
+        policy: policy.name,
+        layer,
         people,
-        actions,
+        ack: allowed.contains(&ActionKind::Ack),
+        clear: allowed.contains(&ActionKind::AllClear),
+        more,
+        note: a.note.clone().unwrap_or_default(),
     })
 }
 
@@ -155,7 +155,6 @@ struct AlarmsPage {
     needs: Vec<Card>,
     acked: Vec<Card>,
     chips: Vec<(i64, String, usize)>,
-    waiting: usize,
     /// The highest level among the alarms that need attention (else all), for the strip.
     top: i64,
 }
@@ -174,27 +173,26 @@ pub async fn index(State(s): St, u: User) -> WebResult<Html<String>> {
                 .iter()
                 .filter(|a| a.level == i64::from(l.number()))
                 .count();
-            (i64::from(l.number()), l.display_name().to_string(), n)
+            (i64::from(l.number()), l.code().to_string(), n)
         })
         .filter(|(_, _, n)| *n > 0)
         .collect();
     // Alarms that need attention first, then the highest level.
     let top = (cards.iter())
-        .map(|c| (matches!(c.state_key, "triggered" | "waiting"), c.level))
+        .map(|c| (c.state_key == "triggered", c.level))
         .max()
         .map_or(0, |(_, l)| l);
     Ok(render(&AlarmsPage {
         l: u.page("alarms", "Alarms").live(),
         top,
-        waiting: active.iter().filter(|a| a.waiting).count(),
         needs: cards
             .iter()
-            .filter(|c| matches!(c.state_key, "triggered" | "waiting"))
+            .filter(|c| c.state_key == "triggered")
             .cloned()
             .collect(),
         acked: cards
             .into_iter()
-            .filter(|c| !matches!(c.state_key, "triggered" | "waiting"))
+            .filter(|c| c.state_key != "triggered")
             .collect(),
         chips,
     }))

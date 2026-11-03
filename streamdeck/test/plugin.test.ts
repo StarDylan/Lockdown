@@ -36,7 +36,7 @@ function until(check: () => boolean, what: string, ms = 10_000): Promise<void> {
 
 const svgOf = (m: Msg) => decodeURIComponent((m.payload?.image ?? "").replace(/^data:image\/svg\+xml;charset=utf8,/, ""));
 
-test("the built plugin draws keys from the agent's status and sends presses", async () => {
+test("the built plugin draws the status key from the agent's status and opens the alarm", async () => {
 	const home = mkdtempSync(join(tmpdir(), "lockdown-plugin-"));
 	mkdirSync(join(home, "lockdown"));
 
@@ -86,26 +86,16 @@ test("the built plugin draws keys from the agent's status and sends presses", as
 				}),
 			);
 		appear("status", "s1", 0);
-		appear("alarm", "a1", 1);
-		appear("alarm", "a2", 2);
-		appear("alarm", "a3", 3);
-		appear("all-clear", "c1", 4);
 
 		const last = (ctx: string) => sent.filter((m) => m.event === "setImage" && m.context === ctx).at(-1);
-		await until(() => !!last("a3") && svgOf(last("a1")!).includes("PRESS: ACK"), "alarm keys");
-
-		// Smoke (Level 5, sheet open) first, then the freezer drill, then nothing.
-		assert.match(svgOf(last("a1")!), />L5</);
-		assert.match(svgOf(last("a2")!), />DRILL</);
-		assert.doesNotMatch(svgOf(last("a3")!), /<text/);
-		assert.match(svgOf(last("c1")!), /ALL CLEAR/);
-		// The status key flashes: both phases get drawn.
+		// Smoke (E) waits for this person: the key flashes red, both phases drawn.
 		await until(() => new Set(sent.filter((m) => m.context === "s1").map((m) => m.payload?.image)).size >= 2, "flashing");
+		assert.match(svgOf(last("s1")!), /ACK NEEDED/);
 
-		// Pressing the first alarm key presses that alarm in the agent.
-		deck!.send(JSON.stringify({ action: `${UUID}.alarm`, event: "keyDown", context: "a1", device: "dev1", payload: { coordinates: { column: 1, row: 0 }, isInMultiAction: false, settings: {}, state: 0 } }));
+		// Pressing it opens the most severe alarm in the agent.
+		deck!.send(JSON.stringify({ action: `${UUID}.status`, event: "keyDown", context: "s1", device: "dev1", payload: { coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {}, state: 0 } }));
 		await until(() => commands.length === 1, "press");
-		assert.deepEqual(commands[0], { type: "press", alarm_id: 7 });
+		assert.deepEqual(commands[0], { type: "open_list" });
 
 		// The agent stops: the status key goes grey.
 		agentSockets.forEach((s) => s.terminate());

@@ -9,7 +9,7 @@ impl Engine {
             if alarm.is_drill {
                 return Ok(());
             }
-            self.resolve(alarm, "grafana", &Actor::default(), None, None)
+            self.resolve(alarm, "grafana", &Actor::default(), None)
                 .await?;
             return Ok(());
         }
@@ -46,13 +46,12 @@ impl Engine {
         by: &str,
         actor: &Actor,
         reason: Option<&str>,
-        note: Option<&str>,
     ) -> Result<()> {
         let now = self.now();
         let source_firing = by != "grafana" && !alarm.is_drill;
         sqlx::query(
-            "UPDATE alarms SET state = 'resolved', resolved_at = ?, resolved_by = ?, source_firing = ?,
-                waiting = 0 WHERE id = ?",
+            "UPDATE alarms SET state = 'resolved', resolved_at = ?, resolved_by = ?, source_firing = ?
+             WHERE id = ?",
         )
         .bind(now)
         .bind(by)
@@ -75,7 +74,7 @@ impl Engine {
             actor,
             action,
             reason,
-            note,
+            None,
             json!({ "text": text, "by": by }),
         )
         .await?;
@@ -158,9 +157,9 @@ impl Engine {
             let keys: HashSet<String> = lockdown.iter().map(|a| label_key(&a.labels)).collect();
 
             for a in &lockdown {
-                let level: Level = a.labels["severity"].parse().unwrap_or(Level::Warning);
-                // Respect silences (including All clear's). Quiet hours hold
-                // back everything below Level 5 (safety rule 1).
+                let level: Level = a.labels["severity"].parse().unwrap_or(Level::High);
+                // Respect silences (including All clear's). Quiet hours
+                // (Grafana mute timings) hold back everything except E.
                 if a.status.silenced() || (a.status.muted() && level < Level::Emergency) {
                     continue;
                 }
@@ -172,7 +171,6 @@ impl Engine {
                         annotations: a.annotations.clone(),
                         fingerprint: a.fingerprint.clone(),
                         firing: true,
-                        source: Source::Reconcile,
                     })
                     .await?;
                 }
@@ -201,13 +199,13 @@ impl Engine {
 
     // ---------------------------------------------------------------- drills
 
-    pub async fn drill(&self, level: Level, route: Option<&str>, by: &Actor) -> Result<i64> {
+    pub async fn drill(&self, level: Level, policy: Option<&str>, by: &Actor) -> Result<i64> {
         let id = {
             let _g = self.lock.lock().await;
             let mut labels = Labels::new();
             labels.insert("alertname".into(), "Test alarm".into());
             labels.insert("severity".into(), level.label().into());
-            labels.insert("route".into(), route.unwrap_or(DEFAULT_ROUTE).into());
+            labels.insert("policy".into(), policy.unwrap_or(DEFAULT_POLICY).into());
             labels.insert("lockdown_drill".into(), db::random_token()[..8].to_string());
             let mut annotations = Labels::new();
             annotations.insert("summary".into(), "Test alarm".into());
@@ -217,10 +215,9 @@ impl Engine {
                 annotations,
                 fingerprint: None,
                 firing: true,
-                source: Source::Reconcile,
             };
             let key = label_key(&a.labels);
-            let id = self.create_alarm(&a, &key, None, true).await?;
+            let id = self.create_alarm(&a, &key, true).await?;
             self.event(
                 id,
                 by,

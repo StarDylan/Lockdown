@@ -86,7 +86,7 @@ async fn publish_state(client: &AsyncClient, engine: &Engine) -> Result<()> {
     Ok(())
 }
 
-/// Turning the drill switch on starts a Level 4 drill; off clears every drill.
+/// Turning the drill switch on starts a P1 drill; off clears every drill.
 async fn drill_command(engine: &Engine, payload: &str) -> Result<()> {
     let by = Actor {
         via: Some("Home Assistant".into()),
@@ -104,7 +104,6 @@ async fn drill_command(engine: &Engine, payload: &str) -> Result<()> {
                         a.id,
                         crate::engine::Action::AllClear {
                             reason: crate::engine::ClearReason::PlannedWork,
-                            details: Some("Drill switched off in Home Assistant".into()),
                         },
                         &by,
                     )
