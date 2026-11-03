@@ -1,0 +1,29 @@
+{
+  "type": "status",
+  "online": true,
+  "alarms": [
+    {
+      "id": 7,
+      "title": "Smoke in the kitchen",
+      "level": "emergency",
+      "state": "triggered",
+      "is_drill": false,
+      "acked_by_me": false,
+      "my_ack_at": null,
+      "held": false,
+      "fired_at": 1793000000000
+    },
+    {
+      "id": 3,
+      "title": "Freezer warm",
+      "level": "warning",
+      "state": "acknowledged",
+      "is_drill": true,
+      "acked_by_me": true,
+      "my_ack_at": 1793000060000,
+      "held": false,
+      "fired_at": 1792999000000
+    }
+  ],
+  "sheet_for": 7
+}

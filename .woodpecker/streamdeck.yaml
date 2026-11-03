@@ -1,0 +1,21 @@
+# Type-checks, tests and validates the Stream Deck plugin (Phase 4). The
+# tests build the plugin and run it against a fake Stream Deck app and a
+# fake desktop agent; nothing here needs a Mac, Windows or a Stream Deck.
+when:
+  - event: [push, manual]
+    branch: main
+    path:
+      include: [streamdeck/**, .woodpecker/streamdeck.yaml]
+  - event: pull_request
+    path:
+      include: [streamdeck/**, .woodpecker/streamdeck.yaml]
+
+steps:
+  - name: check
+    image: node:24-slim
+    directory: streamdeck
+    commands:
+      - npm ci --no-audit --no-fund
+      - npm run check
+      - npm test
+      - npm run validate

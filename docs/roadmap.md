@@ -7,9 +7,11 @@ crates/protocol/           # shared types: agent <-> hub messages, levels, alarm
 crates/hub/                # lockdown-hub (axum, sqlx, rumqttc); migrations/, Dockerfile
 crates/agent/              # desktop agent (tray-icon/muda, Slint), Phase 3
 streamdeck/                # TypeScript Stream Deck plugin, Phase 4
-homeassistant/             # example light automations, hub-offline automation
+homeassistant/blueprints/  # lights-by-level and hub-offline blueprints, Phase 5
+grafana/                   # importable hub dashboard, Phase 5
 compose.sample.yml         # sample compose service (D38)
 .woodpecker/hub.yaml       # CI: test, build and push the hub image (D39)
+.woodpecker/streamdeck.yaml  # CI: type-check, test and validate the plugin
 docs/                      # all docs (D37)
 ```
 
@@ -52,13 +54,20 @@ docs/                      # all docs (D37)
 - [ ] Resource-budget check by hand on the Mac and the Windows PC (the agents don't run in CI, D43).
 - **Done when:** all 12 user stories pass, including stories 2 and 3 (presence-driven), and the agent stays within budget on both computers.
 
-## Phase 4: Stream Deck plugin
-- [ ] Status key, per-alarm keys, offline state; actions go through agent sheets.
+## Phase 4: Stream Deck plugin (built)
+- [x] `streamdeck/`: Elgato SDK 3 (Stream Deck 7.1+, Node 24), bundled by esbuild (P46). Talks only to the agent's local socket, re-reading `streamdeck.json` on every reconnect.
+- [x] Status key (grey, green, amber, flashing red, with the count; P45), per-alarm keys that fill by position (P43), and the optional All clear and Test alarm keys, which open the hub page through the agent (P44). Keys are redrawn only when their image changes.
+- [x] Agent side: `open_all_clear` and `open_test_alarm`; a second press on an already-acked alarm closes its sheet.
+- [x] Tests: the key logic and drawings, the agent connection against a fake agent socket, and the built plugin end to end against a fake Stream Deck app. A fixture shared with `crates/protocol` keeps the message types in step. CI: `.woodpecker/streamdeck.yaml`.
+- [ ] Install it on the Mac and the Windows PC beside the agent (`npm run link`, or the `.streamDeckPlugin` from `npm run pack`) and try story 11.
+- **Done when:** story 11 works on a real Stream Deck, and the keys follow the alarms within a second.
 
-## Phase 5: Home Assistant pieces and hardening
-- [ ] Example light automations and blueprints per level, with restore on resolve; hub-offline automation. (First versions are in `homeassistant/`.)
-- [ ] Grafana "hub heartbeat missing" rule sent to email; optional dashboard on `/metrics`. (The rule is described in `install.md`.)
-- [ ] Nightly backup, retention pruning, install docs. (`install.md` covers Phase 1.)
+## Phase 5: Home Assistant pieces and hardening (built)
+- [x] Blueprints: lights by level, restored when it clears, and hub offline (P47).
+- [x] Grafana dashboard on `/metrics` to import (P48). The "hub heartbeat missing" rule is made in Grafana, sent to email (`install.md`).
+- [x] Nightly backup and retention pruning (P42), shown in Settings.
+- [x] Install docs cover the hub, the agents, the Stream Deck plugin, the blueprints, the dashboard and restoring a backup.
+- [ ] Import the blueprints into the real HA and make the heartbeat rule in the real Grafana; check story 12 end to end.
 
 ## Open questions for Dylan
 1. **Missed meeting (story 2)** used the microphone, which D48 drops. Proposed replacement: "a meeting is in progress and Dylan's computer has been idle for 2 minutes", from the calendar entity and the agent's "in use" entity in HA. Is that right, or should story 2 go?

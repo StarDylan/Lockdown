@@ -49,3 +49,58 @@ pub enum DeckCommand {
     /// The "Test alarm" key: opens Settings › Test alarm on the hub page.
     OpenTestAlarm,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{AlarmState, Level};
+
+    /// The Stream Deck plugin's tests read the same file, so the Rust and
+    /// TypeScript sides can't drift apart.
+    #[test]
+    fn status_matches_the_plugins_fixture() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../../../streamdeck/fixtures/status.json")).unwrap();
+        let alarm =
+            |id, title: &str, level, state, drill, ack_at: Option<i64>, fired_at| AgentAlarm {
+                id,
+                title: title.into(),
+                level,
+                state,
+                is_drill: drill,
+                acked_by_me: ack_at.is_some(),
+                my_ack_at: ack_at,
+                held: false,
+                fired_at,
+            };
+        let status = DeckMessage::Status {
+            online: true,
+            alarms: vec![
+                alarm(
+                    7,
+                    "Smoke in the kitchen",
+                    Level::Emergency,
+                    AlarmState::Triggered,
+                    false,
+                    None,
+                    1_793_000_000_000,
+                ),
+                alarm(
+                    3,
+                    "Freezer warm",
+                    Level::Warning,
+                    AlarmState::Acknowledged,
+                    true,
+                    Some(1_793_000_060_000),
+                    1_792_999_000_000,
+                ),
+            ],
+            sheet_for: Some(7),
+        };
+        assert_eq!(serde_json::to_value(&status).unwrap(), fixture);
+        assert_eq!(
+            serde_json::from_value::<DeckMessage>(fixture).unwrap(),
+            status
+        );
+    }
+}

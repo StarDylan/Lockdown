@@ -27,11 +27,13 @@ impl Sheets {
     }
 
     /// A second Stream Deck press confirms the open sheet.
-    pub fn confirm_open_sheet(&self) {
-        if let Some((_, s)) = &self.sheet {
-            if !s.get_acked() {
-                s.invoke_confirm(s.get_note());
-            }
+    /// A second Stream Deck press: acknowledges, or closes the sheet if
+    /// this person already has.
+    pub fn confirm_open_sheet(&mut self) {
+        match &self.sheet {
+            Some((_, s)) if !s.get_acked() => s.invoke_confirm(s.get_note()),
+            Some(_) => self.close_sheet(),
+            None => {}
         }
     }
 

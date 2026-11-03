@@ -58,8 +58,8 @@ Rule checked every 10 s with no pending period. No route label is needed.
 - Later, a real leak while Dylan is at a café: the MacBook (on Tailscale) shows the popup at the same time as the iPhone.
 
 ## 11. End-of-day check with the Stream Deck
-- 6:30 PM The status key is amber with "2". Pressing it opens the tray list: the freezer (acked by Sam, still firing) and the backup (not acked).
-- Dylan checks the freezer and acks the backup. 7:10 PM Both resolve and the key turns green.
+- 6:30 PM The status key is amber with "2". The two Alarm keys beside it show the freezer (ACKED · OTHERS: Sam acked it, still firing) and the backup (NEEDS ACK).
+- Dylan presses the backup's key: its sheet opens on the Mac and the key says PRESS: ACK. Dylan presses it again to acknowledge. 7:10 PM Both resolve; the Alarm keys go blank and the status key turns green.
 
 ## 12. The alarm system itself breaks
 - 4:00 AM The hub crashes and keeps failing to start (disk full). Mosquitto's last-will marks it offline, and HA pushes "Lockdown hub offline" directly to Dylan.

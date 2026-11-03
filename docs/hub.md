@@ -42,7 +42,7 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 | **Routes** | Each route's steps as read from Grafana (when, chain, repeat, quiet hours), plus the hub-side settings Grafana can't hold: raise the level at a step, and the ack timeout (P20) |
 | **People** | Everyone, their phone's notify service, and what their Home Assistant entities say right now. The person page picks **any** HA entity for home, awake and in-a-meeting, and which states count as "yes", showing the entity's current state and the result as you type (D45). "Send a test push" |
 | **Guide** `/guide` | How to make a Grafana alert rule that Lockdown picks up, following Grafana's new-rule form section by section, with a "More" drop-down under each step explaining what it's for. Fills in this hub's routes and people IDs, and ends with a worked example (the freezer) |
-| **Settings** | Connection status for Home Assistant, MQTT and Grafana; "Sync with Grafana now"; start a drill at any level and route; **Desktop computers**: every linked computer with its person, OS, agent version, whether it's online and in use and how many alarms it's showing, and Revoke (admins for any, people for their own) |
+| **Settings** | Connection status for Home Assistant, MQTT and Grafana, and the last nightly backup; "Sync with Grafana now"; start a drill at any level and route; **Desktop computers**: every linked computer with its person, OS, agent version, whether it's online and in use and how many alarms it's showing, and Revoke (admins for any, people for their own) |
 | **Audit log** | Who changed what, and when |
 
 **Sign-in (D46, D49):** "Sign in" goes to Dylan's OIDC provider (authorization code flow with PKCE). Anyone the provider signs in may use the hub. The first time, the hub links the provider's account to a hub person: automatically when the account's username, name or email matches exactly one person nobody has signed in as, otherwise it asks "Which person are you?" (or adds them as a new person) (P28). Members of the provider's `lockdown-admin` group (`LOCKDOWN_ADMIN_GROUP`) are admins, re-read at every sign-in. Everyone can act on alarms; only admins can edit chains, routes, other people and settings, and people can edit their own presence entities. Sessions last a year (P29).
@@ -69,7 +69,15 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 | `audit_log` | id, at, person_id, entity, entity_id, change_json |
 | `settings` | key, value (includes the webhook secret) |
 
-Migrations use `sqlx`. A nightly `VACUUM INTO` writes a backup copy into `/data/backups`, and retention pruning runs daily (both Phase 5).
+Migrations use `sqlx`.
+
+## Backups and retention (P42)
+Once a day, on the first check after 3 AM local time (`TZ`), or straight away on a fresh hub, the hub:
+
+1. writes a consistent copy with `VACUUM INTO /data/backups/lockdown-YYYY-MM-DD.db` while it keeps running, keeping the newest 14 copies (a second run on the same day replaces that day's copy);
+2. deletes resolved alarms older than 2 years with their timeline, acks and deliveries (unless the source still fires, P23), audit entries older than 2 years, presence history older than 90 days, and expired sign-in sessions.
+
+Settings › Connections shows the last run ("Last backup Tue Nov 3, 3:04 AM · 14 kept in backups/ · 120 old rows removed") or what failed. Restoring is in `install.md`.
 
 ## Escalation engine (P6)
 - On first firing (via webhook or reconciliation), the hub looks up the alarm's route in the policy tree it last read (every minute), falling back to the built-in ready-made routes: the steps with their delays (group wait), repeat intervals and contact points (chains). An alarm sent to a chain's contact point outside the Lockdown routes and without a `route` label uses just that chain.

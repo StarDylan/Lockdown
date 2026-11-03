@@ -1,6 +1,6 @@
 # Installing the hub
 
-Phase 1 covers the hub only. Desktop agents and the Stream Deck plugin come later (`roadmap.md`).
+The hub first (sections 1–7), then backups (8), the desktop agents (9) and the Stream Deck plugin (10).
 
 ## 1. Image
 
@@ -81,6 +81,12 @@ A Grafana rule on the VictoriaMetrics data source, sent to the **existing email 
 - Query: `sum(count_over_time(lockdown_hub_up[2m])) or vector(0)`, alert when it's **below 1**. (It always returns a value, so Grafana never sees "no data" while the hub is healthy.)
 - No `severity` label, so it skips the Lockdown policy and follows your existing email routing.
 
+To make it: **Alerting › Alert rules › New alert rule**, pick the VictoriaMetrics data source, paste the query, set the threshold to *Is below 1*, evaluate every 1 minute with a 1 minute pending period, and under *Notifications* pick your email contact point.
+
+### Dashboard (optional)
+
+[`grafana/lockdown-hub-dashboard.json`](../grafana/lockdown-hub-dashboard.json) shows whether the hub is up, how many alarms need attention, are acknowledged or are Level 5, and active alarms over time by level and by state. In Grafana: **Dashboards › New › Import**, upload the file (or paste it), and pick the VictoriaMetrics data source when asked. History, timelines and who acked stay on the hub page.
+
 ## 6. Home Assistant
 
 - **People** are imported from HA's `person.*` entities the first time the hub connects, with the notify service `mobile_app_<device>` and the awake sensor `binary_sensor.<device>_focus` guessed from the person's first device tracker. Check and change them on the **People** page.
@@ -89,8 +95,9 @@ A Grafana rule on the VictoriaMetrics data source, sent to the **existing email 
   - *Awake*: the iPhone Focus sensor is `off` when no Focus is on, but any Focus (Work too) turns it on. An `input_boolean` or a sleep sensor you trust is better.
   - *In a meeting*: see below.
 - **MQTT discovery** adds `sensor.lockdown_level`, `sensor.lockdown_active_count`, `binary_sensor.lockdown_hub` and `switch.lockdown_drill_mode` under a "Lockdown" device.
-- **Lights**: [`homeassistant/lights-by-level.yaml`](../homeassistant/lights-by-level.yaml) is an example automation (Level 4 flashes amber, Level 5 solid red, restored when clear). Paste it into the automation editor's YAML view and change the lights.
-- **Hub offline**: [`homeassistant/hub-offline.yaml`](../homeassistant/hub-offline.yaml) pushes straight to the admin's iPhone when the hub's last-will fires.
+- **Blueprints** (P47): import each one in **Settings › Automations & scenes › Blueprints › Import blueprint** with its GitHub link, then **Create automation** from it and fill in the form. (Or copy the files to `config/blueprints/automation/lockdown/` and reload.)
+  - [**Lockdown lights by level**](../homeassistant/blueprints/automation/lockdown/lights-by-level.yaml): pick the lights, the lowest level that changes them (Level 4 by default), a colour and whether to flash for Levels 3, 4 and 5 (amber flashing for 4, solid red for 5 by default), the brightness, and whether drills light them up. The lights go back to how they were when the level drops below it. That uses a scene saved at the start, which Home Assistant forgets when it restarts, so lights changed before an HA restart aren't restored afterwards.
+  - [**Lockdown hub offline**](../homeassistant/blueprints/automation/lockdown/hub-offline.yaml): pick the phones (their Companion app devices) and how long the hub must be offline first (1 minute by default). It pushes "Lockdown hub offline" straight from HA, since a stopped hub can't, and "back online" when it returns.
 
 ### Work calendar (D42)
 
@@ -104,3 +111,19 @@ All-day events also turn a calendar entity `on`. If the calendar has those, buil
 1. Open the hub page and sign in.
 2. **Settings › Test alarm**: choose a level and route and press **Start drill**. Every phone it reaches gets a push marked DRILL.
 3. Acknowledge it from the iPhone or the page, then press **All clear**.
+
+## 8. Backups
+
+Every night after 3 AM (in `TZ`), the hub writes a copy of its database to `/data/backups/lockdown-YYYY-MM-DD.db` and keeps the newest 14. It also removes what's past keeping: resolved alarms and audit entries older than 2 years, presence history older than 90 days and expired sign-ins (P42). **Settings** shows the last backup, or what went wrong.
+
+The copies are inside the `/data` volume, so copy that folder somewhere else as well (your usual backup of the Docker host covers it).
+
+To restore one: stop the hub, replace `lockdown.db` in the volume with the copy (and delete `lockdown.db-wal` and `lockdown.db-shm` beside it), then start the hub. It reconciles with Grafana's active alerts within 30 seconds, so alarms that started or ended since the copy are picked up.
+
+## 9. Desktop agents
+
+On each computer, build the agent and start it ([`desktop-agent.md`](desktop-agent.md) § Building and running). Its Settings window opens by itself the first time: enter the hub's address (the LAN or Tailscale name, as in `LOCKDOWN_PUBLIC_URL`), press **Sign in**, sign in to the hub page in the browser that opens and press **Link this computer**. Tick **Start Lockdown when I sign in to this computer**. The computer then shows up in **Settings › Desktop computers** on the hub page, and its `binary_sensor.lockdown_<id>_online`, `binary_sensor.lockdown_<id>_in_use` and `sensor.lockdown_<id>_alarms_showing` appear in Home Assistant.
+
+## 10. Stream Deck plugin
+
+On a computer with a Stream Deck (7.1 or later) and the agent running: in `streamdeck/`, run `npm ci` and `npm run pack`, then double-click `com.lockdown.streamdeck.streamDeckPlugin`. Drag **Lockdown › Status** and a few **Alarm** keys onto the deck, and optionally **All clear** and **Test alarm**. It finds the agent by itself; there's nothing to sign in to ([`desktop-agent.md`](desktop-agent.md) § Stream Deck plugin).
