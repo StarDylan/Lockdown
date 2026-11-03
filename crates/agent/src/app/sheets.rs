@@ -126,6 +126,7 @@ impl App {
         w.set_toast_level2(self.settings.toast_level2);
         w.set_toast_level3(self.settings.toast_level3);
         w.set_frame_level4(self.settings.frame_level4);
+        w.set_start_at_sign_in(crate::startup::enabled());
         w.on_sign_in(|hub| {
             let hub = settings::normalize_hub(&hub);
             with_app(move |app| app.sign_in(hub))
@@ -137,7 +138,7 @@ impl App {
             with_app(|app| app.sheets.settings = None);
             CloseRequestResponse::HideWindow
         });
-        ui::show(&w, Kind::Sheet, self.centered(460.0, 400.0));
+        ui::show(&w, Kind::Sheet, self.centered(460.0, 440.0));
         self.sheets.settings = Some(w);
         self.changed();
     }
@@ -164,6 +165,16 @@ impl App {
         if moved {
             let t = self.token.clone().map(|t| (hub, t));
             let _ = self.net.send(Cmd::Connect(t));
+        }
+        let start = w.get_start_at_sign_in();
+        if start != crate::startup::enabled() {
+            if let Err(e) = crate::startup::set(start) {
+                // Stay open so the person sees why.
+                self.sheets.sign_in_error =
+                    Some(format!("Couldn't change starting at sign-in: {e:#}"));
+                self.changed();
+                return;
+            }
         }
         self.close_settings();
         self.changed();

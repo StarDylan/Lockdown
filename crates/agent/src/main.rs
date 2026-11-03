@@ -19,6 +19,7 @@ mod settings;
 mod signals;
 mod signin;
 mod sound;
+mod startup;
 mod token;
 mod tray;
 mod ui;

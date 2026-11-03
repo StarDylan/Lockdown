@@ -38,7 +38,7 @@ It opens for every Level 5 alarm this person hasn't acked, straight from the ala
 - **macOS**: apps can't reserve screen space, so the bar floats below the menu bar and can collapse to a small red pill. The frame always stays. Alerts, the frame and the bar sit at the status-window level and CODE RED at the screen-saver level, on every Space and over full-screen apps (`canJoinAllSpaces`, `fullScreenAuxiliary`). No Accessibility permission is needed for that. The agent has no Dock icon (an accessory app).
 - **Tray list**: the status ("Online as Dylan's Mac (Dylan)", "Offline, retrying", "Sign in again"), then active alarms, with the icon showing the count in the colour of the highest level (a gray ring when all is clear, a dashed one while offline). Picking an alarm opens its confirmation sheet. "Open hub page", "Settings…", "Quit Lockdown".
 - **Confirmation sheet**: the alarm, an optional note and **Acknowledge** (or "You've acknowledged this" once you have), and "Open in hub page" for every other action (`alarm-lifecycle.md`). While the agent is offline an ack can't be sent, so the sheet, popup or takeover stays and says so.
-- **Settings window**: hub address (LAN or Tailscale name), "Sign in" (opens the hub's link page in the browser; the hub then gives this computer its own long-lived token, D47), "Sign out" (forgets the token here; revoke it in the hub page's Settings › Desktop computers), and the toggles above. It opens by itself on first start and when the hub says "sign in again".
+- **Settings window**: hub address (LAN or Tailscale name), "Sign in" (opens the hub's link page in the browser; the hub then gives this computer its own long-lived token, D47), "Sign out" (forgets the token here; revoke it in the hub page's Settings › Desktop computers), the toggles above, and **Start Lockdown when I sign in to this computer**. That last one is held by the OS, not `settings.json`: a `Lockdown` value in the current user's `Run` registry key on Windows (it shows in Task Manager › Startup apps), and `~/Library/LaunchAgents/com.lockdown.agent.plist` on macOS. It starts the binary that was running when it was ticked, so after moving the binary, untick it, save, then tick it and save again. It opens by itself on first start and when the hub says "sign in again".
 - Times are shown in **12-hour AM/PM** (D32).
 
 ## What it reports (D48)
@@ -81,8 +81,8 @@ One WebSocket to `/ws/agent` on the hub's port (LAN or Tailscale name), with the
 ## Building and running
 The agent is `crates/agent`, a member of the workspace that isn't built by default, so `cargo test` and CI never touch it (D43). Build it on the computer it's for:
 
-- **macOS**: install Xcode's command line tools (`xcode-select --install`), then `cargo build --release -p lockdown-agent`. The binary is `target/release/lockdown-agent`. Add it to Login Items to start it at sign-in.
-- **Windows**: install the Visual Studio Build Tools (C++ workload), then `cargo build --release -p lockdown-agent`. The binary is `target\release\lockdown-agent.exe`; put a shortcut in `shell:startup` to start it at sign-in.
+- **macOS**: install Xcode's command line tools (`xcode-select --install`), then `cargo build --release -p lockdown-agent`. The binary is `target/release/lockdown-agent`.
+- **Windows**: install the Visual Studio Build Tools (C++ workload), then `cargo build --release -p lockdown-agent`. The binary is `target\release\lockdown-agent.exe`.
 
 `https://` hub addresses need the default `tls` feature; on a plain-http hub (the usual LAN and tailnet setup) `--no-default-features` gives a smaller binary.
 
