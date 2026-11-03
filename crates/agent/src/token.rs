@@ -35,13 +35,37 @@ mod native {
     pub fn load() -> Option<String> {
         match entry().and_then(|e| Ok(e.get_password()?)) {
             Ok(t) => Some(t),
-            Err(e) if matches!(e.downcast_ref(), Some(Error::NoEntry)) => None,
+            Err(e) if matches!(e.downcast_ref(), Some(Error::NoEntry)) => legacy(),
             Err(e) => {
                 // Locked, or the person said no to macOS's "allow" prompt.
                 tracing::warn!("couldn't read the token from the keychain: {e:#}");
                 None
             }
         }
+    }
+
+    /// The first Windows builds saved it as "device-token.Lockdown"; move
+    /// it to "Lockdown" so nobody has to sign in again.
+    #[cfg(windows)]
+    fn legacy() -> Option<String> {
+        let old = windows_native_keyring_store::Store::new()
+            .ok()?
+            .build(SERVICE, USER, None)
+            .ok()?;
+        let t = old.get_password().ok()?;
+        match save(&t) {
+            Ok(()) => {
+                let _ = old.delete_credential();
+                tracing::info!("moved the token to the \"Lockdown\" credential");
+            }
+            Err(e) => tracing::warn!("couldn't move the old token: {e:#}"),
+        }
+        Some(t)
+    }
+
+    #[cfg(not(windows))]
+    fn legacy() -> Option<String> {
+        None
     }
 
     pub fn save(token: &str) -> Result<()> {
@@ -82,7 +106,12 @@ mod native {
 /// prompt, so the app reads it once at start and remembers whether
 /// there is one.
 pub fn load() -> Option<String> {
-    native::load()
+    let t = native::load();
+    tracing::info!(
+        "device token: {}",
+        if t.is_some() { "found" } else { "none saved" }
+    );
+    t
 }
 
 pub fn save(token: &str) -> Result<()> {

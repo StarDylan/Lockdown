@@ -143,7 +143,7 @@ impl Alerts {
         match want {
             None => {
                 if self.takeover.take().is_some() {
-                    platform::sound_stop();
+                    crate::sound::stop();
                 }
                 self.raise = None;
             }
@@ -158,7 +158,7 @@ impl Alerts {
                         mons.to_vec(),
                         mons.iter().map(|m| Shown(takeover(a, m))).collect(),
                     ));
-                    platform::sound_start();
+                    crate::sound::start();
                 }
                 if cfg!(windows) && self.raise.is_none() {
                     let t = slint::Timer::default();

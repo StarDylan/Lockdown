@@ -140,33 +140,28 @@ thread_local! {
     static SOUND: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
 }
 
-/// Loops the siren. The audio device is opened only while it plays.
-pub fn sound_start() {
-    SOUND.with(|s| {
-        if s.borrow().is_some() {
+/// Plays a WAV, replacing whatever was playing. The audio device is
+/// opened only while it plays.
+pub fn play(wav: &'static [u8], looped: bool) {
+    stop();
+    unsafe {
+        let data: *mut AnyObject = msg_send![class!(NSData), dataWithBytes: wav.as_ptr().cast::<std::ffi::c_void>(), length: wav.len()];
+        let alloc: *mut AnyObject = msg_send![class!(NSSound), alloc];
+        let sound: *mut AnyObject = msg_send![alloc, initWithData: data];
+        let Some(sound) = Retained::from_raw(sound) else {
+            tracing::warn!("NSSound couldn't read the alarm sound");
             return;
+        };
+        let _: () = msg_send![&*sound, setLoops: looped];
+        let playing: bool = msg_send![&*sound, play];
+        if !playing {
+            tracing::warn!("the alarm sound didn't start (no sound device?)");
         }
-        let wav = crate::sound::siren();
-        unsafe {
-            let data: *mut AnyObject =
-                msg_send![class!(NSData), dataWithBytes: wav.as_ptr().cast::<std::ffi::c_void>(), length: wav.len()];
-            let alloc: *mut AnyObject = msg_send![class!(NSSound), alloc];
-            let sound: *mut AnyObject = msg_send![alloc, initWithData: data];
-            let Some(sound) = Retained::from_raw(sound) else {
-                tracing::warn!("NSSound couldn't read the siren");
-                return;
-            };
-            let _: () = msg_send![&*sound, setLoops: true];
-            let playing: bool = msg_send![&*sound, play];
-            if !playing {
-                tracing::warn!("the siren didn't start (no sound device?)");
-            }
-            *s.borrow_mut() = Some(sound);
-        }
-    });
+        SOUND.with(|s| *s.borrow_mut() = Some(sound));
+    }
 }
 
-pub fn sound_stop() {
+pub fn stop() {
     SOUND.with(|s| {
         if let Some(sound) = s.borrow_mut().take() {
             let _: bool = unsafe { msg_send![&*sound, stop] };

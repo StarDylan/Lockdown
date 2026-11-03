@@ -145,7 +145,7 @@ impl App {
             MenuCmd::Quit => {
                 self.frame.close();
                 self.alerts.close_all();
-                crate::platform::sound_stop();
+                crate::sound::stop();
                 slint::quit_event_loop().ok();
             }
         }

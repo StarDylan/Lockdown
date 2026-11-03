@@ -92,6 +92,12 @@ pub fn show_then<C: ComponentHandle + 'static>(
     let _ = slint::spawn_local(async move {
         let Some(c) = weak.upgrade() else { return };
         if let Ok(w) = c.window().winit_window().await {
+            // Closed while the OS window was being made (the frame was
+            // rebuilt): don't dock or raise a window that's gone, or its
+            // AppBar strip would stay reserved with nothing in it.
+            if !c.window().is_visible() {
+                return;
+            }
             platform::decorate(&w, kind);
             then(&w);
         }

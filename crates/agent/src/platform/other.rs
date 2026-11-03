@@ -28,8 +28,8 @@ pub fn appbar_remove(_w: &Window) {}
 /// Only Windows' taskbar climbs over always-on-top windows.
 pub fn raise(_w: &Window) {}
 
-pub fn sound_start() {}
+pub fn play(_wav: &'static [u8], _looped: bool) {}
 
-pub fn sound_stop() {}
+pub fn stop() {}
 
 pub fn configure_event_loop(_b: &mut slint::winit_030::EventLoopBuilder) {}

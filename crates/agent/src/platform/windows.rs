@@ -6,6 +6,8 @@ use super::Kind;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::winit_030::winit::platform::windows::WindowExtWindows;
 use slint::winit_030::winit::window::Window;
+use std::cell::RefCell;
+use std::collections::HashMap;
 use windows_sys::Win32::Foundation::{HWND, RECT};
 use windows_sys::Win32::Media::Audio::{
     PlaySoundW, SND_ASYNC, SND_LOOP, SND_MEMORY, SND_NODEFAULT,
@@ -110,23 +112,36 @@ pub fn appbar_add(w: &Window, rect: [i32; 4]) -> [i32; 4] {
         abd = appbar_data(h, want);
         SHAppBarMessage(ABM_SETPOS, &mut abd);
     }
-    tracing::info!("bar docked at {want:?} (monitor strip {rect:?})");
+    DOCKED.with(|d| d.borrow_mut().insert(h as isize, want));
+    raise(w);
+    tracing::info!("bar {h:?} docked at {want:?} (monitor strip {rect:?})");
     want
+}
+
+thread_local! {
+    /// Where each docked bar belongs, so raising it also puts it back.
+    static DOCKED: RefCell<HashMap<isize, [i32; 4]>> = RefCell::new(HashMap::new());
 }
 
 /// Puts a window back above the taskbar, which comes to the front of the
 /// always-on-top windows whenever it's clicked.
+/// A docked bar also goes back to its strip, in case anything moved it.
 pub fn raise(w: &Window) {
     let Some(h) = hwnd(w) else { return };
+    let docked = DOCKED.with(|d| d.borrow().get(&(h as isize)).copied());
+    let (rect, keep) = match docked {
+        Some(r) => (r, 0),
+        None => ([0; 4], SWP_NOMOVE | SWP_NOSIZE),
+    };
     unsafe {
         SetWindowPos(
             h,
             HWND_TOPMOST,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+            rect[0],
+            rect[1],
+            rect[2],
+            rect[3],
+            keep | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
         );
     }
 }
@@ -134,29 +149,26 @@ pub fn raise(w: &Window) {
 /// Gives the strip back. Must run before the bar's window goes away.
 pub fn appbar_remove(w: &Window) {
     let Some(h) = hwnd(w) else { return };
+    DOCKED.with(|d| d.borrow_mut().remove(&(h as isize)));
     let mut abd = appbar_data(h, [0; 4]);
     unsafe {
         SHAppBarMessage(ABM_REMOVE, &mut abd);
     }
+    tracing::info!("bar {h:?} undocked");
 }
 
-/// Loops the siren. The audio device is opened only while it plays.
-pub fn sound_start() {
-    // The WAV is static, so it outlives the asynchronous loop.
-    let wav = crate::sound::siren();
-    let ok = unsafe {
-        PlaySoundW(
-            wav.as_ptr().cast(),
-            std::ptr::null_mut(),
-            SND_MEMORY | SND_ASYNC | SND_LOOP | SND_NODEFAULT,
-        )
-    };
+/// Plays a WAV, replacing whatever was playing. The audio device is
+/// opened only while it plays.
+pub fn play(wav: &'static [u8], looped: bool) {
+    // The WAV is static, so it outlives the asynchronous playback.
+    let flags = SND_MEMORY | SND_ASYNC | SND_NODEFAULT | if looped { SND_LOOP } else { 0 };
+    let ok = unsafe { PlaySoundW(wav.as_ptr().cast(), std::ptr::null_mut(), flags) };
     if ok == 0 {
-        tracing::warn!("the siren didn't start (no sound device?)");
+        tracing::warn!("the alarm sound didn't start (no sound device?)");
     }
 }
 
-pub fn sound_stop() {
+pub fn stop() {
     unsafe {
         PlaySoundW(std::ptr::null(), std::ptr::null_mut(), 0);
     }
