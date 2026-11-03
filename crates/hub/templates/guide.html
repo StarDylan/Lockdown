@@ -2,51 +2,10 @@
 {% block content %}
 <article class="guide">
 <header class="g-head">
-  <p class="section">Guide · Grafana 13</p>
   <h1>Make an alert in Grafana</h1>
-  <p class="g-lead">Every Lockdown alarm starts as a Grafana alert rule. This walks through Grafana's
-  new-rule form section by section: what to fill in, and what each part is for. Open
-  <strong>More</strong> under any step when you want the reasoning.</p>
-  <p class="muted small">About five minutes per rule. You need Editor access in Grafana.</p>
+  <p class="g-lead">Seven steps, one for each section of Grafana's form.</p>
+  <p class="g-open">Start at <span class="g-path">Alerting › Alert rules › <b>New alert rule</b></span></p>
 </header>
-
-<section class="g-flow" aria-label="How a rule becomes an alarm">
-  <div><span class="g-flow-k">Grafana rule</span><span>Checks a value. Its labels say how loud and which route.</span></div>
-  <div><span class="g-flow-k">Lockdown policy</span><span>Catches every alert with a <code>severity</code> label.</span></div>
-  <div><span class="g-flow-k">Route</span><span>Picked by <code>route</code>: the steps, delays and repeats.</span></div>
-  <div><span class="g-flow-k">Chain</span><span>Who gets it, on which device, right now.</span></div>
-</section>
-<details class="g-more">
-  <summary><span>More: why is it split up like this?</span></summary>
-  <p>Each piece answers one question, and each lives where it's easiest to change:</p>
-  <ul>
-    <li><strong>The rule</strong> (Grafana) answers <em>what is wrong and how bad is it</em>.</li>
-    <li><strong>The route</strong> (a Grafana notification policy) answers <em>when</em>: tell someone right away,
-      wait 30 minutes and tell their backup, repeat every 15 minutes, hold it overnight.</li>
-    <li><strong>The chain</strong> (the hub's Chains page) answers <em>who, and on what</em>, worked out at the moment
-      of sending from who's home, awake or at a computer.</li>
-  </ul>
-  <p>So one rule never needs to know who lives in the house, and changing who gets "the garage is open"
-  is a Chains change, not a rule edit.</p>
-</details>
-
-<nav class="g-toc" aria-label="Steps">
-  <a href="#step-1"><b>1</b> Name</a>
-  <a href="#step-2"><b>2</b> Query and condition</a>
-  <a href="#step-3"><b>3</b> Folder and labels</a>
-  <a href="#step-4"><b>4</b> Evaluation</a>
-  <a href="#step-5"><b>5</b> Notifications</a>
-  <a href="#step-6"><b>6</b> Message</a>
-  <a href="#step-7"><b>7</b> Save and check</a>
-</nav>
-
-<section class="g-start card">
-  <h2>Before you start</h2>
-  <p>In Grafana, go to <span class="g-path">Alerting › Alert rules › <b>New alert rule</b></span>.
-  The form has numbered sections; the steps below follow them in order.</p>
-  <p class="muted small">The running example: the freezer's temperature, from Home Assistant through VictoriaMetrics.
-  A warm freezer is worth waking for, but only for whoever is home to do something about it.</p>
-</section>
 
 <ol class="g-steps">
 {% include "_guide_steps1.html" %}

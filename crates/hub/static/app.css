@@ -177,54 +177,48 @@ dl.status dt { font-weight: 600; }
   .arow-main { gap: 14px; }
 }
 
-/* Guide: numbered steps on a rail, "More" drop-downs for the why. */
-.guide { max-width: 46rem; margin: 0 auto; }
-.g-head h1 { font-size: 2.8rem; margin-bottom: .3em; }
-.g-lead { font-size: 1.12rem; margin: 0 0 6px; }
-.g-flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 28px 0 10px; }
-.g-flow div { position: relative; display: flex; flex-direction: column; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: .85rem; color: var(--muted); }
-.g-flow div + div::before { content: "›"; position: absolute; left: -10px; top: 50%; transform: translate(-50%, -50%); color: var(--edge); font-weight: 800; }
-.g-flow-k { color: var(--fg); font-weight: 700; font-size: .95rem; }
-.g-toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 0; }
-.g-toc a { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--edge); border-radius: 999px; padding: 4px 12px 4px 4px; color: var(--fg); text-decoration: none; font-size: .88rem; }
-.g-toc a:hover { border-color: var(--fg); }
-.g-toc b, .g-step::before { display: inline-grid; place-items: center; border-radius: 50%; background: var(--fg); color: var(--bg); font: 800 .8rem/1 var(--display); }
-.g-toc b { width: 1.5rem; height: 1.5rem; }
-.g-start { margin-top: 28px; }
-.g-path { font-family: var(--mono); font-size: .9em; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
-.g-steps { list-style: none; counter-reset: gstep; margin: 36px 0 0; padding: 0; }
-.g-step { counter-increment: gstep; position: relative; padding: 0 0 40px 64px; scroll-margin-top: 16px; }
-.g-step::before { content: counter(gstep); position: absolute; left: 0; top: -4px; width: 2.6rem; height: 2.6rem; font-size: 1.15rem; }
-.g-step::after { content: ""; position: absolute; left: calc(1.3rem - 1px); top: 2.9rem; bottom: 6px; width: 2px; background: var(--line); }
-.g-step:target::before { outline: 3px solid var(--link); outline-offset: 3px; }
-.g-step h2 { margin: 0 0 4px; }
-.g-where { margin: 0 0 12px; font: .8rem/1.3 var(--mono); color: var(--muted); }
-.g-do { margin: 0 0 14px; padding-left: 1.1rem; }
-.g-do li { margin: 6px 0; }
-.g-example { background: var(--panel); border: 1px dashed var(--edge); border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; }
-.g-example .section { margin-bottom: 6px; }
-.g-more { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); margin: 8px 0 0; }
-.g-more > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin: 0; color: var(--fg); font-weight: 600; font-size: .92rem; }
+/* Guide: big numbered steps with lots of air; the values to type look
+   like form fields; "why" lives in drop-downs. */
+.guide { max-width: 40rem; margin: 0 auto; }
+.g-head { margin: 24px 0 72px; }
+.g-head h1 { font-size: 2.8rem; margin: 0 0 12px; }
+.g-lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 20px; }
+.g-open { margin: 0; }
+.g-path { font-family: var(--mono); font-size: .9em; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+.g-steps { list-style: none; counter-reset: gstep; margin: 0; padding: 0; }
+.g-step { counter-increment: gstep; position: relative; padding: 0 0 80px 72px; }
+.g-step::before { content: counter(gstep); position: absolute; left: 0; top: -6px; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; background: var(--fg); color: var(--bg); font: 800 1.2rem/1 var(--display); }
+.g-step::after { content: ""; position: absolute; left: calc(1.375rem - 1px); top: 3.25rem; bottom: 20px; width: 2px; background: var(--line); }
+.g-step h2 { font-size: 1.6rem; margin: 0 0 8px; }
+.g-why { font-size: 1.05rem; color: var(--muted); margin: 0 0 24px; }
+.g-fields { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 20px; }
+.g-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.g-field.wide { flex-basis: 100%; }
+.g-field > span { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.g-field > code { background: var(--panel); border: 1px solid var(--edge); border-radius: 8px; padding: 10px 14px; font-size: .92rem; }
+.g-levels { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+.g-levels span { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font: .85rem/1.4 var(--mono); }
+.g-tip { margin: 0 0 24px; padding-left: 14px; border-left: 3px solid var(--edge); }
+.g-more { border-top: 1px solid var(--line); margin: 0; }
+.g-more:last-child { border-bottom: 1px solid var(--line); }
+.g-more > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 0; margin: 0; color: var(--fg); font-weight: 600; }
 .g-more > summary::-webkit-details-marker { display: none; }
-.g-more > summary::before { content: "+"; flex: none; display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border: 1px solid var(--edge); border-radius: 50%; font: 700 .9rem/1 var(--mono); color: var(--muted); }
+.g-more > summary::before { content: "+"; flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--edge); border-radius: 50%; font: 700 1rem/1 var(--mono); color: var(--muted); }
+.g-more > summary:hover::before { border-color: var(--fg); color: var(--fg); }
 .g-more[open] > summary::before { content: "−"; }
-.g-more[open] > summary { border-bottom: 1px solid var(--line); }
-.g-more > :not(summary) { margin-left: 14px; margin-right: 14px; }
-.g-more > :last-child { margin-bottom: 14px; }
-.g-more table { width: calc(100% - 28px); font-size: .9rem; }
-.g-levels td:first-child { white-space: nowrap; width: 1%; }
-.g-defs dt { margin-top: 10px; } .g-defs dd { margin: 2px 0 0; color: var(--muted); }
-.g-sheet-list { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0 0 12px; }
-.g-sheet-list dt { font-weight: 600; } .g-sheet-list dd { margin: 0; }
-.g-last { margin-bottom: 24px; }
+.g-more > :not(summary) { margin: 0 0 16px 2.25rem; line-height: 1.6; }
+.g-more ol, .g-more ul { padding-left: 1.2rem; } .g-more li { margin: 6px 0; }
+.g-more .g-tip { margin-left: 2.25rem; }
+.g-defs dt { margin-top: 14px; } .g-defs dt:first-child { margin-top: 0; } .g-defs dd { margin: 2px 0 0; color: var(--muted); }
+.g-done { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 28px; margin: 0 0 32px; }
+.g-done-k { font: 800 1.6rem/1.1 var(--display); margin: 0 0 8px; color: var(--ok); }
+.g-done p:last-child { margin: 0; color: var(--muted); }
 @media (max-width: 40rem) {
-  .g-head h1 { font-size: 2.1rem; }
-  .g-flow { grid-template-columns: 1fr 1fr; }
-  .g-flow div + div::before { display: none; }
-  .g-step { padding-left: 48px; }
-  .g-step::before { width: 2.1rem; height: 2.1rem; font-size: 1rem; }
-  .g-step::after { left: calc(1.05rem - 1px); top: 2.4rem; }
-  .g-sheet-list { grid-template-columns: 1fr; gap: 2px; } .g-sheet-list dd { margin-bottom: 8px; }
+  .g-head { margin-bottom: 56px; } .g-head h1 { font-size: 2.1rem; }
+  .g-step { padding: 0 0 64px 52px; }
+  .g-step::before { width: 2.2rem; height: 2.2rem; font-size: 1rem; }
+  .g-step::after { left: calc(1.1rem - 1px); top: 2.7rem; }
+  .g-more > :not(summary), .g-more .g-tip { margin-left: 0; }
 }
 
 /* CODE RED (D31): a Level 4 alarm is active. The whole frame turns red on

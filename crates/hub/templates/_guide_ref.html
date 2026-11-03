@@ -1,22 +1,22 @@
-<section class="g-sheet card" aria-labelledby="sheet">
-  <h2 id="sheet">The freezer rule, all in one place</h2>
-  <dl class="g-sheet-list">
-    <dt>Name</dt><dd><code>Freezer is warm</code></dd>
-    <dt>Query</dt><dd><code>homeassistant_sensor_temperature_celsius{entity="sensor.freezer"}</code></dd>
-    <dt>Condition</dt><dd>last value is above <code>-10</code></dd>
-    <dt>Labels</dt><dd><code>severity=critical</code> <code>route=home</code></dd>
-    <dt>Evaluation</dt><dd>group <code>normal-1m</code> · pending <code>5m</code> · no data and errors: keep last state</dd>
-    <dt>Notifications</dt><dd>use notification policy</dd>
-    <dt>Summary</dt><dd><code>Freezer is warm</code></dd>
-    <dt>Description</dt><dd><code>{{ "{{" }} humanize $values.B.Value {{ "}}" }} °C in the garage freezer</code></dd>
-  </dl>
-  <p class="muted small">What happens: after five minutes above −10 °C, whoever is home gets a critical alert that
-  repeats until someone acknowledges it. When the freezer cools down, the alarm resolves and the pushes are cleared.</p>
+<section class="g-done">
+  <p class="g-done-k">That's it.</p>
+  <p>After five minutes above −10 °C, whoever is home gets a loud alert that repeats until someone acknowledges it.
+  When the freezer cools down, the alarm clears itself.</p>
 </section>
 
-<details class="g-more g-last">
-  <summary><span>More: rules Lockdown should <em>not</em> handle</span></summary>
-  <p>Some alerts should skip Lockdown on purpose. The "hub heartbeat missing" rule is the main one: a broken hub can't
-  deliver its own alarm, so that rule has no <code>severity</code> label and goes to email through your existing
-  Grafana routing. Any rule without a <code>severity</code> label behaves the same way.</p>
+<details class="g-more">
+  <summary><span>How a rule becomes an alarm</span></summary>
+  <ol>
+    <li><b>The rule</b> (Grafana) decides what's wrong and how bad it is.</li>
+    <li><b>The route</b> (a Grafana notification policy) decides when: right away, after 30 minutes, how often to
+      repeat, and quiet hours.</li>
+    <li><b>The chain</b> (the <a href="/chains">Chains</a> page) decides who gets it and on which device, based on
+      who's home or at a computer right then.</li>
+  </ol>
+  <p>Because of this split, a rule never needs to know who lives in the house.</p>
+</details>
+<details class="g-more">
+  <summary><span>Rules that should skip Lockdown</span></summary>
+  <p>Leave out the <code>severity</code> label and the alert goes through your usual Grafana routing instead. Do
+  this for the "hub heartbeat missing" rule: a broken hub can't announce its own failure.</p>
 </details>

@@ -1,116 +1,86 @@
 <li class="g-step" id="step-4">
-  <h2>Set the evaluation behavior</h2>
-  <p class="g-where">Section 4 · Set evaluation behavior</p>
-  <ul class="g-do">
-    <li>Pick an <b>Evaluation group</b>, or make one. Use a <code>10s</code> interval for urgent rules (leaks, smoke)
-      and <code>1m</code> for the rest.</li>
-    <li>Set the <b>Pending period</b>: <code>0s</code> for urgent rules, a few minutes for slow ones.
-      The freezer gets <code>5m</code>, so opening the door doesn't count.</li>
-    <li>Leave <b>Keep firing for</b> at <code>0s</code> unless the alarm flaps (see below).</li>
-    <li>Under <b>Configure no data and error handling</b>, choose <b>Keep last state</b> for both.</li>
-  </ul>
+  <h2>Choose how often to check</h2>
+  <p class="g-why">Fast for things that can't wait, and slower for things that don't need to be rushed.</p>
+  <div class="g-fields">
+    <div class="g-field"><span>Evaluation group</span><code>normal-1m</code></div>
+    <div class="g-field"><span>Pending period</span><code>5m</code></div>
+    <div class="g-field"><span>No data, error</span><code>Keep last state</code></div>
+  </div>
+  <p class="g-tip">For leaks and smoke, use a <code>10s</code> group and a <code>0s</code> pending period.</p>
   <details class="g-more">
-    <summary><span>More: the evaluation group and interval</span></summary>
-    <p>Grafana checks every rule in a group together, once per interval. The interval is the slowest Lockdown can
-    hear about a problem: with <code>1m</code>, a leak could wait up to a minute before the first push. Keep groups by
-    urgency (<code>urgent-10s</code>, <code>normal-1m</code>) rather than by room, so you can see the timing at a glance.</p>
+    <summary><span>What the pending period does</span></summary>
+    <p>The condition has to stay true for this long before the rule fires. With <code>5m</code>, opening the
+    freezer door for a minute doesn't set it off.</p>
+    <p><b>Keep firing for</b> does the opposite: the alarm stays on for a while after the condition clears. Use it
+    when a value hovers around the limit and the alarm keeps going off and on.</p>
   </details>
   <details class="g-more">
-    <summary><span>More: pending period and keep firing for</span></summary>
-    <p>A rule moves through three states: <b>Normal</b> → <b>Pending</b> (the condition is true, but hasn't been true
-    for the whole pending period yet) → <b>Firing</b>. Only Firing reaches Lockdown. A pending period filters out
-    blips: a door opened for a moment, one odd reading.</p>
-    <p><b>Keep firing for</b> works the other way round: after the condition clears, the rule stays Firing that long.
-    Use it when a value hovers on the line and the alarm would resolve and come back every few minutes, because
-    each return is another round of pushes.</p>
-  </details>
-  <details class="g-more">
-    <summary><span>More: no data and errors</span></summary>
-    <p>These say what to do when the query returns nothing (the sensor stopped reporting) or fails (VictoriaMetrics is
-    down). The choices are Alerting, Normal, Keep last state, or a separate No Data / Error alert.</p>
-    <p><b>Keep last state</b> is the calm choice: a restart of VictoriaMetrics doesn't wake anyone. The cost is that a
-    dead sensor goes unnoticed. For sensors that matter, make a second rule, "Freezer sensor stopped reporting", at
-    <code>notice</code> or <code>warning</code> with <code>route=admin</code>, rather than letting a gap in the data
-    look like a warm freezer.</p>
+    <summary><span>Why "Keep last state" for no data</span></summary>
+    <p>If the data stops coming in, for example while VictoriaMetrics restarts, nobody gets woken for nothing.</p>
+    <p>The cost is that a dead sensor goes unnoticed. For sensors that matter, add a second rule,
+    "Freezer sensor stopped reporting", with <code>severity = notice</code> and <code>route = admin</code>.</p>
   </details>
 </li>
 
 <li class="g-step" id="step-5">
-  <h2>Configure notifications</h2>
-  <p class="g-where">Section 5 · Configure notifications</p>
-  <ul class="g-do">
-    <li>Choose <b>Use notification policy</b>, not "Select contact point".</li>
-    <li>Press <b>Preview routing</b>. It should show the <b>Lockdown</b> policy, then your route
-      (<code>route=home</code>), then the route's step policies.</li>
-  </ul>
+  <h2>Send it through Lockdown</h2>
+  <p class="g-why">This lets the labels from step 3 choose where the alarm goes.</p>
+  <div class="g-fields">
+    <div class="g-field"><span>Recipient</span><code>Use notification policy</code></div>
+  </div>
+  <p class="g-tip">Press <b>Preview routing</b>. It should show the <b>Lockdown</b> policy.</p>
   <details class="g-more">
-    <summary><span>More: why not just pick a "Lockdown:" contact point?</span></summary>
-    <p>The contact points named <code>Lockdown: Everyone</code>, <code>Lockdown: Admin</code> and so on are the hub's
-    chains. Choosing one directly does reach the hub, but only that one chain: there are no later steps, no
-    escalation to a backup, and no quiet hours, because those live on the notification policies.</p>
-    <p>Using the notification policy lets the <code>severity</code> and <code>route</code> labels from step 3 do the
-    choosing. Move an alarm to a different route later by changing one label.</p>
+    <summary><span>Why not pick a "Lockdown:" contact point?</span></summary>
+    <p>Those contact points are single chains. Picking one directly skips the route's later steps, the backup,
+    and quiet hours.</p>
   </details>
   <details class="g-more">
-    <summary><span>More: quiet hours</span></summary>
-    <p>Quiet hours are Grafana <b>mute timings</b> (Alerting › Notification policies › Mute timings), attached to a
-    route's policy or to one of its steps, for example 10:00 PM to 7:00 AM. While one is in effect, Lockdown holds that
-    step's pushes below Level 5 and sends them when it ends. You don't set them on the rule itself. Level 5 never waits.</p>
+    <summary><span>Where quiet hours live</span></summary>
+    <p>Quiet hours aren't set on the rule. They're <b>mute timings</b> on a route, for example 10:00 PM to 7:00 AM.
+    Lockdown holds anything below Level 5 until they end.</p>
   </details>
 </li>
 
 <li class="g-step" id="step-6">
-  <h2>Configure the notification message</h2>
-  <p class="g-where">Section 6 · Configure notification message</p>
-  <ul class="g-do">
-    <li><b>Summary</b>: the title people see. Short enough for a lock screen: <code>Freezer is warm</code>.</li>
-    <li><b>Description</b>: one line under it with the detail, for example
-      <code>{{ "{{" }} humanize $values.B.Value {{ "}}" }} °C in the garage freezer</code>.</li>
-  </ul>
+  <h2>Write the message</h2>
+  <p class="g-why">The title and the line under it, as they'll appear on a lock screen.</p>
+  <div class="g-fields">
+    <div class="g-field"><span>Summary</span><code>Freezer is warm</code></div>
+    <div class="g-field wide"><span>Description</span><code>{{ "{{" }} humanize $values.B.Value {{ "}}" }} °C in the garage freezer</code></div>
+  </div>
   <details class="g-more">
-    <summary><span>More: what Lockdown does with each field</span></summary>
+    <summary><span>What Lockdown does with these</span></summary>
     <dl class="g-defs">
-      <dt>Summary</dt><dd>The alarm's title in pushes, the alarm list, and on desktops. Without one, the rule name is used.
-        For Level 5 it's shown as "CODE RED · <i>summary</i>".</dd>
-      <dt>Description</dt><dd>The push's body. Without one, the push just names the level. After a while the push adds
-        "since 2:14 AM (10 min ago)" itself, so don't put times here.</dd>
-      <dt>Runbook URL, dashboard and panel</dt><dd>Kept in Grafana for you; Lockdown doesn't use them.</dd>
+      <dt>Summary</dt><dd>The alarm's title on phones, computers and this page. Without one, the rule name is used.</dd>
+      <dt>Description</dt><dd>The text of the push. Lockdown adds "since 2:14 AM" itself, so leave times out.</dd>
+      <dt>Everything else</dt><dd>Runbook URL, dashboard and panel stay in Grafana. Lockdown doesn't use them.</dd>
     </dl>
   </details>
   <details class="g-more">
-    <summary><span>More: putting values in the text</span></summary>
-    <p>Summary and description are Grafana templates. The useful pieces:</p>
+    <summary><span>Putting values in the text</span></summary>
     <ul>
-      <li><code>{{ "{{" }} $values.B.Value {{ "}}" }}</code>: the number from the Reduce step (the letter matches the
-        expression's name in Advanced options). Wrap it in <code>humanize</code> to round it.</li>
-      <li><code>{{ "{{" }} $labels.entity {{ "}}" }}</code>: a label from the query, handy when one rule covers several things.</li>
+      <li><code>{{ "{{" }} $values.B.Value {{ "}}" }}</code> is the number from the Reduce step.
+        Wrap it in <code>humanize</code> to round it.</li>
+      <li><code>{{ "{{" }} $labels.entity {{ "}}" }}</code> is a label from the query. It's handy when one rule covers
+        several things.</li>
     </ul>
-    <p>Keep the summary fixed text where you can. A summary with a changing number in it still works, but reads
-    worse in history.</p>
   </details>
 </li>
 
 <li class="g-step" id="step-7">
-  <h2>Save, then check it</h2>
-  <p class="g-where">Top right · Save rule and exit</p>
-  <ul class="g-do">
-    <li>Press <b>Save rule and exit</b>. The rule list shows it as <b>Normal</b> (or <b>Firing</b>, if it's true now).</li>
-    <li>When it fires, it appears on the <a href="/">Alarms</a> page within seconds, and the hub's timeline shows
-      which step and chain it went to.</li>
-    <li>To test the pushes and lights without waiting for the freezer, start a drill from
-      <a href="/settings">Settings › Test alarm</a> with the same level and route. Drills are always marked as drills.</li>
-  </ul>
+  <h2>Save and try it</h2>
+  <p class="g-why">Press <b>Save rule and exit</b>. When the rule fires, it shows up on <a href="/">Alarms</a>
+  within seconds.</p>
+  <p class="g-tip">To test the pushes and lights right away, start a drill from
+  <a href="/settings">Settings › Test alarm</a> with the same level and route.</p>
   <details class="g-more">
-    <summary><span>More: if nothing shows up</span></summary>
+    <summary><span>It didn't show up</span></summary>
     <ul>
-      <li><b>The rule is Firing but there's no alarm.</b> Check the <code>severity</code> label is one of the five values,
-        lowercase. Run Preview routing again: if it doesn't show the Lockdown policy, the label is wrong.</li>
-      <li><b>It went to the wrong people.</b> Check the <code>route</code> label, then the route's chain on the
-        <a href="/chains">Chains</a> page; its preview shows who it would reach right now.</li>
-      <li><b>It arrived late.</b> The evaluation interval plus the pending period is the soonest it can fire. A quiet
-        hours timing on the route also holds it below Level 5.</li>
-      <li><b>Still stuck.</b> <a href="/settings">Settings</a> shows whether the hub can reach Grafana. The hub also
-        compares with Grafana's active alerts every 30 seconds, so a missed webhook catches up on its own.</li>
+      <li><b>No alarm at all.</b> Check that <code>severity</code> is one of the five values, in lowercase.</li>
+      <li><b>The wrong people got it.</b> Check <code>route</code>, then the route's chain on
+        <a href="/chains">Chains</a>.</li>
+      <li><b>It came late.</b> The check interval plus the pending period is the soonest it can fire.</li>
+      <li><b>Still stuck.</b> <a href="/settings">Settings</a> shows whether the hub can reach Grafana.</li>
     </ul>
   </details>
 </li>
