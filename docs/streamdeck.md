@@ -9,43 +9,36 @@ It talks **only to the Lockdown desktop agent on the same computer** (D35). It n
 ## What you need
 
 - The **Lockdown desktop agent** running and signed in on that computer ([`desktop-agent.md`](desktop-agent.md) § Building and running, then [`install.md`](install.md) § 9).
-- The **Stream Deck app 7.1 or later** (Elgato's software, on macOS 13+ or Windows 10+). It runs the plugin in its own copy of Node, so nothing else is needed at run time.
-- To build the plugin once: **Node.js 22.18 or later** and this repository. On macOS: `brew install node`. On Windows: the LTS installer from nodejs.org, or `winget install OpenJS.NodeJS.LTS`.
+- The **Stream Deck app 7.1 or later** (Elgato's software, on macOS 13+ or Windows 10+). It runs the plugin in its own copy of Node, so nothing else is needed.
 
 ## Install it
 
 Do this on each computer with a Stream Deck (the Mac, the Windows PC, or both).
 
-1. Get the repository and go into the plugin's folder:
-
-   ```bash
-   git clone https://github.com/StarDylan/Lockdown.git
-   ```
-
-   ```bash
-   cd Lockdown/streamdeck
-   ```
-
-2. Install the build tools and build the installer:
-
-   ```bash
-   npm ci
-   ```
-
-   ```bash
-   npm run pack
-   ```
-
-   This makes `com.lockdown.streamdeck.streamDeckPlugin` in the `streamdeck` folder.
-
-3. **Double-click `com.lockdown.streamdeck.streamDeckPlugin`.** The Stream Deck app asks to install it; say yes. (You can copy that one file to the other computer and double-click it there instead of building again.)
-
-4. In the Stream Deck app, find the **Lockdown** group in the action list on the right and drag keys onto your deck:
+1. **Download the installer.** CI builds it on every change to `streamdeck/` on `main` and uploads it to S3, in the **`public`** bucket under **`lockdown/streamdeck/`** (`.woodpecker/streamdeck.yaml`):
+   - `com.lockdown.streamdeck.streamDeckPlugin` is always the newest build;
+   - `lockdown-streamdeck-<version>.streamDeckPlugin` keeps each build (the last number is the Woodpecker pipeline), in case you need to go back.
+2. **Double-click the `.streamDeckPlugin` file.** The Stream Deck app asks to install it; say yes. A newer build installs over the old one, and your keys stay where they are.
+3. In the Stream Deck app, find the **Lockdown** group in the action list on the right and drag keys onto your deck:
    - **Status**: one is enough.
    - **Alarm**: as many as you want alarms visible at once (three or four is plenty). They fill left to right, top to bottom, most severe alarm first. Spare ones stay blank.
    - **All clear** and **Test alarm**: optional.
 
 That's it. Within a second the keys show the agent's state. If the status key says **AGENT OFF**, see [Troubleshooting](#troubleshooting).
+
+### Building the installer yourself
+
+If you'd rather not wait for CI, build it from the repository with Node.js 22.18 or later, using npm or pnpm. In the `streamdeck` folder:
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm run pack
+```
+
+(With npm: `npm ci`, then `npm run pack`.) That makes `com.lockdown.streamdeck.streamDeckPlugin` in the `streamdeck` folder; double-click it. Use `pnpm run pack` rather than running `streamdeck` yourself: the `streamdeck` command is installed inside the project, so it's only found from a package script (or as `pnpm exec streamdeck`).
 
 ## Using it
 
@@ -62,19 +55,7 @@ Story 11 in [`user-stories.md`](user-stories.md) walks through an evening with i
 
 ## Updating
 
-Pull the repository, then build and install again. Double-clicking the new file replaces the old plugin, and your keys stay where they are:
-
-```bash
-git pull
-```
-
-```bash
-npm ci
-```
-
-```bash
-npm run pack
-```
+Download the newest `com.lockdown.streamdeck.streamDeckPlugin` and double-click it (or pull the repository and build it again). It replaces the old plugin, and your keys stay where they are.
 
 ## Removing it
 
@@ -105,7 +86,7 @@ It records each connection to the agent and why one failed. The agent's own `age
 
 ## Working on the plugin
 
-In `streamdeck/`, after `npm ci`:
+In `streamdeck/`, after `npm ci` (or `pnpm install`; every command below works as `pnpm run …` too):
 
 | Command | Does |
 |---|---|
@@ -126,4 +107,4 @@ In `streamdeck/`, after `npm ci`:
 | `src/board.ts` | The latest status shared by all keys, and the flash timer |
 | `com.lockdown.streamdeck.sdPlugin/` | `manifest.json` and images; `bin/plugin.js` is built into it |
 
-CI runs `check`, `test` and `validate` (`.woodpecker/streamdeck.yaml`). Times on keys are 12-hour (D32), and the plugin must never talk to the hub directly.
+CI runs `check`, `test` and `validate` on every change (`.woodpecker/streamdeck.yaml`); on `main` it also builds the installer, stamping the pipeline number as the plugin's build number, and uploads it to S3 as above. Times on keys are 12-hour (D32), and the plugin must never talk to the hub directly.

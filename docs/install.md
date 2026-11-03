@@ -126,4 +126,6 @@ On each computer, build the agent and start it ([`desktop-agent.md`](desktop-age
 
 ## 10. Stream Deck plugin
 
-On a computer with a Stream Deck (app 7.1 or later) and the agent running: in `streamdeck/`, run `npm ci` and `npm run pack`, then double-click `com.lockdown.streamdeck.streamDeckPlugin` and drag the **Lockdown** keys onto the deck. Step by step, with troubleshooting: [`streamdeck.md`](streamdeck.md).
+On a computer with a Stream Deck (app 7.1 or later) and the agent running: download `com.lockdown.streamdeck.streamDeckPlugin` from S3 (the `public` bucket, under `lockdown/streamdeck/`, uploaded by CI), double-click it and drag the **Lockdown** keys onto the deck. Step by step, building it yourself, and troubleshooting: [`streamdeck.md`](streamdeck.md).
+
+CI's upload uses the same S3 secrets as the Rust cache (`cache_s3_endpoint`, `cache_s3_access_key`, `cache_s3_secret_key`), so those credentials need write access to the `public` bucket.

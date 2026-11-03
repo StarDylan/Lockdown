@@ -10,8 +10,8 @@
     "test": "node build.mjs && node --test --experimental-strip-types src/*.test.ts test/*.test.ts",
     "images": "node --experimental-strip-types scripts/images.ts",
     "validate": "streamdeck validate com.lockdown.streamdeck.sdPlugin --no-update-check",
-    "link": "npm run build && streamdeck link com.lockdown.streamdeck.sdPlugin",
-    "pack": "npm run build && streamdeck pack com.lockdown.streamdeck.sdPlugin --force --no-update-check"
+    "link": "node build.mjs && streamdeck link com.lockdown.streamdeck.sdPlugin",
+    "pack": "node build.mjs && streamdeck pack com.lockdown.streamdeck.sdPlugin --force --no-update-check"
   },
   "dependencies": {
     "@elgato/streamdeck": "3.0.4",
@@ -31,5 +31,14 @@
   },
   "engines": {
     "node": ">=22.18"
+  },
+  "pnpm": {
+    "overrides": {
+      "ws": "8.22.1",
+      "zod": "4.6.7"
+    },
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

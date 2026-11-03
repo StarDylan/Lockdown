@@ -3,3 +3,4 @@ com.lockdown.streamdeck.sdPlugin/bin/
 com.lockdown.streamdeck.sdPlugin/logs/
 *.streamDeckPlugin
 logs/
+dist/

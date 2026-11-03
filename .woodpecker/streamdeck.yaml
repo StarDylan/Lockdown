@@ -1,5 +1,9 @@
-# Type-checks, tests and validates the Stream Deck plugin (Phase 4). The
-# tests build the plugin and run it against a fake Stream Deck app and a
+# The Stream Deck plugin (Phase 4): type-check, test and validate on every
+# change; on main, also build the installer and upload it to S3 in the
+# `public` bucket under lockdown/streamdeck/:
+#   com.lockdown.streamdeck.streamDeckPlugin              (always the newest)
+#   lockdown-streamdeck-<version>.<pipeline>.streamDeckPlugin
+# The tests build the plugin and run it against a fake Stream Deck app and a
 # fake desktop agent; nothing here needs a Mac, Windows or a Stream Deck.
 when:
   - event: [push, manual]
@@ -19,3 +23,36 @@ steps:
       - npm run check
       - npm test
       - npm run validate
+
+  # The pipeline number is the plugin's build number, so Stream Deck sees
+  # each upload as a newer version.
+  - name: package
+    image: node:24-slim
+    directory: streamdeck
+    depends_on: [check]
+    commands:
+      - export VERSION="$(node -p "require('./package.json').version").$CI_PIPELINE_NUMBER"
+      - npm run build
+      - npx streamdeck pack com.lockdown.streamdeck.sdPlugin --force --no-update-check --version "$VERSION" -o dist
+      - cp dist/com.lockdown.streamdeck.streamDeckPlugin "dist/lockdown-streamdeck-$VERSION.streamDeckPlugin"
+      - ls -l dist
+    when:
+      - event: [push, manual]
+
+  - name: upload
+    image: woodpeckerci/plugin-s3
+    depends_on: [package]
+    settings:
+      endpoint:
+        from_secret: cache_s3_endpoint
+      access_key:
+        from_secret: cache_s3_access_key
+      secret_key:
+        from_secret: cache_s3_secret_key
+      path_style: true
+      bucket: public
+      source: streamdeck/dist/*.streamDeckPlugin
+      strip_prefix: streamdeck/dist/
+      target: lockdown/streamdeck
+    when:
+      - event: [push, manual]
