@@ -14,6 +14,7 @@ A single Rust binary in a Docker container (P1), with a `/data` volume for SQLit
 | `/` (server-rendered HTML + SSE) | browser | The hub web page, behind OIDC sign-in (D44, D46) |
 | `GET /metrics` | VictoriaMetrics | Hub heartbeat and alarm counts (no presence, D48) |
 | Drill | hub page | "Test alarm" at a chosen level and escalation policy, always labelled as a drill |
+| `/api/v1/…` | scripts → hub | The JSON API for people's own scripts (D60, P54), with a personal token as `Authorization: Bearer ldk_…`. `GET me`, `status`, `alarms` (`?resolved=true&limit=N`), `alarms/<id>` (with timeline), `policies`, `people`; `POST alarms/<id>/<ack\|all-clear\|unack\|snooze\|escalate\|reopen>`; `PUT alarms/<id>/note`; `POST drills`. It can't raise a real alarm or change setup. Guide › API documents it |
 | `GET /healthz` | Docker | Health check (the image runs `lockdown-hub healthcheck`) |
 
 Grafana's webhooks carry a bearer secret the hub generates and writes into the contact point; other callers get 401.
@@ -26,7 +27,7 @@ Only connection details and secrets (D7); every variable is listed in `install.m
 | `lockdown-hub` / `lockdown-hub serve` | Runs the hub |
 | `lockdown-hub healthcheck` | Exits 0 if `/healthz` answers (the image has no shell or curl) |
 
-There's no API for people to call: everything is done on the hub page (D44).
+Nothing needs an API call: everything is done on the hub page (D44). The JSON API (D60) is there for people's own scripts and shortcuts.
 
 ## Hub web page (D33, D44)
 Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPhone home screen). Server-rendered with askama templates and a little plain JavaScript (P27); pages that show alarms reload themselves when alarm state changes (SSE on `/live`). Every time shown is 12-hour AM/PM.
@@ -41,7 +42,7 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 | **Escalation** `/escalation` | Every escalation policy, its `policy=` label value and its layers. A policy's page edits its name and layers: who each layer notifies (everyone, admins, person on the alarm, their backup, named people) and how long to wait for an ack before the next. Admins edit; Household can't be deleted (D55) |
 | **My rules** `/rules` | Your notification rules per level (E, P1, P2, P3): "after N minutes, push my phone / show on my computers", with Add and Remove. Admins can open anyone's from their person page |
 | **People** | Everyone, their phone's notify service, and what their Home Assistant entities say right now. The person page picks **any** HA entity for home, awake and in-a-meeting, and which states count as "yes", showing the entity's current state and the result as you type (D45). "Send a test push" |
-| **Guide** `/guide` | How to make a Grafana alert rule that Lockdown picks up, following Grafana's new-rule form section by section, with a "More" drop-down under each step explaining what it's for. Fills in this hub's escalation policies and people IDs, and ends with a worked example (the freezer) |
+| **Guide** `/guide` | How to make a Grafana alert rule that Lockdown picks up, following Grafana's new-rule form section by section, with a "More" drop-down under each step explaining what it's for. Fills in this hub's escalation policies and people IDs, and ends with a worked example (the freezer). Its **API** tab `/guide/api` makes and revokes your API tokens (admins see everyone's) and walks through the API in five steps with this hub's address filled in: a token, `me`, `status`, ack and All clear, a drill; then every endpoint and field, errors, an iPhone Shortcut and a shell script (D60) |
 | **Settings** | Connection status for Home Assistant, MQTT and Grafana, and the last nightly backup; "Sync with Grafana now"; start a drill at any level and escalation policy; **Desktop computers**: every linked computer with its person, OS, agent version, whether it's online and in use and how many alarms it's showing, and Revoke (admins for any, people for their own) |
 | **Audit log** | Who changed what, and when |
 
@@ -66,6 +67,7 @@ Reachable on the LAN and tailnet, and usable on a phone (can be added to the iPh
 | `alarm_events` | id, alarm_id, at, actor_person_id (null if automatic), device_id, action (`triggered`, `layer`, `ack`, `unack`, `snooze`, `escalate`, `all_clear`, `reopen`, `note` (with the note's new text), `resolved`, `no_rules`; older rows may say `step`, `raise`, `rerouted`), reason, note, data_json |
 | `deliveries` | id, alarm_id, person_id, device_id, channel (`phone`/`desktop`), layer, level, kind (`push` (first phone push), `repeat` (a later one), `desktop`, `test`), sent_at, outcome, error |
 | `timers` | id, alarm_id, kind (`layer`/`rule`/`snooze_end`), step (the layer), due_at, data_json (a rule's person and channel): the persisted schedule |
+| `api_tokens` | id, person_id, name, token_hash, created_at, last_used_at (D60; only the hash is stored) |
 | `sessions` | token_hash, person_id, created_at, expires_at (sign-in cookies; only the hash is stored) |
 | `audit_log` | id, at, person_id, entity, entity_id, change_json |
 | `settings` | key, value (includes the webhook secret) |

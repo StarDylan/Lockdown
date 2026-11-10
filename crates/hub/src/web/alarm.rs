@@ -51,7 +51,7 @@ pub struct DetailQuery {
     done: String,
 }
 
-fn event_text(action: &str, data: &Value, reason: Option<&str>) -> String {
+pub(super) fn event_text(action: &str, data: &Value, reason: Option<&str>) -> String {
     let via = data["via"]
         .as_str()
         .map(|v| format!(" from {v}"))

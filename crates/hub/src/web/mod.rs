@@ -1,15 +1,18 @@
 //! The hub's one port (D33, D44): the web page everyone uses, plus
 //! Grafana's webhook, `/metrics` and `/healthz`. Everything a person sets
-//! up or does happens in these pages; there is no separate API.
+//! up or does happens in these pages. The JSON API (`api`, D60) is extra:
+//! nothing needs it.
 
 mod admin;
 mod agent;
 mod alarm;
 mod alarms;
+mod api;
 mod auth;
 mod code_red;
 mod devices;
 mod guide;
+mod guide_api;
 mod history;
 mod hooks;
 mod oidc;
@@ -89,6 +92,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/rules/{person}", get(rules::edit).post(rules::save))
         .route("/alarms/{id}/note", post(alarms::note))
         .route("/guide", get(guide::guide))
+        .route("/guide/api", get(guide_api::page))
+        .route("/guide/api/tokens", post(guide_api::create))
+        .route("/guide/api/tokens/{id}/revoke", post(guide_api::revoke))
         .route("/settings", get(admin::settings))
         .route("/settings/drill", post(admin::drill))
         .route("/settings/sync", post(admin::sync_now))
@@ -104,6 +110,7 @@ pub fn router(state: Arc<AppState>) -> Router {
 
     Router::new()
         .merge(pages)
+        .nest("/api/v1", api::router())
         .route("/sign-in", get(auth::sign_in))
         .route("/auth/callback", get(auth::callback))
         .route(

@@ -1,0 +1,128 @@
+<li class="g-step" id="tokens">
+  <h2>Make a token</h2>
+  <p class="g-why">A token is a password for one script. It acts as you: what it acknowledges shows on the
+  timeline as yours, "from API" and the token's name.</p>
+  {% if let Some(t) = new_token %}
+  <div class="g-newtoken" role="status">
+    <p><b>Your new token.</b> Copy it now: it's shown only this once.</p>
+    <input class="g-token" readonly value="{{ t }}" aria-label="Your new token" onfocus="this.select()">
+  </div>
+  {% endif %}
+  <form method="post" action="/guide/api/tokens" class="row">
+    <label>What it's for <input name="name" maxlength="60" placeholder="Shortcuts on my iPhone" required></label>
+    <button class="primary">Make a token</button>
+  </form>
+  {% if !tokens.is_empty() %}
+  <table class="g-tokens">
+    <thead><tr><th>Token</th>{% if all %}<th>Person</th>{% endif %}<th class="g-made">Made</th><th>Last used</th><th></th></tr></thead>
+    <tbody>
+    {% for t in tokens %}
+    <tr>
+      <td><strong>{{ t.name }}</strong></td>
+      {% if all %}<td>{{ t.person }}</td>{% endif %}
+      <td class="muted g-made">{{ t.created }}</td>
+      <td class="muted">{{ t.used }}</td>
+      <td><details><summary>Revoke</summary><form method="post" action="/guide/api/tokens/{{ t.id }}/revoke"><p class="muted">Scripts using it stop working straight away.</p><button>Revoke {{ t.name }}</button></form></details></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <details class="g-more">
+    <summary><span>Keeping tokens safe</span></summary>
+    <p>Make one token per script or device, so you can revoke one without breaking the others. The hub keeps
+    only a scrambled copy, so a lost token can't be shown again: revoke it and make a new one.</p>
+    <p>Every token starts with <code>ldk_</code>, so it's easy to spot if one ends up somewhere it shouldn't.
+    {% if all %}As an admin, you see everyone's tokens here and can revoke any of them.{% endif %}</p>
+  </details>
+</li>
+
+<li class="g-step" id="step-2">
+  <h2>Check it works</h2>
+  <p class="g-why">Ask the hub who you are. Send the token in the <code>Authorization</code> header on every
+  request.</p>
+  <pre class="g-code">curl -H "Authorization: Bearer ldk_…" \
+  {{ base }}/api/v1/me</pre>
+  <p class="g-tip">You should get back your own name:</p>
+  <pre class="g-code">{
+  "id": "{{ l.user_id }}",
+  "name": "{{ l.user_name }}",
+  "admin": {{ l.is_admin }},
+  "token": "Shortcuts on my iPhone"
+}</pre>
+  <details class="g-more">
+    <summary><span>If it says 401</span></summary>
+    <p>The token is missing, mistyped or revoked. Check there's exactly one space after <code>Bearer</code>,
+    and that the token is in the list above.</p>
+  </details>
+</li>
+
+<li class="g-step" id="step-3">
+  <h2>See what's going on</h2>
+  <p class="g-why">One call tells you the most severe active level and lists every active alarm. It's the same
+  thing the lights and the Stream Deck show.</p>
+  <pre class="g-code">curl -H "Authorization: Bearer ldk_…" \
+  {{ base }}/api/v1/status</pre>
+  <pre class="g-code">{
+  "level": "P1",
+  "unacked_level": "P1",
+  "active": 1,
+  "drill": false,
+  "alarms": [
+    {"id": 42, "title": "Freezer is warm", "level": "P1",
+     "state": "triggered", "drill": false}
+  ]
+}</pre>
+  <p class="g-tip">When nothing is going on, <code>level</code> is <code>null</code> and <code>alarms</code> is empty.</p>
+  <details class="g-more">
+    <summary><span>The whole alarm</span></summary>
+    <p><code>GET /api/v1/alarms</code> gives every active alarm with everything the alarm page shows: who it
+    reached, who acknowledged, the next layer and when it's due, the note and the labels.
+    <code>GET /api/v1/alarms/42</code> adds its timeline. The <b>Every field</b> section at the end lists them all.</p>
+  </details>
+</li>
+
+<li class="g-step" id="step-4">
+  <h2>Act on an alarm</h2>
+  <p class="g-why">The same main path as the alarm page: acknowledge it, then press All clear once it's sorted.</p>
+  <pre class="g-code">curl -X POST -H "Authorization: Bearer ldk_…" \
+  {{ base }}/api/v1/alarms/42/ack</pre>
+  <pre class="g-code">curl -X POST -H "Authorization: Bearer ldk_…" \
+  -H "Content-Type: application/json" -d '{"reason": "fixed"}' \
+  {{ base }}/api/v1/alarms/42/all-clear</pre>
+  <p class="g-tip">Each answer is the alarm as it is now. Its <code>actions</code> list says what you can do
+  next, the same buttons the page would show you.</p>
+  <details class="g-more">
+    <summary><span>Every action</span></summary>
+    <dl class="g-defs">
+      <dt><code>ack</code></dt><dd>Acknowledge. The first one stops everyone's remaining notifications and later layers.</dd>
+      <dt><code>all-clear</code></dt><dd>Resolve it and silence it in Grafana until the source recovers. Body:
+        <code>{"reason": "fixed"}</code>, or <code>false_alarm</code>, <code>planned_work</code>, <code>duplicate</code>,
+        <code>other</code> (the default).</dd>
+      <dt><code>unack</code></dt><dd>Mark as triggered: clears every acknowledgement and starts everyone's rules again.</dd>
+      <dt><code>snooze</code></dt><dd>Only once acknowledged. Body: <code>{"minutes": 60}</code> (1 to 1440). At
+        the end it's triggered again.</dd>
+      <dt><code>escalate</code></dt><dd>Reach the next layer now.</dd>
+      <dt><code>reopen</code></dt><dd>Undo an All clear while the source is still firing.</dd>
+    </dl>
+    <p>The note is a <code>PUT</code>: <code>PUT /api/v1/alarms/42/note</code> with <code>{"note": "Door was ajar"}</code>
+    replaces it, and <code>{"note": ""}</code> clears it.</p>
+  </details>
+</li>
+
+<li class="g-step" id="step-5">
+  <h2>Practise with a drill</h2>
+  <p class="g-why">Try your script without a real problem. A drill goes through an escalation policy and
+  everyone's rules like a real alarm, labelled DRILL everywhere.</p>
+  <pre class="g-code">curl -X POST -H "Authorization: Bearer ldk_…" \
+  -H "Content-Type: application/json" \
+  -d '{"level": "p3", "policy": "{% if let Some(p) = policies.first() %}{{ p.0 }}{% else %}household{% endif %}"}' \
+  {{ base }}/api/v1/drills</pre>
+  <div class="g-levels"><span>e</span><span>p1</span><span>p2</span><span>p3</span></div>
+  <p class="g-tip">It answers with the new alarm (status 201). End it with <code>all-clear</code>, like any other.</p>
+  <details class="g-more">
+    <summary><span>This hub's escalation policies</span></summary>
+    <ul>{% for (slug, name) in policies %}<li><code>{{ slug }}</code> ({{ name }})</li>{% endfor %}</ul>
+    <p>Leave out <code>policy</code> for Household. <code>GET /api/v1/policies</code> lists them too.</p>
+  </details>
+</li>

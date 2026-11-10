@@ -38,3 +38,4 @@ chrono-tz = "0.10"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }
+tower = { version = "0.5", features = ["util"] }

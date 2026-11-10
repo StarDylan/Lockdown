@@ -79,6 +79,10 @@ docs/                      # all docs (D37)
 - [ ] Set your rules on My rules, and Sam's; check the default policies on Escalation.
 - [ ] In Grafana: check the Lockdown policy replaced the old route subtree (keeping any mute timings), and delete any custom chain's leftover `Lockdown: …` contact point (only the ready-made chains' ones are removed automatically). Rules can move from `severity=critical` / `route=…` to `severity=p1` / `policy=…` at any time.
 
+## The API (D60, built)
+- [x] `/api/v1` with personal tokens, and the Guide's API tab: make a token, the five-step guide, the reference (P54). Tested through the router in `crates/hub/src/web/api/tests.rs`.
+- [ ] Make a token on the real hub and try the guide's `curl` examples and the iPhone Shortcut over the LAN and the tailnet.
+
 ## Open questions for Dylan
 1. **Missed meeting (story 2)** used the microphone, which D48 drops. Proposed replacement: "a meeting is in progress and Dylan's computer has been idle for 2 minutes", from the calendar entity and the agent's "in use" entity in HA. Is that right, or should story 2 go?
 2. Confirm the **Proposed** items in `decisions.md`, especially P6 (hub-side timers), P7 (HA WebSocket API) and P49 (the ready-made policies and default rules) and P18 ("awake" means no Focus is on).
