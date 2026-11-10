@@ -118,12 +118,14 @@ pub async fn audit(
 }
 
 mod alarms;
+mod api_tokens;
 mod devices;
 mod people;
 mod policies;
 mod sessions;
 
 pub use alarms::*;
+pub use api_tokens::*;
 pub use devices::*;
 pub use people::*;
 pub use policies::*;

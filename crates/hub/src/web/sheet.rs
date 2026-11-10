@@ -28,7 +28,7 @@ pub fn reasons() -> Vec<(String, String)> {
         .collect()
 }
 
-fn reason(code: &str) -> Option<ClearReason> {
+pub(super) fn reason(code: &str) -> Option<ClearReason> {
     Some(match code {
         "fixed" => ClearReason::Fixed,
         "false_alarm" => ClearReason::FalseAlarm,
