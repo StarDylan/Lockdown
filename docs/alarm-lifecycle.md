@@ -23,7 +23,7 @@ The main path is **Ack, then All clear**: one big green button that's Ack while 
 | Action | Where | Allowed when | Effect |
 |---|---|---|---|
 | **Ack** | Main | Triggered, or acked by someone else but not you | Stops every remaining notification and later layers. Closes your CODE RED takeover and leaves the frame and bar. Undo is Mark as triggered |
-| **All clear** (resolve) | Main | Any active alarm | Resolves it everywhere and creates a Grafana silence until the source recovers. The reason (P12: Fixed / False alarm / Planned work / Duplicate / Other) is a picker beside the button. Undo is Reopen |
+| **All clear** (resolve) | Main | Any active alarm | Resolves it everywhere and creates a Grafana silence until the source recovers (not for an alarm raised through the API, D61, which instead stays resolved until its script says it's over). The reason (P12: Fixed / False alarm / Planned work / Duplicate / Other) is a picker beside the button. Undo is Reopen |
 | **Mark as triggered** (unack) | More | Acknowledged | Clears every ack. Everyone reached so far starts their rules again from the beginning. Later layers follow with fresh timers. CODE RED comes back |
 | **Snooze** | More | Acknowledged | Stays acked for 1 h, 4 h or until 8 AM, then becomes Triggered automatically, as above |
 | **Escalate now** | More | Triggered or Acknowledged, with a layer still to come | Reaches the next layer straight away |

@@ -197,12 +197,15 @@ impl Engine {
 mod actions;
 mod agents;
 mod alerts;
+mod api_alarms;
 mod explain;
 mod layers;
 mod resolve;
 mod send;
 mod summary;
 mod timers;
+
+pub use api_alarms::ApiAlarm;
 
 pub use explain::ActionKind;
 pub use summary::Summary;

@@ -81,7 +81,9 @@ docs/                      # all docs (D37)
 
 ## The API (D60, built)
 - [x] `/api/v1` with personal tokens, and the Guide's API tab: make a token, the five-step guide, the reference (P54). Tested through the router in `crates/hub/src/web/api/tests.rs`.
+- [x] Raising real alarms through the API (D61, P55), with step 6 of the guide and engine scenarios in `engine_tests/api_alarms.rs`.
 - [ ] Make a token on the real hub and try the guide's `curl` examples and the iPhone Shortcut over the LAN and the tailnet.
+- [ ] Raise a P3 through the API on the real hub, check it reaches phones and the lights like a Grafana alert, then resolve it from the script.
 
 ## Open questions for Dylan
 1. **Missed meeting (story 2)** used the microphone, which D48 drops. Proposed replacement: "a meeting is in progress and Dylan's computer has been idle for 2 minutes", from the calendar entity and the agent's "in use" entity in HA. Is that right, or should story 2 go?

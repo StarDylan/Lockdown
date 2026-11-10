@@ -221,6 +221,7 @@ impl FakeClock {
 
 mod actions;
 mod agents;
+mod api_alarms;
 mod reconcile;
 mod rules;
 mod safety;

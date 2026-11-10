@@ -35,10 +35,11 @@
 ### The life of one alarm
 1. A Grafana rule fires. Urgent rules use a 10 s evaluation interval and no pending period.
 2. Grafana's Lockdown policy matches the `severity` label and sends the webhook to the hub's one contact point.
+   Alarms can also come from people's scripts through the hub's API (`POST /api/v1/alarms`, D61); from here on they're handled the same way.
 3. The hub records the alarm (keyed by its labels, P16), works out its level, and reaches layer 1 of its escalation policy (the `policy` label, D55).
 4. Each person reached starts their own notification rules for that level: pushes go through HA (critical alerts for E and P1, with an Ack button), desktop alerts over the agent WebSocket. Lights react to the retained `lockdown/state` on MQTT.
 5. The hub runs everyone's later rules and the policy's later layers from its own timers. The first ack stops them all.
-6. The alarm ends when Grafana sends `resolved` or someone presses **All clear**. All clear also creates a Grafana silence until the source recovers. Screens clear, the lights go back to how they were, and its alerts are removed from the phones of the people who were notified, without a new push (D53).
+6. The alarm ends when Grafana (or the script, for an API alarm) sends `resolved` or someone presses **All clear**. All clear also creates a Grafana silence until the source recovers. Screens clear, the lights go back to how they were, and its alerts are removed from the phones of the people who were notified, without a new push (D53).
 
 ## Who owns what
 Each kind of setting is edited in exactly one place.

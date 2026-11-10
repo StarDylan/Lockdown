@@ -126,3 +126,42 @@
     <p>Leave out <code>policy</code> for Household. <code>GET /api/v1/policies</code> lists them too.</p>
   </details>
 </li>
+
+<li class="g-step" id="step-6">
+  <h2>Raise a real alarm</h2>
+  <p class="g-why">For things Grafana can't see: a script that notices the garage door, a backup that failed. It
+  goes through an escalation policy and everyone's rules exactly like a Grafana alert.</p>
+  <pre class="g-code">curl -X POST -H "Authorization: Bearer ldk_…" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Garage door open", "level": "p2", "key": "garage"}' \
+  {{ base }}/api/v1/alarms</pre>
+  <p class="g-tip">It answers with the new alarm (status 201). Sending the same <code>title</code> and
+  <code>key</code> again while it's going gives back the same alarm (status 200) and notifies nobody, so a script
+  can repeat itself every minute without fuss.</p>
+  <p>When the problem is over, say so, the way Grafana does when a rule recovers:</p>
+  <pre class="g-code">curl -X POST -H "Authorization: Bearer ldk_…" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Garage door open", "key": "garage", "resolved": true}' \
+  {{ base }}/api/v1/alarms</pre>
+  <details class="g-more">
+    <summary><span>Everything an alarm can say</span></summary>
+    <dl class="g-defs">
+      <dt><code>title</code></dt><dd>Needed. What people see, like a Grafana rule's name.</dd>
+      <dt><code>level</code></dt><dd>Needed: <code>e</code>, <code>p1</code>, <code>p2</code> or <code>p3</code>.
+        <code>e</code> is CODE RED on every computer.</dd>
+      <dt><code>key</code></dt><dd>Your name for the problem. Without one, every call is a new alarm.</dd>
+      <dt><code>policy</code></dt><dd>Which escalation policy: {% for (slug, _) in policies %}<code>{{ slug }}</code>{% if !loop.last %}, {% endif %}{% endfor %}. Household if left out.</dd>
+      <dt><code>person</code>, <code>backup</code></dt><dd>Person ids, for the policies that use them.</dd>
+      <dt><code>kind</code></dt><dd><code>condition</code> (the default) ends when you send <code>resolved</code> or
+        someone presses All clear. <code>event</code> ends when someone acknowledges it.</dd>
+      <dt><code>description</code>, <code>depends</code></dt><dd>More detail for the alarm page; another alarm's title
+        to stay quiet behind while it's active.</dd>
+    </dl>
+  </details>
+  <details class="g-more">
+    <summary><span>When someone presses All clear first</span></summary>
+    <p>The alarm is resolved, and stays resolved while your script keeps sending it: like a Grafana alarm, it
+    won't come back until the script has said <code>resolved</code> once. After that, the next call starts a new
+    alarm. <code>POST /api/v1/alarms/42/resolve</code> does the same by id.</p>
+  </details>
+</li>

@@ -1,7 +1,7 @@
 <section class="g-done">
   <p class="g-done-k">That's it.</p>
-  <p>Your script can now see every alarm and do what the alarm page's buttons do, as you. The rest of this page
-  is reference.</p>
+  <p>Your script can now see every alarm, do what the alarm page's buttons do, and raise alarms of its own, as
+  you. The rest of this page is reference.</p>
 </section>
 
 <details class="g-more">
@@ -11,9 +11,11 @@
     <dt><code>GET /api/v1/status</code></dt><dd>The most severe active level, and a short list of active alarms.</dd>
     <dt><code>GET /api/v1/alarms</code></dt><dd>Every active alarm, most severe first. Add <code>?resolved=true</code>
       for recent alarms of every state, newest first, and <code>&amp;limit=100</code> for more than 50 (up to 500).</dd>
+    <dt><code>POST /api/v1/alarms</code></dt><dd>Raise an alarm, or end one with <code>"resolved": true</code> (step 6).</dd>
     <dt><code>GET /api/v1/alarms/42</code></dt><dd>One alarm, with its timeline.</dd>
     <dt><code>POST /api/v1/alarms/42/ack</code></dt><dd>And <code>all-clear</code>, <code>unack</code>,
       <code>snooze</code>, <code>escalate</code>, <code>reopen</code> (step 4).</dd>
+    <dt><code>POST /api/v1/alarms/42/resolve</code></dt><dd>End an alarm the API raised.</dd>
     <dt><code>PUT /api/v1/alarms/42/note</code></dt><dd>Replace the alarm's note.</dd>
     <dt><code>POST /api/v1/drills</code></dt><dd>Start a drill (step 5).</dd>
     <dt><code>GET /api/v1/policies</code></dt><dd>Escalation policies: <code>slug</code> (the <code>policy</code>
@@ -30,7 +32,8 @@
       Numbers run 1 (P3) to 4 (E), so a bigger number is worse.</dd>
     <dt><code>state</code></dt><dd><code>triggered</code>, <code>acknowledged</code> or <code>resolved</code>.
       <code>held</code> is true while it's quiet because an alarm it depends on is active.</dd>
-    <dt><code>drill</code>, <code>kind</code></dt><dd>Whether it's a drill; <code>condition</code> (ends when the
+    <dt><code>source</code>, <code>drill</code>, <code>kind</code></dt><dd>Where it came from: <code>grafana</code>,
+      <code>api</code> or <code>drill</code>; <code>condition</code> (ends when the
       source recovers) or <code>event</code> (ends when someone acknowledges).</dd>
     <dt><code>policy</code>, <code>layer</code>, <code>next_layer</code></dt><dd>Its escalation policy, the layer
       reached so far, and the next one with when it's due (or <code>null</code>).</dd>
@@ -39,7 +42,8 @@
       a person: <code>2:14 AM</code>. <code>resolved_by</code> is <code>grafana</code>, <code>all_clear</code> or
       <code>event_ack</code>.</dd>
     <dt><code>acks</code>, <code>reached</code></dt><dd>Who acknowledged and when; who each layer reached.</dd>
-    <dt><code>actions</code></dt><dd>What you can do now, e.g. <code>["ack", "all-clear", "escalate"]</code>.</dd>
+    <dt><code>actions</code></dt><dd>What you can do now, e.g. <code>["ack", "all-clear", "escalate"]</code>, plus
+      <code>resolve</code> on an alarm the API raised.</dd>
     <dt><code>note</code>, <code>labels</code>, <code>annotations</code>, <code>person</code>, <code>backup</code></dt>
       <dd>The shared note, and what Grafana sent.</dd>
     <dt><code>timeline</code></dt><dd>Only on a single alarm: each entry's <code>at</code>, <code>person</code>,
@@ -87,8 +91,8 @@ done</pre>
 
 <details class="g-more">
   <summary><span>What the API doesn't do</span></summary>
-  <p><b>It can't raise a real alarm.</b> Every real alarm comes from a Grafana alert rule (the
-  <a href="/guide">Grafana alerts</a> guide). The only alarm the API can start is a drill.</p>
+  <p><b>It can't end a Grafana alarm by pretending it recovered.</b> Grafana resolves its own; the API can
+  acknowledge them or press All clear like anyone.</p>
   <p><b>It doesn't change setup.</b> People, escalation policies and notification rules are edited on this
   page; levels, quiet hours and silences in Grafana; lights in Home Assistant. Nothing here needs the API.</p>
 </details>

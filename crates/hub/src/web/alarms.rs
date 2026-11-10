@@ -96,6 +96,7 @@ pub async fn card(engine: &Engine, a: &AlarmRow, me: &str) -> Result<Card> {
         ("resolved", _) => match a.resolved_by.as_deref() {
             Some("all_clear") => "Resolved (All clear)".to_string(),
             Some("event_ack") => "Resolved (acknowledged event)".to_string(),
+            Some("api") => "Resolved through the API".to_string(),
             _ => "Resolved by Grafana".to_string(),
         },
         (_, true) => "Quiet: depends on another active alarm".to_string(),
