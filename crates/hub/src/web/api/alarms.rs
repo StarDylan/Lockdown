@@ -32,12 +32,16 @@ pub(super) async fn view(
         Some((n, due)) if a.state == "triggered" => json!({ "layer": n, "at": iso(due) }),
         _ => Value::Null,
     };
-    let actions: Vec<&str> = e
+    let mut actions: Vec<&str> = e
         .allowed_actions(a, &u.person.id)
         .await?
         .into_iter()
         .map(ActionKind::slug)
         .collect();
+    // An alarm raised through the API ends when the API says so (D61).
+    if a.is_from_api() && (a.is_active() || a.source_firing) {
+        actions.push("resolve");
+    }
     let mut v = json!({
         "id": a.id,
         "title": a.title,
@@ -45,6 +49,7 @@ pub(super) async fn view(
         "state": a.state,
         "held": a.held,
         "drill": a.is_drill,
+        "source": if a.is_from_api() { "api" } else if a.is_drill { "drill" } else { "grafana" },
         "kind": a.kind,
         "policy": a.policy,
         "layer": a.current_layer,

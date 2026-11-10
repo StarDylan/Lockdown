@@ -9,8 +9,12 @@ impl Engine {
             if alarm.is_drill {
                 return Ok(());
             }
-            self.resolve(alarm, "grafana", &Actor::default(), None)
-                .await?;
+            let by = if alarm.is_from_api() {
+                "api"
+            } else {
+                "grafana"
+            };
+            self.resolve(alarm, by, &Actor::default(), None).await?;
             return Ok(());
         }
         // Resolved by All clear or an acked event; the source has now recovered.
@@ -18,7 +22,11 @@ impl Engine {
             .bind(alarm.id)
             .execute(&self.db)
             .await?;
-        let mut text = "Grafana resolved.".to_string();
+        let mut text = if alarm.is_from_api() {
+            "Resolved through the API.".to_string()
+        } else {
+            "Grafana resolved.".to_string()
+        };
         if let Some(sid) = &alarm.silence_id {
             match self.grafana.delete_silence(sid).await {
                 Ok(()) => text.push_str(" Silence removed."),
@@ -48,7 +56,7 @@ impl Engine {
         reason: Option<&str>,
     ) -> Result<()> {
         let now = self.now();
-        let source_firing = by != "grafana" && !alarm.is_drill;
+        let source_firing = !matches!(by, "grafana" | "api") && !alarm.is_drill;
         sqlx::query(
             "UPDATE alarms SET state = 'resolved', resolved_at = ?, resolved_by = ?, source_firing = ?
              WHERE id = ?",
@@ -66,6 +74,7 @@ impl Engine {
         };
         let text = match by {
             "grafana" => "Grafana resolved.".to_string(),
+            "api" => "Resolved through the API.".to_string(),
             "event_ack" => "Ended by acknowledgement (event).".to_string(),
             _ => format!("All clear, {}.", reason.unwrap_or("Other")),
         };
@@ -187,7 +196,7 @@ impl Engine {
                     .labels()
                     .get("severity")
                     .is_some_and(|s| s.parse::<Level>().is_ok());
-                if is_lockdown && !keys.contains(&alarm.label_key) {
+                if is_lockdown && !alarm.is_from_api() && !keys.contains(&alarm.label_key) {
                     tracing::info!(alarm = alarm.id, "no longer firing in Grafana");
                     self.source_recovered(&alarm).await?;
                 }

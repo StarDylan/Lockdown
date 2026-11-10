@@ -156,6 +156,7 @@ mod tests {
         assert!(html.contains("https://lockdown.home.example/api/v1/status"));
         assert!(html.contains("/guide/api/tokens/3/revoke"));
         assert!(html.contains("<code>household</code>"));
+        assert!(html.contains("https://lockdown.home.example/api/v1/alarms</pre>"));
         assert!(html.contains(r#"href="/guide/api" aria-current="page""#));
     }
 }

@@ -97,7 +97,7 @@ impl Engine {
                 if state == AlarmState::Resolved {
                     bail!("this alarm is already resolved");
                 }
-                if !alarm.is_drill {
+                if !alarm.is_drill && !alarm.is_from_api() {
                     // Silence the series in Grafana until the source recovers.
                     let comment = format!("All clear in Lockdown ({})", reason.label());
                     match self

@@ -148,15 +148,16 @@ impl Engine {
                     "The alarm is resolved everywhere: screens clear and the lights go back."
                         .into(),
                 );
-                if !alarm.is_drill {
+                if !alarm.is_drill && !alarm.is_from_api() {
                     out.push("Grafana silences this alert until its source recovers.".into());
                 }
             }
             ActionKind::Reopen => {
-                out.push(
-                    "The Grafana silence is removed and the alarm starts again from layer 1."
-                        .into(),
-                );
+                out.push(if alarm.is_from_api() {
+                    "The alarm starts again from layer 1.".into()
+                } else {
+                    "The Grafana silence is removed and the alarm starts again from layer 1.".into()
+                });
             }
         }
         Ok(out)

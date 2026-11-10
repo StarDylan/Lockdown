@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use tower::ServiceExt;
 
-async fn app() -> (Router, World, String) {
+pub(super) async fn app() -> (Router, World, String) {
     let w = world().await;
     let sync = Arc::new(crate::sync::Sync {
         engine: w.engine.clone(),
@@ -38,7 +38,7 @@ async fn app() -> (Router, World, String) {
     (router(state), w, token)
 }
 
-async fn call(
+pub(super) async fn call(
     app: &Router,
     method: &str,
     path: &str,
@@ -188,18 +188,8 @@ async fn drill_then_ack_then_all_clear() {
 }
 
 #[tokio::test]
-async fn cant_raise_a_real_alarm_or_reach_a_bad_target() {
+async fn bad_drills_and_targets() {
     let (app, _w, token) = app().await;
-    // Grafana-first: no endpoint makes an alarm except drills.
-    let (code, _) = call(
-        &app,
-        "POST",
-        "/api/v1/alarms",
-        &token,
-        Some(json!({"title": "x"})),
-    )
-    .await;
-    assert_eq!(code, StatusCode::METHOD_NOT_ALLOWED);
     let (code, _) = call(
         &app,
         "POST",

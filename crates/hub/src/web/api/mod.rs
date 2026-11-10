@@ -2,13 +2,16 @@
 //! and dashboards. Nothing needs it (D44): it does what the hub page's
 //! alarm buttons do, as the person whose token it is.
 //!
-//! It can read alarms, act on them and start drills. It can't raise a real
-//! alarm (only Grafana does that) or change people, policies or rules
-//! (those stay on the page) (P54). The guide is the Guide's API tab.
+//! It can read alarms, act on them, raise real alarms (D61) and start
+//! drills. It can't change people, policies or rules (those stay on the
+//! page) (P54). The guide is the Guide's API tab.
 
 mod alarms;
+mod raise;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_raise;
 
 use super::AppState;
 use crate::db::{self, PersonRow};
@@ -32,9 +35,10 @@ pub fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/me", get(me))
         .route("/status", get(status))
-        .route("/alarms", get(alarms::list))
+        .route("/alarms", get(alarms::list).post(raise::raise))
         .route("/alarms/{id}", get(alarms::one))
         .route("/alarms/{id}/note", put(alarms::note))
+        .route("/alarms/{id}/resolve", post(raise::resolve))
         .route("/alarms/{id}/{action}", post(alarms::act))
         .route("/drills", post(drill))
         .route("/policies", get(policies))
