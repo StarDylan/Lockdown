@@ -34,7 +34,8 @@ pub struct AlarmRow {
 
 impl AlarmRow {
     pub fn level(&self) -> lockdown_protocol::Level {
-        lockdown_protocol::Level::from_number(self.level).unwrap_or(lockdown_protocol::Level::High)
+        lockdown_protocol::Level::from_number(self.level)
+            .unwrap_or(lockdown_protocol::Level::Medium)
     }
     pub fn state(&self) -> lockdown_protocol::AlarmState {
         self.state

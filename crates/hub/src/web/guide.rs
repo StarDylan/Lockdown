@@ -1,4 +1,5 @@
-//! Guide: how to make a Grafana alert rule that Lockdown picks up, step
+//! Guide: how to make a Grafana alert rule that Lockdown picks up, and
+//! how to make an alarm from Home Assistant with a blueprint (D62), step
 //! by step, with the escalation policies and people filled in from this hub.
 
 use super::{render, Layout, St, User, WebResult};
@@ -23,7 +24,23 @@ struct GuidePage {
     people: Vec<(String, String)>,
 }
 
-pub async fn guide(State(s): St, u: User) -> WebResult<Html<String>> {
+/// Where the blueprints are, for Home Assistant's "Import blueprint".
+const BLUEPRINTS: &str =
+    "https://github.com/StarDylan/Lockdown/blob/main/homeassistant/blueprints/automation/lockdown";
+
+#[derive(Template)]
+#[template(path = "guide_ha.html")]
+struct HaGuidePage {
+    l: Layout,
+    repo: &'static str,
+    routes: Vec<GuideRoute>,
+    people: Vec<(String, String)>,
+}
+
+/// This hub's policies and people, for both guides.
+async fn policies_and_people(
+    s: &super::AppState,
+) -> WebResult<(Vec<GuideRoute>, Vec<(String, String)>)> {
     let people_rows = db::people(&s.engine.db).await?;
     let routes = db::policies(&s.engine.db)
         .await?
@@ -34,8 +51,23 @@ pub async fn guide(State(s): St, u: User) -> WebResult<Html<String>> {
         })
         .collect();
     let people = people_rows.into_iter().map(|p| (p.id, p.name)).collect();
+    Ok((routes, people))
+}
+
+pub async fn guide(State(s): St, u: User) -> WebResult<Html<String>> {
+    let (routes, people) = policies_and_people(&s).await?;
     Ok(render(&GuidePage {
         l: u.page("guide", "Guide: a Grafana alert"),
+        routes,
+        people,
+    }))
+}
+
+pub async fn home_assistant(State(s): St, u: User) -> WebResult<Html<String>> {
+    let (routes, people) = policies_and_people(&s).await?;
+    Ok(render(&HaGuidePage {
+        l: u.page("guide", "Guide: a Home Assistant alarm"),
+        repo: BLUEPRINTS,
         routes,
         people,
     }))
@@ -56,6 +88,7 @@ mod tests {
                 is_admin: true,
                 live: false,
                 code_red: vec![],
+                trouble: None,
             },
             routes: vec![GuideRoute {
                 name: "with-backup".into(),

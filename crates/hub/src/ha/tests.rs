@@ -9,7 +9,7 @@ fn msg(level: Level, kind: PushKind) -> PushMessage {
         level,
         kind,
         title: "Freezer failing".into(),
-        message: "P1 Critical · 2:14 AM".into(),
+        message: "P-high · 2:14 AM".into(),
         url: "http://hub/alarms/9".into(),
         is_drill: false,
     }
@@ -17,7 +17,7 @@ fn msg(level: Level, kind: PushKind) -> PushMessage {
 
 #[test]
 fn critical_pushes_sound_through_silent_mode() {
-    let d = push_service_data(&msg(Level::Critical, PushKind::Alert));
+    let d = push_service_data(&msg(Level::High, PushKind::Alert));
     assert_eq!(d["data"]["push"]["interruption-level"], "critical");
     assert_eq!(d["data"]["push"]["sound"]["critical"], 1);
     assert_eq!(d["data"]["actions"][0]["action"], "LOCKDOWN_ACK:9:sam");
@@ -31,10 +31,24 @@ fn critical_pushes_sound_through_silent_mode() {
 fn interruption_levels_by_level() {
     let il = |l, k| push_service_data(&msg(l, k))["data"]["push"]["interruption-level"].clone();
     assert_eq!(il(Level::Low, PushKind::Alert), "passive");
-    assert_eq!(il(Level::High, PushKind::Alert), "time-sensitive");
+    assert_eq!(il(Level::Medium, PushKind::Alert), "time-sensitive");
     assert_eq!(il(Level::Emergency, PushKind::Repeat), "critical");
     assert_eq!(il(Level::Emergency, PushKind::Test), "passive");
-    assert!(push_service_data(&msg(Level::High, PushKind::Test))["data"]["actions"].is_null());
+    assert!(push_service_data(&msg(Level::Medium, PushKind::Test))["data"]["actions"].is_null());
+}
+
+#[test]
+fn a_refused_call_is_a_failure_in_home_assistants_words() {
+    assert!(call_result(&json!({"id": 4, "type": "result", "success": true})).is_ok());
+    let e = call_result(&json!({
+        "id": 5, "type": "result", "success": false,
+        "error": {"code": "service_not_found", "message": "Service notify.mobile_app_x not found."},
+    }))
+    .unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "Home Assistant said: Service notify.mobile_app_x not found."
+    );
 }
 
 #[test]

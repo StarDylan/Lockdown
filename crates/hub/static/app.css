@@ -6,7 +6,7 @@
 :root {
   --bg: #f4f3f0; --panel: #fff; --fg: #17181a; --muted: #6b6e75; --line: #e2e0db; --edge: #c9c6bf;
   --link: #1f5fbf; --ok: #1f7a45; --warn: #9a6400; --error: #b42318; --stripe: #1b1b1b;
-  /* Levels (D55): P3 blue, P2 amber, P1 orange, E red. Stored 1 … 4. */
+  /* Levels (D55): P-low blue, P-medium amber, P-high orange, E red. Stored 1 … 4. */
   --l1: #2f6fae; --l2: #a86f00; --l3: #c4520c; --l4: #c41c1c;
   --go: #1f7a45; --go-fg: #fff;
   --display: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -57,7 +57,7 @@ code { overflow-wrap: anywhere; }
 .lvl1 .strip { --lv: var(--l1); } .lvl2 .strip { --lv: var(--l2); } .lvl3 .strip { --lv: var(--l3); } .lvl4 .strip { --lv: var(--l4); }
 
 /* Level badges: a shape per level plus its code, in the level's color.
-   E is a stop sign, P1 a warning triangle, P2 a diamond, P3 a circle. */
+   E is a stop sign, P-high a warning triangle, P-medium a diamond, P-low a circle. */
 .lvbadge { --lv: var(--l1); display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 2px 8px 2px 5px; border-radius: 999px; border: 1.5px solid var(--lv); color: var(--lv); font: 800 .8rem/1.2 var(--display); letter-spacing: .02em; vertical-align: middle; }
 .lvbadge.lvl2 { --lv: var(--l2); } .lvbadge.lvl3 { --lv: var(--l3); } .lvbadge.lvl4 { --lv: var(--l4); }
 .lvicon { width: 1.1em; height: 1.1em; fill: currentColor; }
@@ -78,7 +78,7 @@ code { overflow-wrap: anywhere; }
 .arow { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); }
 .arow-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 18px; padding: 14px 4px; color: inherit; text-decoration: none; }
 .arow-main:hover .arow-title { text-decoration: underline; text-underline-offset: 3px; }
-.arow-main .lvbadge { min-width: 3.4rem; justify-content: center; }
+.arow-main .lvbadge { min-width: 6.6rem; justify-content: center; }
 .arow:not(.triggered) .lvbadge { --lv: var(--muted); background: none; color: var(--muted); }
 .arow:not(.triggered) .lvbadge .lvicon .mark { fill: var(--panel); }
 .arow-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -203,6 +203,12 @@ button.danger { color: var(--error); border-color: var(--error); }
 button.link { border: 0; background: none; color: var(--link); padding: 0; font-weight: 400; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .arow-ack { flex: none; padding: 6px 14px; font-size: .9rem; }
+/* Someone (or everyone) reached by an alarm couldn't be told. */
+.arow-flag { align-self: flex-start; font-size: .78rem; font-weight: 700; color: var(--error); border: 1px solid var(--error); border-radius: 4px; padding: 0 6px; }
+.untold, .trouble { margin: 0 0 18px; padding: 10px 14px; border: 1px solid var(--error); border-left-width: 4px; border-radius: 6px; color: var(--error); font-weight: 600; }
+.trouble { background: var(--panel); } .trouble a { font-weight: 400; margin-left: 6px; }
+.people .error { text-align: right; } .people .error .small { display: block; font-weight: 400; }
+.hero-desc { font-size: 1.15rem; margin: -12px 0 22px; color: var(--muted); overflow-wrap: anywhere; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -222,7 +228,8 @@ dl.status dt { font-weight: 600; }
   .hero-title, .headline h1 { font-size: 2.2rem; }
   .facts { grid-template-columns: 1fr 1fr; }
   .hero-actions { position: sticky; bottom: 0; z-index: 2; }
-  .arow .arow-ack { display: none; }
+  .arow { gap: 10px; } .arow-main .lvbadge { min-width: 0; }
+  .arow .arow-ack { padding: 8px 14px; } .arow-title { white-space: normal; }
 }
 @media (max-width: 40rem) {
   .top { gap: 0 20px; }

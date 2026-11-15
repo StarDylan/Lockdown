@@ -7,7 +7,7 @@ use serde_json::json;
 #[tokio::test]
 async fn raise_repeat_then_resolve_by_key() {
     let (app, _w, token) = app().await;
-    let body = json!({"title": "Garage door open", "level": "p2", "key": "garage",
+    let body = json!({"title": "Garage door open", "level": "p-medium", "key": "garage",
         "person": "sam", "policy": "household", "description": "Open for 10 minutes"});
     let (code, a) = call(&app, "POST", "/api/v1/alarms", &token, Some(body.clone())).await;
     assert_eq!(code, StatusCode::CREATED);
@@ -15,7 +15,7 @@ async fn raise_repeat_then_resolve_by_key() {
         (a["drill"].as_bool(), a["source"].as_str()),
         (Some(false), Some("api"))
     );
-    assert_eq!(a["level"]["code"], "P2");
+    assert_eq!(a["level"]["code"], "P-medium");
     assert_eq!(a["person"], "sam");
     assert!(a["actions"].as_array().unwrap().contains(&json!("resolve")));
     let id = a["id"].clone();
@@ -27,7 +27,7 @@ async fn raise_repeat_then_resolve_by_key() {
     let (_, status) = call(&app, "GET", "/api/v1/status", &token, None).await;
     assert_eq!(
         (status["level"].as_str(), status["drill"].as_bool()),
-        (Some("P2"), Some(false))
+        (Some("P-medium"), Some(false))
     );
 
     let done = json!({"title": "Garage door open", "key": "garage", "resolved": true});
@@ -67,7 +67,9 @@ async fn resolve_by_id_and_bad_bodies() {
     );
 
     // Grafana's alarms are Grafana's to resolve.
-    let g = w.fire(&[("alertname", "Leak"), ("severity", "p1")]).await;
+    let g = w
+        .fire(&[("alertname", "Leak"), ("severity", "p-high")])
+        .await;
     let (code, _) = call(
         &app,
         "POST",
@@ -79,13 +81,13 @@ async fn resolve_by_id_and_bad_bodies() {
     assert_eq!(code, StatusCode::CONFLICT);
 
     for body in [
-        json!({"title": "", "level": "p1"}),
+        json!({"title": "", "level": "p-high"}),
         json!({"title": "x"}),
         json!({"title": "x", "level": "p9"}),
-        json!({"title": "x", "level": "p1", "policy": "nope"}),
-        json!({"title": "x", "level": "p1", "person": "nobody"}),
-        json!({"title": "x", "level": "p1", "kind": "sometimes"}),
-        json!({"title": "x", "level": "p1", "colour": "red"}),
+        json!({"title": "x", "level": "p-high", "policy": "nope"}),
+        json!({"title": "x", "level": "p-high", "person": "nobody"}),
+        json!({"title": "x", "level": "p-high", "kind": "sometimes"}),
+        json!({"title": "x", "level": "p-high", "colour": "red"}),
         json!({"title": "x", "resolved": true}),
     ] {
         let (code, err) = call(&app, "POST", "/api/v1/alarms", &token, Some(body.clone())).await;

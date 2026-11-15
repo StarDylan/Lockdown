@@ -191,7 +191,7 @@ impl Engine {
             .bind(alarm.id)
             .execute(&self.db)
             .await?;
-        self.cancel(alarm.id, &["snooze_end", "layer", "rule"])
+        self.cancel(alarm.id, &["snooze_end", "layer", "rule", "retry"])
             .await?;
         self.event(alarm.id, actor, "unack", None, None, json!({ "why": why }))
             .await?;
@@ -233,7 +233,7 @@ impl Engine {
             .bind(alarm.id)
             .execute(&self.db)
             .await?;
-            self.cancel(alarm.id, &["layer", "rule"]).await?;
+            self.cancel(alarm.id, &["layer", "rule", "retry"]).await?;
             if !alarm.is_drill {
                 let name = self.names(&[person.to_string()]).await?.join("");
                 self.annotate(

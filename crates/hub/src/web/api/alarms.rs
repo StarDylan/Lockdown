@@ -49,7 +49,11 @@ pub(super) async fn view(
         "state": a.state,
         "held": a.held,
         "drill": a.is_drill,
-        "source": if a.is_from_api() { "api" } else if a.is_drill { "drill" } else { "grafana" },
+        "source": match a.outside_source() {
+            Some(s) => s.label(),
+            None if a.is_drill => "drill",
+            None => "grafana",
+        },
         "kind": a.kind,
         "policy": a.policy,
         "layer": a.current_layer,

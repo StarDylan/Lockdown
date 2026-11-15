@@ -20,7 +20,7 @@ fn active(pairs: &[(&str, &str)], state: &str, silenced: bool) -> ActiveAlert {
 #[tokio::test]
 async fn reconciliation_finds_missed_alerts_and_resolves_gone_ones() {
     let w = world().await;
-    let leak = [("alertname", "Leak"), ("severity", "p1")];
+    let leak = [("alertname", "Leak"), ("severity", "p-high")];
     let other = [("alertname", "CPU hot")]; // not a Lockdown alert
     w.engine
         .reconcile(vec![
@@ -48,7 +48,7 @@ async fn reconciliation_finds_missed_alerts_and_resolves_gone_ones() {
 #[tokio::test]
 async fn reconciliation_respects_silences_and_quiet_hours_except_e() {
     let w = world().await;
-    let fridge = [("alertname", "Fridge"), ("severity", "p2")];
+    let fridge = [("alertname", "Fridge"), ("severity", "p-medium")];
     let smoke = [("alertname", "Smoke"), ("severity", "e")];
     let freezer = [("alertname", "Freezer"), ("severity", "e")];
     w.engine
@@ -70,7 +70,7 @@ async fn timers_survive_a_restart() {
     let id = w
         .fire(&[
             ("alertname", "Freezer failing"),
-            ("severity", "p1"),
+            ("severity", "p-high"),
             ("policy", "critical"),
         ])
         .await;
@@ -88,7 +88,9 @@ async fn timers_survive_a_restart() {
 #[tokio::test]
 async fn iphone_action_identifiers_ack_the_right_person() {
     let w = world().await;
-    let id = w.fire(&[("alertname", "Fridge"), ("severity", "p2")]).await;
+    let id = w
+        .fire(&[("alertname", "Fridge"), ("severity", "p-medium")])
+        .await;
     let p = w.ha.take();
     let sams = p.iter().find(|m| m.person_id == "sam").unwrap();
     let data = crate::ha::push_service_data(sams);

@@ -38,6 +38,7 @@
 </section>
 {% endif %}
 <main>
+{% if let Some(t) = l.trouble %}<p class="trouble" role="status">{{ t }} <a href="/settings">Settings</a></p>{% endif %}
 {% block content %}{% endblock %}
 </main>
 </body>

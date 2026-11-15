@@ -40,8 +40,8 @@ struct RulesPage {
 fn about(level: Level) -> &'static str {
     match level {
         Level::Emergency => "Phone: critical alert, sounds through silent and Focus. Computer: full-screen CODE RED with sound.",
-        Level::Critical => "Phone: critical alert. Computer: hazard-striped popup, then an amber frame until it's resolved.",
-        Level::High => "Phone: time-sensitive push. Computer: a card in the corner until it's acknowledged.",
+        Level::High => "Phone: critical alert. Computer: hazard-striped popup, then an amber frame until it's resolved.",
+        Level::Medium => "Phone: time-sensitive push. Computer: a card in the corner until it's acknowledged.",
         Level::Low => "Phone: quiet push. Computer: a small card in the corner until it's acknowledged.",
     }
 }

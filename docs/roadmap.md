@@ -70,20 +70,30 @@ docs/                      # all docs (D37)
 
 ## After Dylan's first review (D55–D59, built)
 - [x] PagerDuty-style escalation: escalation policies (Escalation page) and each person's notification rules per level (My rules), replacing chains, routes and Follow (D55). Migration `0004` maps the stored levels and drops chains and route settings; Grafana gets one contact point and one plain Lockdown policy, written once (P50).
-- [x] Levels E, P1, P2, P3, each with its own colour and shape, on the page, pushes, the agent and the Stream Deck; the old severity names still parse.
+- [x] Levels E, P-high, P-medium, P-low, each with its own colour and shape, on the page, pushes, the agent and the Stream Deck; the old severity names still parse.
 - [x] The alarm page: one green button for the main path (Ack, then All clear), Undo, the rest under More (D58); one note per alarm, double-click to edit (D57).
 - [x] Desktop cards stay until acked, with Ack and Open (D59).
 - [x] The Stream Deck plugin has only the status key (D56).
 - [x] Windows: CODE RED takes the keyboard so it covers the taskbar without a click (P51); the frame is pinned in place as soon as it exists instead of jumping up a second later (P52). Built and linted for Windows; not yet run on the PC.
 - [ ] On the Windows PC: CODE RED over the taskbar with no click, on one monitor and on two; the frame appearing in place; the cards staying until acked.
 - [ ] Set your rules on My rules, and Sam's; check the default policies on Escalation.
-- [ ] In Grafana: check the Lockdown policy replaced the old route subtree (keeping any mute timings), and delete any custom chain's leftover `Lockdown: …` contact point (only the ready-made chains' ones are removed automatically). Rules can move from `severity=critical` / `route=…` to `severity=p1` / `policy=…` at any time.
+- [ ] In Grafana: check the Lockdown policy replaced the old route subtree (keeping any mute timings), and delete any custom chain's leftover `Lockdown: …` contact point (only the ready-made chains' ones are removed automatically). Rules can move from `severity=critical` / `route=…` to `severity=p-high` / `policy=…` at any time.
 
 ## The API (D60, built)
 - [x] `/api/v1` with personal tokens, and the Guide's API tab: make a token, the five-step guide, the reference (P54). Tested through the router in `crates/hub/src/web/api/tests.rs`.
 - [x] Raising real alarms through the API (D61, P55), with step 6 of the guide and engine scenarios in `engine_tests/api_alarms.rs`.
 - [ ] Make a token on the real hub and try the guide's `curl` examples and the iPhone Shortcut over the LAN and the tailnet.
-- [ ] Raise a P3 through the API on the real hub, check it reaches phones and the lights like a Grafana alert, then resolve it from the script.
+- [ ] Raise a P-low through the API on the real hub, check it reaches phones and the lights like a Grafana alert, then resolve it from the script.
+
+## After the usability review (D62, D63, built)
+- [x] Levels renamed to E, P-high, P-medium, P-low everywhere people see them; older names still parse; the agents' wire format is unchanged (P58).
+- [x] Deliveries: a push is sent only when Home Assistant says so; who couldn't be told shows on the alarm, the list and every page; safety rule 5 tries everyone when nobody could be told, with engine scenarios in `engine_tests/safety.rs` (P56).
+- [x] Alarms from Home Assistant over MQTT, the two blueprints and Guide › Home Assistant, with scenarios in `engine_tests/mqtt_alarms.rs` (D62, P57).
+- [x] The description on the alarm page, the timeline wording, Ack on phone rows (P59).
+- [ ] In the real HA: import *alarm from a state* and *alarm from a number*, make one of each, and check the alarm appears, ends by itself, and survives an HA restart and a hub restart. Check the payload arrives as JSON (the `resolved` field is there for that).
+- [ ] On the real hub: set a person's notify service to one that doesn't exist and send a test push; it should fail with Home Assistant's words. Restart HA during a drill and check the hub gets through within a minute of it coming back.
+- [ ] In Grafana: check the Lockdown policy's matcher now lists `p-high`, `p-medium` and `p-low`, with its mute timings intact. Move rules to the new label values whenever.
+- [ ] Rebuild the agents when convenient so their settings say P-high, P-medium, P-low (old builds keep working).
 
 ## Open questions for Dylan
 1. **Missed meeting (story 2)** used the microphone, which D48 drops. Proposed replacement: "a meeting is in progress and Dylan's computer has been idle for 2 minutes", from the calendar entity and the agent's "in use" entity in HA. Is that right, or should story 2 go?

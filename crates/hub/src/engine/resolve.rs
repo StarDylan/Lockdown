@@ -166,7 +166,7 @@ impl Engine {
             let keys: HashSet<String> = lockdown.iter().map(|a| label_key(&a.labels)).collect();
 
             for a in &lockdown {
-                let level: Level = a.labels["severity"].parse().unwrap_or(Level::High);
+                let level: Level = a.labels["severity"].parse().unwrap_or(Level::Medium);
                 // Respect silences (including All clear's). Quiet hours
                 // (Grafana mute timings) hold back everything except E.
                 if a.status.silenced() || (a.status.muted() && level < Level::Emergency) {
@@ -227,15 +227,13 @@ impl Engine {
             };
             let key = label_key(&a.labels);
             let id = self.create_alarm(&a, &key, true).await?;
-            self.event(
-                id,
-                by,
-                "note",
-                None,
-                Some("Drill started"),
-                json!({ "drill": true }),
-            )
-            .await?;
+            let text = if by.person.is_some() {
+                "started a drill."
+            } else {
+                "A drill was started."
+            };
+            self.event(id, by, "source", None, None, json!({ "text": text }))
+                .await?;
             id
         };
         self.bump();

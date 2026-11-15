@@ -127,7 +127,7 @@ pub fn iso(ms: Millis) -> String {
 }
 
 pub fn level_json(n: i64) -> Value {
-    let l = Level::from_number(n).unwrap_or(Level::High);
+    let l = Level::from_number(n).unwrap_or(Level::Medium);
     json!({ "code": l.code(), "name": l.display_name(), "label": l.label(), "number": n })
 }
 
@@ -174,7 +174,7 @@ async fn drill(
     body: axum::body::Bytes,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let b: DrillBody = serde_json::from_slice(&body)
-        .map_err(|e| ApiError::bad(format!("expected {{\"level\": \"p2\"}}: {e}")))?;
+        .map_err(|e| ApiError::bad(format!("expected {{\"level\": \"p-medium\"}}: {e}")))?;
     let level: Level = b
         .level
         .parse()

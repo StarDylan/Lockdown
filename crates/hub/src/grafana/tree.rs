@@ -11,9 +11,10 @@
 
 use serde_json::{json, Value};
 
-/// The new labels, and the old five-level ones so existing rules keep
+/// Today's labels (D63), and every older name so existing rules keep
 /// working until they're edited.
-pub const SEVERITY_REGEX: &str = "e|p1|p2|p3|emergency|critical|high|low|warning|notice|info";
+pub const SEVERITY_REGEX: &str =
+    "e|p-high|p-medium|p-low|high|medium|low|p1|p2|p3|emergency|critical|warning|notice|info";
 pub const CONTACT_POINT_NAME: &str = "Lockdown";
 pub const CONTACT_POINT_UID: &str = "lockdown";
 
@@ -58,6 +59,32 @@ pub fn lockdown_policy() -> Value {
         "group_interval": "1m",
         "repeat_interval": "4h",
     })
+}
+
+/// Brings an existing Lockdown policy's `severity` matcher up to date with
+/// today's level names, leaving the rest of it (timings, grouping, child
+/// policies) as Dylan has it. A deleted policy stays deleted. Returns
+/// whether the tree changed.
+pub fn refresh_severity_matcher(root: &mut Value) -> bool {
+    let Some(policy) = root
+        .get_mut("routes")
+        .and_then(Value::as_array_mut)
+        .and_then(|l| l.iter_mut().find(|p| is_lockdown_policy(p)))
+    else {
+        return false;
+    };
+    let mut changed = false;
+    for m in policy["object_matchers"]
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+    {
+        if m[0] == "severity" && m[1] == "=~" && m[2] != SEVERITY_REGEX {
+            m[2] = json!(SEVERITY_REGEX);
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// Puts the hub's policy first in the root's policies. An old Lockdown
@@ -118,6 +145,26 @@ mod tests {
         assert!(routes[1].get("routes").is_none());
         // Putting it again changes nothing.
         assert!(!put_lockdown_policy(&mut root));
+    }
+
+    #[test]
+    fn refreshing_the_matcher_keeps_the_rest_and_respects_deletion() {
+        let mut root = json!({"receiver": "email", "routes": [{
+            "receiver": CONTACT_POINT_NAME,
+            "object_matchers": [["severity", "=~", "e|p1|p2|p3|emergency"]],
+            "mute_time_intervals": ["nights"],
+            "group_interval": "5m",
+        }]});
+        assert!(refresh_severity_matcher(&mut root));
+        let p = &root["routes"][0];
+        assert_eq!(p["object_matchers"][0][2], SEVERITY_REGEX);
+        assert_eq!(p["mute_time_intervals"], json!(["nights"]));
+        assert_eq!(p["group_interval"], "5m");
+        assert!(!refresh_severity_matcher(&mut root));
+        // Dylan deleted the policy: it isn't put back.
+        let mut gone = json!({"receiver": "email", "routes": []});
+        assert!(!refresh_severity_matcher(&mut gone));
+        assert_eq!(gone["routes"], json!([]));
     }
 
     #[test]

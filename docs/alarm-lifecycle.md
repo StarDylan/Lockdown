@@ -29,7 +29,7 @@ The main path is **Ack, then All clear**: one big green button that's Ack while 
 | **Escalate now** | More | Triggered or Acknowledged, with a layer still to come | Reaches the next layer straight away |
 | **Reopen** | More | Resolved by All clear while Grafana still fires (or a drill) | Removes the silence. Triggered again from layer 1 |
 
-Automatic changes, also recorded in the timeline: Grafana resolved, snooze ended, layer reached, "has no notification rules for P2".
+Automatic changes, also recorded in the timeline: Grafana resolved, snooze ended, layer reached, "has no notification rules for P-medium", "There's no escalation policy \"crtical\": using Household", and, when every notification failed, "Nobody could be told (Home Assistant is not connected). Trying everyone's phone and computers, and again every minute", then "Got through to Dylan" (safety rule 5).
 
 ## The note (D57)
 
@@ -40,7 +40,7 @@ Each alarm has **one note**, shown above its timeline. Anyone can double-click i
 | Place | How |
 |---|---|
 | Hub page | Ack and All clear on the alarm, Ack on each row of the list and on the CODE RED banner. The rest under More |
-| Desktop agent | **Ack** on the corner card (P3, P2) and on the hazard popup (P1). The tray list, the card's Open and the red/amber bar open a small sheet with Ack and "More on the hub page" |
+| Desktop agent | **Ack** on the corner card (P-low, P-medium) and on the hazard popup (P-high). The tray list, the card's Open and the red/amber bar open a small sheet with Ack and "More on the hub page" |
 | CODE RED screen | **"I understand."** acks. Keys do nothing, so a stray Enter can't |
 | iPhone push | **Ack** acks instantly. **Open** opens the alarm on the hub page |
 | Stream Deck | The status key opens the most severe alarm's sheet on that computer (D56) |

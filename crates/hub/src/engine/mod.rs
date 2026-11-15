@@ -200,12 +200,15 @@ mod alerts;
 mod api_alarms;
 mod explain;
 mod layers;
+mod raise;
 mod resolve;
 mod send;
 mod summary;
 mod timers;
+mod undelivered;
 
-pub use api_alarms::ApiAlarm;
+pub use api_alarms::{ApiAlarm, Source};
+pub use raise::{RaiseError, RaiseRequest};
 
 pub use explain::ActionKind;
 pub use summary::Summary;

@@ -24,22 +24,22 @@ blueprint:
     lowest_level:
       name: Lowest level that changes the lights
       description: >-
-        2 is P2 High priority, 3 is P1 Critical, 4 is E Emergency (the hub's
+        2 is P-medium, 3 is P-high, 4 is E Emergency (the hub's
         sensor.lockdown_level). Below it, nothing changes. Automations made
         before the levels changed (D55) should be set again: the old 4 is now 3.
       default: 3
       selector:
         number: { min: 2, max: 4, mode: slider }
     warning_color:
-      name: P2 High priority colour
+      name: P-medium colour
       default: [255, 200, 0]
       selector: { color_rgb: {} }
     critical_color:
-      name: P1 Critical colour
+      name: P-high colour
       default: [255, 150, 0]
       selector: { color_rgb: {} }
     critical_flash:
-      name: Flash for P1
+      name: Flash for P-high
       default: true
       selector: { boolean: {} }
     emergency_color:

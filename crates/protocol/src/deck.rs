@@ -74,7 +74,7 @@ mod tests {
                 alarm(
                     3,
                     "Freezer warm",
-                    Level::High,
+                    Level::Medium,
                     AlarmState::Acknowledged,
                     true,
                     Some(1_793_000_060_000),

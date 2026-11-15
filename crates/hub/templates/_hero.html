@@ -5,6 +5,8 @@
   <div class="hero-body">
     <p class="eyebrow">{% call m::badge(c.level) %}<span class="lv">{{ c.level_word }}</span><span class="state">{{ c.state }}</span>{% if c.drill %}<span class="drill">Drill</span>{% endif %}</p>
     <h1 class="hero-title">{{ c.title }}</h1>
+    {% if !c.description.is_empty() %}<p class="hero-desc">{{ c.description }}</p>{% endif %}
+    {% if !c.warning.is_empty() %}<p class="untold" role="alert">{{ c.warning }}</p>{% endif %}
     <dl class="facts">
       <div><dt>Started</dt><dd><time>{{ c.since }}</time> <span class="muted">· {{ c.ago }}{% if c.state_key == "resolved" %} long{% else %} ago{% endif %}</span></dd></div>
       <div><dt>Escalation</dt><dd>{{ c.policy }}{% if !c.layer.is_empty() %} <span class="muted">· {{ c.layer }}</span>{% endif %}</dd></div>

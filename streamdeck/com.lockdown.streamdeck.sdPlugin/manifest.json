@@ -30,7 +30,7 @@
     {
       "UUID": "com.lockdown.streamdeck.status",
       "Name": "Status",
-      "Tooltip": "Green when all is clear, amber while alarms are active, flashing red while an E or P1 alarm needs you. Press to open the most severe alarm.",
+      "Tooltip": "Green when all is clear, amber while alarms are active, flashing red while an E or P-high alarm needs you. Press to open the most severe alarm.",
       "Icon": "imgs/actions/status",
       "Controllers": [
         "Keypad"

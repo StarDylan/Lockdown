@@ -138,6 +138,7 @@ mod tests {
                 is_admin: true,
                 live: false,
                 code_red: vec![],
+                trouble: None,
             },
             base: "https://lockdown.home.example".into(),
             tokens: vec![TokenView {

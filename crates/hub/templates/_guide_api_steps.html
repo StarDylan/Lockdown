@@ -64,12 +64,12 @@
   <pre class="g-code">curl -H "Authorization: Bearer ldk_…" \
   {{ base }}/api/v1/status</pre>
   <pre class="g-code">{
-  "level": "P1",
-  "unacked_level": "P1",
+  "level": "P-high",
+  "unacked_level": "P-high",
   "active": 1,
   "drill": false,
   "alarms": [
-    {"id": 42, "title": "Freezer is warm", "level": "P1",
+    {"id": 42, "title": "Freezer is warm", "level": "P-high",
      "state": "triggered", "drill": false}
   ]
 }</pre>
@@ -116,9 +116,9 @@
   everyone's rules like a real alarm, labelled DRILL everywhere.</p>
   <pre class="g-code">curl -X POST -H "Authorization: Bearer ldk_…" \
   -H "Content-Type: application/json" \
-  -d '{"level": "p3", "policy": "{% if let Some(p) = policies.first() %}{{ p.0 }}{% else %}household{% endif %}"}' \
+  -d '{"level": "p-low", "policy": "{% if let Some(p) = policies.first() %}{{ p.0 }}{% else %}household{% endif %}"}' \
   {{ base }}/api/v1/drills</pre>
-  <div class="g-levels"><span>e</span><span>p1</span><span>p2</span><span>p3</span></div>
+  <div class="g-levels"><span>e</span><span>p-high</span><span>p-medium</span><span>p-low</span></div>
   <p class="g-tip">It answers with the new alarm (status 201). End it with <code>all-clear</code>, like any other.</p>
   <details class="g-more">
     <summary><span>This hub's escalation policies</span></summary>
@@ -133,7 +133,7 @@
   goes through an escalation policy and everyone's rules exactly like a Grafana alert.</p>
   <pre class="g-code">curl -X POST -H "Authorization: Bearer ldk_…" \
   -H "Content-Type: application/json" \
-  -d '{"title": "Garage door open", "level": "p2", "key": "garage"}' \
+  -d '{"title": "Garage door open", "level": "p-medium", "key": "garage"}' \
   {{ base }}/api/v1/alarms</pre>
   <p class="g-tip">It answers with the new alarm (status 201). Sending the same <code>title</code> and
   <code>key</code> again while it's going gives back the same alarm (status 200) and notifies nobody, so a script
@@ -147,7 +147,7 @@
     <summary><span>Everything an alarm can say</span></summary>
     <dl class="g-defs">
       <dt><code>title</code></dt><dd>Needed. What people see, like a Grafana rule's name.</dd>
-      <dt><code>level</code></dt><dd>Needed: <code>e</code>, <code>p1</code>, <code>p2</code> or <code>p3</code>.
+      <dt><code>level</code></dt><dd>Needed: <code>e</code>, <code>p-high</code>, <code>p-medium</code> or <code>p-low</code>.
         <code>e</code> is CODE RED on every computer.</dd>
       <dt><code>key</code></dt><dd>Your name for the problem. Without one, every call is a new alarm.</dd>
       <dt><code>policy</code></dt><dd>Which escalation policy: {% for (slug, _) in policies %}<code>{{ slug }}</code>{% if !loop.last %}, {% endif %}{% endfor %}. Household if left out.</dd>

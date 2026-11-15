@@ -3,13 +3,14 @@
 //! reconciliation, and never silenced in Grafana.
 
 use super::*;
-use crate::engine::{ApiAlarm, ClearReason};
+use crate::engine::{ApiAlarm, ClearReason, Source};
 use lockdown_protocol::Level;
 
 fn spec(title: &str, key: Option<&str>) -> ApiAlarm {
     ApiAlarm {
         title: title.into(),
-        level: Level::Critical,
+        source: Source::Api,
+        level: Some(Level::High),
         policy: None,
         person: None,
         backup: None,
@@ -37,14 +38,14 @@ async fn an_api_alarm_escalates_like_a_grafana_one_and_dedups_by_key() {
     assert!(a.is_from_api() && !a.is_drill);
     assert_eq!(a.level, 3);
     assert_eq!(a.policy, "household");
-    // Everyone's P1 rules ran: real pushes, not drills.
+    // Everyone's P-high rules ran: real pushes, not drills.
     let pushes = w.ha.take();
     assert_eq!(who(&pushes), vec!["dylan", "sam"]);
     assert!(pushes.iter().all(|p| !p.title.contains("DRILL")));
 
     // The script repeating itself (even at another level) is the same alarm.
     let mut again = spec("Garage door open", Some("garage"));
-    again.level = Level::Emergency;
+    again.level = Some(Level::Emergency);
     assert_eq!(w.engine.raise(again, &sam()).await.unwrap(), (id, false));
     assert!(w.ha.take().is_empty());
     // No key: a new alarm each time.
@@ -125,7 +126,9 @@ async fn the_script_resolves_its_own_alarm_but_not_grafanas() {
     );
     assert!(!a.source_firing);
 
-    let grafana = w.fire(&[("alertname", "Leak"), ("severity", "p1")]).await;
+    let grafana = w
+        .fire(&[("alertname", "Leak"), ("severity", "p-high")])
+        .await;
     assert!(w.engine.source_ended(grafana, &sam()).await.is_err());
     assert_eq!(w.alarm(grafana).await.state, "triggered");
 }

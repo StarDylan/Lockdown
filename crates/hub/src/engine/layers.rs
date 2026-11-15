@@ -51,6 +51,19 @@ impl Engine {
         }
         let who: Vec<String> = layer.targets.iter().map(|t| t.describe(&people)).collect();
         let names = self.names(&ids).await?;
+        self.layer_event(alarm, n, who, names, new.len()).await?;
+        // Safety rule 5: if none of that got through, try everyone.
+        self.check_told(alarm.id).await
+    }
+
+    async fn layer_event(
+        &self,
+        alarm: &AlarmRow,
+        n: usize,
+        who: Vec<String>,
+        names: Vec<String>,
+        new: usize,
+    ) -> Result<()> {
         self.event(
             alarm.id,
             &Actor::default(),
@@ -60,7 +73,7 @@ impl Engine {
             json!({
                 "layer": n,
                 "people": names,
-                "new": new.len(),
+                "new": new,
                 "text": format!(
                     "Layer {n} ({}): {}",
                     who.join(", "),
@@ -149,7 +162,8 @@ impl Engine {
         let Some(channel) = data["channel"].as_str().and_then(Channel::parse) else {
             return Ok(());
         };
-        self.deliver(alarm, person, channel, layer).await
+        self.deliver(alarm, person, channel, layer).await?;
+        self.check_told(alarm.id).await
     }
 
     /// Back to Triggered: everyone reached so far starts their rules again
@@ -159,7 +173,8 @@ impl Engine {
             self.start_rules(alarm, &person, layer as usize).await?;
         }
         self.schedule_layers_after(alarm, alarm.current_layer.max(1) as usize)
-            .await
+            .await?;
+        self.check_told(alarm.id).await
     }
 
     pub(super) async fn names(&self, ids: &[String]) -> Result<Vec<String>> {

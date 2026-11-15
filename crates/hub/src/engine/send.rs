@@ -28,8 +28,7 @@ impl Engine {
         (title, message)
     }
 
-    /// Sends one notification to a person: a push to their phone, or the
-    /// alert on every computer of theirs that's online.
+    /// Sends one notification to a person, as one of their rules says.
     pub(super) async fn deliver(
         &self,
         alarm: &AlarmRow,
@@ -37,8 +36,25 @@ impl Engine {
         channel: Channel,
         layer: i64,
     ) -> Result<()> {
+        self.deliver_once(alarm, person, channel, layer, true)
+            .await
+            .map(|_| ())
+    }
+
+    /// Sends one notification to a person: a push to their phone, or the
+    /// alert on every computer of theirs that's online. Returns whether
+    /// any of it got through. A failure is written down unless
+    /// `log_failure` is off (the every-minute retries).
+    pub(super) async fn deliver_once(
+        &self,
+        alarm: &AlarmRow,
+        person: &str,
+        channel: Channel,
+        layer: i64,
+        log_failure: bool,
+    ) -> Result<bool> {
         let Some(p) = db::person(&self.db, person).await? else {
-            return Ok(());
+            return Ok(false);
         };
         match channel {
             Channel::Phone => {
@@ -78,7 +94,7 @@ impl Engine {
                 } else {
                     "repeat"
                 };
-                self.record(alarm, &p, None, "phone", layer, dkind, result)
+                self.record(alarm, &p, None, "phone", layer, dkind, result, log_failure)
                     .await
             }
             Channel::Desktop => {
@@ -97,25 +113,30 @@ impl Engine {
                     } else {
                         "no computer online"
                     };
+                    let r = Err(anyhow!(why));
                     return self
-                        .record(
-                            alarm,
-                            &p,
-                            None,
-                            "desktop",
-                            layer,
-                            "desktop",
-                            Err(anyhow!(why)),
-                        )
+                        .record(alarm, &p, None, "desktop", layer, "desktop", r, log_failure)
                         .await;
                 }
                 let a = self.agent_alarm(alarm, person).await?;
+                let mut any = false;
                 for d in online {
                     let r = self.agents.send(d, HubMessage::Alert { alarm: a.clone() });
-                    self.record(alarm, &p, Some(d.clone()), "desktop", layer, "desktop", r)
+                    let device = Some(d.clone());
+                    any |= self
+                        .record(
+                            alarm,
+                            &p,
+                            device,
+                            "desktop",
+                            layer,
+                            "desktop",
+                            r,
+                            log_failure,
+                        )
                         .await?;
                 }
-                Ok(())
+                Ok(any)
             }
         }
     }
@@ -130,9 +151,11 @@ impl Engine {
         layer: i64,
         kind: &str,
         result: Result<()>,
-    ) -> Result<()> {
+        log_failure: bool,
+    ) -> Result<bool> {
         let (outcome, error) = match &result {
             Ok(()) => ("sent", None),
+            Err(_) if !log_failure => return Ok(false),
             Err(e) => {
                 tracing::warn!(alarm = alarm.id, person = %person.id, channel, "delivery failed: {e:#}");
                 ("failed", Some(format!("{e:#}")))
@@ -154,7 +177,7 @@ impl Engine {
         .bind(error)
         .execute(&self.db)
         .await?;
-        Ok(())
+        Ok(result.is_ok())
     }
 
     pub(super) async fn agent_alarm(&self, alarm: &AlarmRow, person: &str) -> Result<AgentAlarm> {

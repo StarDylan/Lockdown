@@ -18,7 +18,7 @@
     <summary><span>Why "Keep last state" for no data</span></summary>
     <p>If the data stops coming in, for example while VictoriaMetrics restarts, nobody gets woken for nothing.</p>
     <p>The cost is that a dead sensor goes unnoticed. For sensors that matter, add a second rule,
-    "Freezer sensor stopped reporting", with <code>severity = p3</code> and <code>policy = admin</code>.</p>
+    "Freezer sensor stopped reporting", with <code>severity = p-low</code> and <code>policy = admin</code>.</p>
   </details>
 </li>
 
@@ -76,7 +76,7 @@
   <details class="g-more">
     <summary><span>It didn't show up</span></summary>
     <ul>
-      <li><b>No alarm at all.</b> Check that <code>severity</code> is <code>e</code>, <code>p1</code>, <code>p2</code> or <code>p3</code>.</li>
+      <li><b>No alarm at all.</b> Check that <code>severity</code> is <code>e</code>, <code>p-high</code>, <code>p-medium</code> or <code>p-low</code>.</li>
       <li><b>The wrong people got it.</b> Check <code>policy</code>, then that policy on
         <a href="/escalation">Escalation</a>.</li>
       <li><b>Someone wasn't told the way they expected.</b> Check their rules for that level on

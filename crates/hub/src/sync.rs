@@ -5,12 +5,16 @@
 use crate::db;
 use crate::engine::Engine;
 use crate::grafana::tree::{
-    put_lockdown_policy, CONTACT_POINT_NAME, CONTACT_POINT_UID, OLD_CONTACT_POINTS,
+    put_lockdown_policy, refresh_severity_matcher, CONTACT_POINT_NAME, CONTACT_POINT_UID,
+    OLD_CONTACT_POINTS,
 };
 use crate::grafana::{ContactPoint, GrafanaOps};
 use anyhow::Result;
 use std::sync::Arc;
 use std::time::Duration;
+
+/// Set once the Lockdown policy's matcher knows the D63 level names.
+const LEVELS_SETTING: &str = "grafana_policy_levels_v3";
 
 pub struct Sync {
     pub engine: Arc<Engine>,
@@ -49,7 +53,7 @@ impl Sync {
             .await?
             .is_some()
         {
-            return Ok(());
+            return self.refresh_policy_levels().await;
         }
         let mut tree = self.grafana.policy_tree().await?;
         if put_lockdown_policy(&mut tree) {
@@ -61,7 +65,26 @@ impl Sync {
                 tracing::debug!("old contact point {uid}: {e:#}");
             }
         }
-        db::set_setting(&self.engine.db, "grafana_policy_v2", "1").await
+        db::set_setting(&self.engine.db, "grafana_policy_v2", "1").await?;
+        db::set_setting(&self.engine.db, LEVELS_SETTING, "1").await
+    }
+
+    /// A policy written before the levels were renamed (D63) doesn't match
+    /// `p-high`, `p-medium` or `p-low`: its matcher is brought up to date,
+    /// once, and nothing else about it is touched.
+    async fn refresh_policy_levels(&self) -> Result<()> {
+        if db::get_setting(&self.engine.db, LEVELS_SETTING)
+            .await?
+            .is_some()
+        {
+            return Ok(());
+        }
+        let mut tree = self.grafana.policy_tree().await?;
+        if refresh_severity_matcher(&mut tree) {
+            self.grafana.put_policy_tree(&tree).await?;
+            tracing::info!("the Lockdown policy in Grafana now matches the new level names");
+        }
+        db::set_setting(&self.engine.db, LEVELS_SETTING, "1").await
     }
 
     pub async fn reconcile(&self) -> Result<()> {

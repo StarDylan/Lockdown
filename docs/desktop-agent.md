@@ -25,8 +25,8 @@ A computer shows an alarm's alert when one of its person's "show on my computers
 
 | Level | Alert | After ack, until resolved |
 |---|---|---|
-| P3, P2 | A **card** in a corner (top right on macOS, bottom right on Windows) with the level's badge, the title, a green **Ack** and **Open**. It **stays until this person acks** or the alarm resolves: no close button, no timeout (D59). At most four are stacked; the last says how many more are in the tray. Each level's cards can be turned off in Settings | — |
-| P1 | Hazard-striped popup, on top, with a green **Ack** and **Hide** | **Amber frame and bar** (P10, can be turned off in Settings) |
+| P-low, P-medium | A **card** in a corner (top right on macOS, bottom right on Windows) with the level's badge, the title, a green **Ack** and **Open**. It **stays until this person acks** or the alarm resolves: no close button, no timeout (D59). At most four are stacked; the last says how many more are in the tray. Each level's cards can be turned off in Settings | — |
+| P-high | Hazard-striped popup, on top, with a green **Ack** and **Hide** | **Amber frame and bar** (P10, can be turned off in Settings) |
 | E | **CODE RED** takeover on every monitor (D54), strobing, alarm sound, **"I understand."** | **Red frame** around every monitor (ignores clicks) and a **slim red top bar**, e.g. "CODE RED · Smoke in the kitchen · acked by you 5:31 PM · active 6 min". Clicking the bar opens details (D31). Can't be turned off |
 
 ![CODE RED on the desktop](images/agent-code-red.png)
@@ -61,7 +61,7 @@ The hub publishes these to Home Assistant as three MQTT discovery entities per c
 | `binary_sensor.lockdown_<id>_in_use` | Someone is using it (off while offline) |
 | `sensor.lockdown_<id>_alarms_showing` | How many alarms it has on screen; the `alarm_ids` attribute lists them |
 
-A computer that connects counts as online but not in use until it says otherwise. A change to online or in use is a presence change like any other: Follow acts on it only after it has held for 2 minutes (safety rule 4), so a computer that drops off the network for a moment doesn't send everything to phones.
+A computer that connects counts as online but not in use until it says otherwise. These signals are for Home Assistant and Grafana to use; since D55 they don't decide who gets an alarm.
 
 ## Talking to the hub
 One WebSocket to `/ws/agent` on the hub's port (LAN or Tailscale name), with the device token as `Authorization: Bearer`. The messages are in `crates/protocol`:

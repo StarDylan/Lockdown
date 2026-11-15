@@ -56,10 +56,22 @@ impl Engine {
     ) -> Result<i64> {
         let now = self.now();
         let labels = public_labels(&a.labels);
-        let level: Level = labels
-            .get("severity")
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(Level::High);
+        // Things about the labels worth saying on the timeline.
+        let mut notices = vec![];
+        let level: Level = match labels.get("severity").map(|s| s.parse()) {
+            Some(Ok(l)) => l,
+            other => {
+                notices.push(match other {
+                    Some(_) => format!(
+                        "The level {:?} isn't one Lockdown knows: using {}.",
+                        labels["severity"],
+                        Level::Medium
+                    ),
+                    None => format!("No level was given: using {}.", Level::Medium),
+                });
+                Level::Medium
+            }
+        };
         let alertname = labels
             .get("alertname")
             .cloned()
@@ -78,7 +90,15 @@ impl Engine {
             .filter(|r| !r.is_empty())
             .cloned()
             .unwrap_or_else(|| DEFAULT_POLICY.to_string());
-        let policy = self.policy(&policy).await?.slug;
+        let asked = policy;
+        let policy = self.policy(&asked).await?;
+        if policy.slug != asked {
+            notices.push(format!(
+                "There's no escalation policy {asked:?}: using {}.",
+                policy.name
+            ));
+        }
+        let policy = policy.slug;
         let kind = match labels.get("kind").map(String::as_str) {
             Some("event") => "event",
             _ => "condition",
@@ -138,6 +158,17 @@ impl Engine {
             json!({ "level": level.number(), "policy": policy, "drill": is_drill }),
         )
         .await?;
+        for text in notices {
+            self.event(
+                id,
+                &Actor::default(),
+                "notice",
+                None,
+                None,
+                json!({ "text": text }),
+            )
+            .await?;
+        }
         tracing::info!(alarm = id, %alertname, %level, %policy, drill = is_drill, "alarm triggered");
         if !is_drill {
             self.annotate(

@@ -28,8 +28,8 @@
   <summary><span>Every field of an alarm</span></summary>
   <dl class="g-defs">
     <dt><code>id</code>, <code>title</code>, <code>url</code></dt><dd>The alarm, and its page on the hub.</dd>
-    <dt><code>level</code></dt><dd><code>{"code": "P1", "name": "Critical", "label": "p1", "number": 3}</code>.
-      Numbers run 1 (P3) to 4 (E), so a bigger number is worse.</dd>
+    <dt><code>level</code></dt><dd><code>{"code": "P-high", "name": "High priority", "label": "p-high", "number": 3}</code>.
+      Numbers run 1 (P-low) to 4 (E), so a bigger number is worse.</dd>
     <dt><code>state</code></dt><dd><code>triggered</code>, <code>acknowledged</code> or <code>resolved</code>.
       <code>held</code> is true while it's quiet because an alarm it depends on is active.</dd>
     <dt><code>source</code>, <code>drill</code>, <code>kind</code></dt><dd>Where it came from: <code>grafana</code>,
