@@ -14,6 +14,7 @@ pub const STATUS_TOPIC: &str = "lockdown/status";
 pub const DRILL_SET_TOPIC: &str = "lockdown/drill_mode/set";
 pub const DRILL_STATE_TOPIC: &str = "lockdown/drill_mode";
 
+pub(crate) mod alarms;
 mod computers;
 mod discovery;
 pub use discovery::discovery;
@@ -30,6 +31,9 @@ fn options(cfg: &MqttConfig) -> Result<MqttOptions> {
     let port = u.port().unwrap_or(1883);
     let mut o = MqttOptions::new("lockdown-hub", host, port);
     o.set_keep_alive(Duration::from_secs(30));
+    // The broker keeps the hub's subscriptions and holds alarms published
+    // while the hub was away (D62), instead of dropping them.
+    o.set_clean_session(false);
     o.set_last_will(LastWill::new(
         STATUS_TOPIC,
         "offline",
@@ -86,7 +90,7 @@ async fn publish_state(client: &AsyncClient, engine: &Engine) -> Result<()> {
     Ok(())
 }
 
-/// Turning the drill switch on starts a P1 drill; off clears every drill.
+/// Turning the drill switch on starts a P-high drill; off clears every drill.
 async fn drill_command(engine: &Engine, payload: &str) -> Result<()> {
     let by = Actor {
         via: Some("Home Assistant".into()),
@@ -94,7 +98,7 @@ async fn drill_command(engine: &Engine, payload: &str) -> Result<()> {
     };
     if payload.eq_ignore_ascii_case("ON") {
         if !engine.summary().await?.drill {
-            engine.drill(Level::Critical, None, &by).await?;
+            engine.drill(Level::High, None, &by).await?;
         }
     } else {
         for a in crate::db::active_alarms(&engine.db).await? {
@@ -140,6 +144,34 @@ pub async fn run(
 
     tokio::spawn(computers::run(client.clone(), engine.clone()));
 
+    // Alarms raised over MQTT (D62) are handled one at a time, in the
+    // order they came, so a raise is never overtaken by its resolve.
+    let (alarm_tx, mut alarm_rx) = tokio::sync::mpsc::unbounded_channel::<(String, Vec<u8>)>();
+    {
+        let client = client.clone();
+        let engine = engine.clone();
+        tokio::spawn(async move {
+            while let Some((topic, payload)) = alarm_rx.recv().await {
+                if let Err(error) = alarms::handle(&engine, &topic, &payload).await {
+                    tracing::warn!(topic, "alarm over MQTT refused: {error}");
+                    let report = json!({
+                        "error": error,
+                        "topic": topic,
+                        "payload": String::from_utf8_lossy(&payload),
+                    });
+                    let _ = client
+                        .publish(
+                            alarms::ERROR_TOPIC,
+                            QoS::AtMostOnce,
+                            false,
+                            report.to_string(),
+                        )
+                        .await;
+                }
+            }
+        });
+    }
+
     loop {
         match events.poll().await {
             Ok(Event::Incoming(Packet::ConnAck(_))) => {
@@ -154,6 +186,9 @@ pub async fn run(
                     .publish(STATUS_TOPIC, QoS::AtLeastOnce, true, "online")
                     .await?;
                 client.subscribe(DRILL_SET_TOPIC, QoS::AtLeastOnce).await?;
+                for topic in [alarms::RAISE_TOPIC, alarms::RESOLVE_TOPIC] {
+                    client.subscribe(topic, QoS::AtLeastOnce).await?;
+                }
                 if let Err(e) = publish_state(&client, &engine).await {
                     tracing::warn!("mqtt publish: {e:#}");
                 }
@@ -167,6 +202,13 @@ pub async fn run(
                         tracing::warn!("drill switch: {e:#}");
                     }
                 });
+            }
+            // A retained message would raise its alarm again at every
+            // reconnect, so only live ones count.
+            Ok(Event::Incoming(Packet::Publish(p)))
+                if alarms::is_alarm_topic(&p.topic) && !p.retain =>
+            {
+                let _ = alarm_tx.send((p.topic.clone(), p.payload.to_vec()));
             }
             Ok(_) => {}
             Err(e) => {

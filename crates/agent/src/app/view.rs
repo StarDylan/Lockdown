@@ -20,9 +20,9 @@ pub fn alert_for(a: &AgentAlarm, s: &Settings) -> Alert {
     }
     match a.level {
         Level::Low if s.toast_p3 => Alert::Toast,
-        Level::High if s.toast_p2 => Alert::Toast,
-        Level::Low | Level::High => Alert::None,
-        Level::Critical => Alert::Popup,
+        Level::Medium if s.toast_p2 => Alert::Toast,
+        Level::Low | Level::Medium => Alert::None,
+        Level::High => Alert::Popup,
         Level::Emergency => Alert::Takeover,
     }
 }
@@ -55,7 +55,7 @@ pub fn frame_for(a: &AgentAlarm, s: &Settings) -> Frame {
     }
     match a.level {
         Level::Emergency => Frame::Red,
-        Level::Critical if s.frame_p1 => Frame::Amber,
+        Level::High if s.frame_p1 => Frame::Amber,
         _ => Frame::None,
     }
 }
@@ -140,8 +140,8 @@ mod tests {
     fn each_level_gets_its_alert() {
         let s = Settings::default();
         assert_eq!(alert_for(&alarm(Level::Low, false), &s), Alert::Toast);
-        assert_eq!(alert_for(&alarm(Level::High, false), &s), Alert::Toast);
-        assert_eq!(alert_for(&alarm(Level::Critical, false), &s), Alert::Popup);
+        assert_eq!(alert_for(&alarm(Level::Medium, false), &s), Alert::Toast);
+        assert_eq!(alert_for(&alarm(Level::High, false), &s), Alert::Popup);
         assert_eq!(
             alert_for(&alarm(Level::Emergency, false), &s),
             Alert::Takeover
@@ -158,12 +158,12 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(alert_for(&alarm(Level::Low, false), &s), Alert::None);
-        assert_eq!(alert_for(&alarm(Level::Critical, false), &s), Alert::Popup);
+        assert_eq!(alert_for(&alarm(Level::High, false), &s), Alert::Popup);
         assert_eq!(
             alert_for(&alarm(Level::Emergency, false), &s),
             Alert::Takeover
         );
-        assert_eq!(frame_for(&alarm(Level::Critical, true), &s), Frame::None);
+        assert_eq!(frame_for(&alarm(Level::High, true), &s), Frame::None);
         // D31 is Dylan's: the red frame can't be turned off.
         assert_eq!(frame_for(&alarm(Level::Emergency, true), &s), Frame::Red);
     }
@@ -184,14 +184,14 @@ mod tests {
         assert!(takes_over(&a));
         a.held = true;
         assert!(!takes_over(&a));
-        assert!(!takes_over(&alarm(Level::Critical, false)));
+        assert!(!takes_over(&alarm(Level::High, false)));
         assert!(!takes_over(&alarm(Level::Emergency, true)));
     }
 
     #[test]
     fn frame_follows_the_most_severe_acked_alarm() {
         let s = Settings::default();
-        let list = vec![alarm(Level::Critical, true), alarm(Level::Emergency, true)];
+        let list = vec![alarm(Level::High, true), alarm(Level::Emergency, true)];
         let (f, framed) = framed(&list, &s);
         assert_eq!(f, Frame::Red);
         assert_eq!(framed[0].level, Level::Emergency);

@@ -41,7 +41,7 @@ impl World {
     }
 }
 
-const PRINTER: &[(&str, &str)] = &[("alertname", "PrinterPaper"), ("severity", "p3")];
+const PRINTER: &[(&str, &str)] = &[("alertname", "PrinterPaper"), ("severity", "p-low")];
 
 #[tokio::test]
 async fn a_desktop_rule_reaches_the_persons_computers() {

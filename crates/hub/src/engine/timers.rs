@@ -157,6 +157,7 @@ impl Engine {
                     serde_json::from_str(t.data_json.as_deref().unwrap_or("{}"))?;
                 self.rule_due(&a, t.step, &d).await?;
             }
+            "retry" => self.retry_due(&a, t.step).await?,
             "snooze_end" => {
                 if a.state() == AlarmState::Acknowledged {
                     self.unack(&a, &Actor::default(), "snooze_end").await?;

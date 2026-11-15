@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Message;
 
 /// One HA entity as the hub last saw it.
@@ -65,14 +65,22 @@ impl HaCache {
     }
 }
 
+/// How long Home Assistant gets to answer a service call. It usually
+/// answers within milliseconds; the engine waits, so this stays short.
+const CALL_TIMEOUT: Duration = Duration::from_secs(8);
+
+/// A service call, and where to send Home Assistant's answer if anyone
+/// is waiting for it.
+type Call = (Value, Option<oneshot::Sender<Result<()>>>);
+
 /// Sends service calls to Home Assistant through the connection task.
 pub struct HaNotifier {
-    tx: mpsc::Sender<Value>,
+    tx: mpsc::Sender<Call>,
     cache: Arc<HaCache>,
 }
 
 pub struct HaConnection {
-    rx: mpsc::Receiver<Value>,
+    rx: mpsc::Receiver<Call>,
     cache: Arc<HaCache>,
     ws_url: String,
     token: String,
@@ -114,9 +122,9 @@ pub fn push_service_data(msg: &PushMessage) -> Value {
     let interruption = match (&msg.kind, msg.level) {
         (PushKind::Test, _) => "passive",
         (_, Level::Low) => "passive",
-        (_, Level::High) => "time-sensitive",
+        (_, Level::Medium) => "time-sensitive",
         // Critical alerts sound through silent mode and Focus (D8).
-        (_, Level::Critical | Level::Emergency) => "critical",
+        (_, Level::High | Level::Emergency) => "critical",
     };
     push["interruption-level"] = json!(interruption);
     if interruption == "critical" {
@@ -138,26 +146,55 @@ pub fn push_service_data(msg: &PushMessage) -> Value {
 }
 
 impl HaNotifier {
-    async fn call(&self, domain: &str, service: &str, data: Value) -> Result<()> {
+    /// Calls a service. With `wait`, the result is Home Assistant's own
+    /// answer, so a notify service that doesn't exist is a failure
+    /// rather than "sent".
+    async fn call(&self, domain: &str, service: &str, data: Value, wait: bool) -> Result<()> {
         if !self.cache.connected.load(Ordering::SeqCst) {
             bail!("Home Assistant is not connected");
         }
+        let (reply, answer) = oneshot::channel();
+        let cmd = json!({
+            "type": "call_service",
+            "domain": domain,
+            "service": service,
+            "service_data": data,
+        });
         self.tx
-            .send(json!({
-                "type": "call_service",
-                "domain": domain,
-                "service": service,
-                "service_data": data,
-            }))
+            .send((cmd, wait.then_some(reply)))
             .await
-            .map_err(|_| anyhow!("Home Assistant connection task stopped"))
+            .map_err(|_| anyhow!("Home Assistant connection task stopped"))?;
+        if !wait {
+            return Ok(());
+        }
+        match tokio::time::timeout(CALL_TIMEOUT, answer).await {
+            Ok(Ok(result)) => result,
+            Ok(Err(_)) => bail!("Home Assistant disconnected before it answered"),
+            Err(_) => bail!(
+                "Home Assistant didn't answer within {} s",
+                CALL_TIMEOUT.as_secs()
+            ),
+        }
     }
+}
+
+/// What Home Assistant said about a call, in words for the alarm page.
+pub(super) fn call_result(v: &Value) -> Result<()> {
+    if v["success"] == json!(true) {
+        return Ok(());
+    }
+    let e = &v["error"];
+    let msg = e["message"]
+        .as_str()
+        .or_else(|| e["code"].as_str())
+        .unwrap_or("the call failed");
+    bail!("Home Assistant said: {msg}")
 }
 
 #[async_trait]
 impl Notifier for HaNotifier {
     async fn push(&self, msg: &PushMessage) -> Result<()> {
-        self.call("notify", &msg.notify_service, push_service_data(msg))
+        self.call("notify", &msg.notify_service, push_service_data(msg), true)
             .await
     }
 
@@ -166,6 +203,7 @@ impl Notifier for HaNotifier {
             "notify",
             notify_service,
             json!({ "message": "clear_notification", "data": { "tag": tag_for(alarm_id) } }),
+            false,
         )
         .await
     }

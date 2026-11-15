@@ -20,6 +20,8 @@ pub struct Ack {
     pub name: String,
     /// "2:26 AM" once they've acked.
     pub acked: Option<String>,
+    /// Why they haven't been told, if every notification to them failed.
+    pub untold: Option<String>,
 }
 
 /// One alarm as a row on the list and the header of its page.
@@ -31,7 +33,7 @@ pub struct Card {
     pub state: String,
     /// triggered | acknowledged | resolved | held, for styling.
     pub state_key: &'static str,
-    /// "Critical".
+    /// "High priority".
     pub level_word: &'static str,
     pub drill: bool,
     pub acked_count: usize,
@@ -52,6 +54,14 @@ pub struct Card {
     /// Everything else, for the More menu: (slug, label).
     pub more: Vec<(String, String)>,
     pub note: String,
+    /// The rule's description ("7.2 °C in the garage freezer"), if any.
+    pub description: String,
+    /// While it's triggered: who couldn't be told, for its page and its
+    /// row ("Nobody told"). Empty when everyone reached was told.
+    pub warning: String,
+    pub flag: String,
+    /// A delivery failed, so the page opens the delivery list.
+    pub failed: bool,
 }
 
 pub async fn names(engine: &Engine) -> Result<HashMap<String, String>> {
@@ -75,14 +85,16 @@ pub async fn card(engine: &Engine, a: &AlarmRow, me: &str) -> Result<Card> {
     ids.extend(acks.iter().map(|(p, _)| p.clone()));
     ids.sort();
     ids.dedup();
-    let people = ids
+    let told = super::told::told(&engine.db, a).await?;
+    let people: Vec<Ack> = ids
         .iter()
-        .map(|id| Ack {
-            name: name(id),
-            acked: acks
-                .iter()
-                .find(|(p, _)| p == id)
-                .map(|(_, at)| clock_time(*at)),
+        .map(|id| {
+            let acked = acks.iter().find(|(p, _)| p == id);
+            Ack {
+                name: name(id),
+                acked: acked.map(|(_, at)| clock_time(*at)),
+                untold: told.why_not(id).filter(|_| acked.is_none()),
+            }
         })
         .collect();
     let policy = engine.policy(&a.policy).await?;
@@ -116,6 +128,15 @@ pub async fn card(engine: &Engine, a: &AlarmRow, me: &str) -> Result<Card> {
         _ => String::new(),
     };
     let acked_count = acks.len();
+    let untold: Vec<String> = (people.iter())
+        .filter(|p| p.untold.is_some() && state_key == "triggered")
+        .map(|p| p.name.clone())
+        .collect();
+    let (warning, flag) = super::told::warning(&told, &untold);
+    let description = serde_json::from_str::<crate::grafana::Labels>(&a.annotations_json)
+        .ok()
+        .and_then(|ann| ann.get("description").cloned())
+        .unwrap_or_default();
     let allowed = engine.allowed_actions(a, me).await?;
     let more = allowed
         .iter()
@@ -146,6 +167,10 @@ pub async fn card(engine: &Engine, a: &AlarmRow, me: &str) -> Result<Card> {
         clear: allowed.contains(&ActionKind::AllClear),
         more,
         note: a.note.clone().unwrap_or_default(),
+        description,
+        warning,
+        flag,
+        failed: told.any_failed,
     })
 }
 

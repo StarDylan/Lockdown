@@ -100,18 +100,18 @@ async fn drill_then_ack_then_all_clear() {
         "POST",
         "/api/v1/drills",
         &token,
-        Some(json!({"level": "p1"})),
+        Some(json!({"level": "p-high"})),
     )
     .await;
     assert_eq!(code, StatusCode::CREATED);
     assert_eq!(a["drill"], true);
-    assert_eq!(a["level"]["code"], "P1");
+    assert_eq!(a["level"]["code"], "P-high");
     assert_eq!(a["state"], "triggered");
     let id = a["id"].as_i64().unwrap();
     assert_eq!(a["url"], format!("http://hub:8080/alarms/{id}"));
 
     let (_, status) = call(&app, "GET", "/api/v1/status", &token, None).await;
-    assert_eq!(status["level"], "P1");
+    assert_eq!(status["level"], "P-high");
     assert_eq!(status["alarms"][0]["id"], id);
 
     // Snoozing needs an ack first: the engine's rules, as a 409.
@@ -204,7 +204,7 @@ async fn bad_drills_and_targets() {
         "POST",
         "/api/v1/drills",
         &token,
-        Some(json!({"level": "p3", "policy": "nope"})),
+        Some(json!({"level": "p-low", "policy": "nope"})),
     )
     .await;
     assert_eq!(code, StatusCode::BAD_REQUEST);

@@ -8,7 +8,7 @@ use lockdown_protocol::{AlarmState, Level};
 
 const FREEZER: &[(&str, &str)] = &[
     ("alertname", "Freezer failing"),
-    ("severity", "p1"),
+    ("severity", "p-high"),
     ("policy", "critical"),
 ];
 
@@ -18,21 +18,21 @@ async fn personal_rules_run_once_each_then_stop() {
     w.rules(
         "dylan",
         &[
-            (Level::High, 0, "phone"),
-            (Level::High, 5, "phone"),
-            (Level::High, 15, "phone"),
+            (Level::Medium, 0, "phone"),
+            (Level::Medium, 5, "phone"),
+            (Level::Medium, 15, "phone"),
         ],
     )
     .await;
-    w.rules("sam", &[(Level::High, 0, "phone")]).await;
+    w.rules("sam", &[(Level::Medium, 0, "phone")]).await;
     let id = w
-        .fire(&[("alertname", "Fridge too warm"), ("severity", "p2")])
+        .fire(&[("alertname", "Fridge too warm"), ("severity", "p-medium")])
         .await;
     let p = w.ha.take();
     assert_eq!(who(&p), ["dylan", "sam"]);
     assert!(p
         .iter()
-        .all(|m| m.kind == PushKind::Alert && m.level == Level::High));
+        .all(|m| m.kind == PushKind::Alert && m.level == Level::Medium));
 
     w.advance(5 * MINUTE).await;
     let p = w.ha.take();
@@ -52,24 +52,26 @@ async fn rules_are_per_level() {
     let w = world().await;
     w.rules(
         "dylan",
-        &[(Level::Low, 0, "desktop"), (Level::Critical, 0, "phone")],
+        &[(Level::Low, 0, "desktop"), (Level::High, 0, "phone")],
     )
     .await;
     w.rules("sam", &[]).await;
     let id = w
-        .fire(&[("alertname", "NAS disk 80%"), ("severity", "p3")])
+        .fire(&[("alertname", "NAS disk 80%"), ("severity", "p-low")])
         .await;
-    // Dylan only wants P3 on his computer (none is linked); Sam wants nothing.
-    assert!(w.ha.take().is_empty());
+    // Dylan only wants P-low on his computer (none is linked); Sam wants
+    // nothing. That would tell nobody, so everyone's phone is tried
+    // (safety rule 5).
+    assert_eq!(who(&w.ha.take()), ["dylan", "sam"]);
     let d = db::deliveries(&w.engine.db, id).await.unwrap();
-    assert_eq!(d.len(), 1);
     assert_eq!(
         (d[0].channel.as_str(), d[0].outcome.as_str()),
         ("desktop", "failed")
     );
     assert!(w.events(id).await.contains(&"no_rules".to_string()));
 
-    w.fire(&[("alertname", "Leak"), ("severity", "p1")]).await;
+    w.fire(&[("alertname", "Leak"), ("severity", "p-high")])
+        .await;
     assert_eq!(who(&w.ha.take()), ["dylan"]);
 }
 
@@ -121,7 +123,7 @@ async fn backup_layers_and_missing_people() {
     let id = w
         .fire(&[
             ("alertname", "Medication"),
-            ("severity", "p2"),
+            ("severity", "p-medium"),
             ("policy", "with-backup"),
             ("person", "sam"),
             ("backup", "dylan"),
@@ -137,7 +139,7 @@ async fn backup_layers_and_missing_people() {
     // No person label: a layer that reaches nobody goes to everyone.
     w.fire(&[
         ("alertname", "Reminder"),
-        ("severity", "p2"),
+        ("severity", "p-medium"),
         ("policy", "personal"),
     ])
     .await;
@@ -156,13 +158,13 @@ async fn unknown_and_old_labels_still_work() {
         ])
         .await;
     let a = w.alarm(id).await;
-    assert_eq!((a.level(), a.policy.as_str()), (Level::High, "admin"));
+    assert_eq!((a.level(), a.policy.as_str()), (Level::Medium, "admin"));
     assert_eq!(who(&w.ha.take()), ["dylan"]);
     // A policy that doesn't exist falls back to Household.
     let id = w
         .fire(&[
             ("alertname", "Typo"),
-            ("severity", "p2"),
+            ("severity", "p-medium"),
             ("policy", "nope"),
         ])
         .await;

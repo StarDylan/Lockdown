@@ -50,25 +50,25 @@
   sets who hears it.</p>
   <div class="g-fields">
     <div class="g-field"><span>Folder</span><code>Home</code></div>
-    <div class="g-field"><span>Label</span><code>severity = p1</code></div>
+    <div class="g-field"><span>Label</span><code>severity = p-high</code></div>
     <div class="g-field"><span>Label</span><code>policy = household</code></div>
   </div>
   <div class="g-levels">
     <span>{% call m::badge(4) %} <code>e</code></span>
-    <span>{% call m::badge(3) %} <code>p1</code></span>
-    <span>{% call m::badge(2) %} <code>p2</code></span>
-    <span>{% call m::badge(1) %} <code>p3</code></span>
+    <span>{% call m::badge(3) %} <code>p-high</code></span>
+    <span>{% call m::badge(2) %} <code>p-medium</code></span>
+    <span>{% call m::badge(1) %} <code>p-low</code></span>
   </div>
   <p class="g-tip">Without a <code>severity</code> label, Lockdown never sees the alert.</p>
   <details class="g-more">
     <summary><span>Which level should I pick?</span></summary>
     <dl class="g-defs">
       <dt><code>e</code> · E Emergency</dt><dd>Someone could be in danger. CODE RED on every screen with sound, critical alerts on phones, lights solid red. It ignores quiet hours. "Smoke."</dd>
-      <dt><code>p1</code> · P1 Critical</dt><dd>Needs someone now, even at night. Sounds on silent and through Focus; a hazard popup on the computer. "Water leak."</dd>
-      <dt><code>p2</code> · P2 High priority</dt><dd>Needs someone soon. A time-sensitive push and a card on the computer. "Fridge above 6 °C."</dd>
-      <dt><code>p3</code> · P3 Low priority</dt><dd>Worth knowing, no rush. A quiet push and a small card. "NAS disk at 80%."</dd>
+      <dt><code>p-high</code> · P-high</dt><dd>Needs someone now, even at night. Sounds on silent and through Focus; a hazard popup on the computer. "Water leak."</dd>
+      <dt><code>p-medium</code> · P-medium</dt><dd>Needs someone soon. A time-sensitive push and a card on the computer. "Fridge above 6 °C."</dd>
+      <dt><code>p-low</code> · P-low</dt><dd>Worth knowing, no rush. A quiet push and a small card. "NAS disk at 80%."</dd>
     </dl>
-    <p class="g-tip">Would you want to be woken for it? Then use at least <code>p1</code>. Is someone in danger?
+    <p class="g-tip">Would you want to be woken for it? Then use at least <code>p-high</code>. Is someone in danger?
     Only then use <code>e</code>. How often each person is told is up to them, on <a href="/rules">My rules</a>.</p>
   </details>
   <details class="g-more">

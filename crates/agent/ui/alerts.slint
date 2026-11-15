@@ -1,4 +1,4 @@
-// The alerts: a toast (P3, P2) and the hazard popup (P1). The CODE RED
+// The alerts: a toast (P-low, P-medium) and the hazard popup (P-high). The CODE RED
 // takeover (E) is in takeover.slint. Each is its own window, created when
 // an alert arrives and destroyed when it's acked or resolved.
 import { Palette, Btn, Link, HazardTape, Field } from "parts.slint";
@@ -18,7 +18,7 @@ component DrillStamp inherits Rectangle {
     }
 }
 
-// A card in the corner for P3 and P2. It stays until this person
+// A card in the corner for P-low and P-medium. It stays until this person
 // acknowledges the alarm or it resolves: no close button, no timeout.
 export component Toast inherits Window {
     in property <string> heading;

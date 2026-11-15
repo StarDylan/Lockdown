@@ -4,6 +4,36 @@
 use super::people::{apply_state, import_people, on_action};
 use super::*;
 
+/// Something Home Assistant said that the engine has to hear about.
+enum Work {
+    /// Every state, on connect: import people, then read presence.
+    States(Vec<Value>),
+    /// One entity changed: (entity, state).
+    State(String, String),
+    /// A button on a push was pressed.
+    Action(Value),
+}
+
+impl Work {
+    async fn run(self, engine: &Engine) -> Result<()> {
+        match self {
+            Work::States(states) => {
+                if let Err(e) = import_people(engine, &states).await {
+                    tracing::warn!("importing people: {e:#}");
+                }
+                for s in &states {
+                    if let (Some(e), Some(st)) = (s["entity_id"].as_str(), s["state"].as_str()) {
+                        apply_state(engine, e, st).await?;
+                    }
+                }
+                Ok(())
+            }
+            Work::State(entity, state) => apply_state(engine, &entity, &state).await,
+            Work::Action(data) => on_action(engine, &data).await,
+        }
+    }
+}
+
 impl HaConnection {
     /// Keeps a connection open forever, reconnecting with growing gaps.
     pub async fn run(mut self, engine: Arc<Engine>) {
@@ -53,8 +83,25 @@ impl HaConnection {
         tracing::info!("connected to Home Assistant");
         self.cache.connected.store(true, Ordering::SeqCst);
 
+        // Engine work runs on its own task, in order, so this loop keeps
+        // reading: the engine may be waiting for a call's answer while it
+        // holds its lock, and presence and Ack buttons need that lock.
+        let (work, mut todo) = mpsc::unbounded_channel::<Work>();
+        {
+            let engine = engine.clone();
+            tokio::spawn(async move {
+                while let Some(w) = todo.recv().await {
+                    if let Err(e) = w.run(&engine).await {
+                        tracing::warn!("Home Assistant event: {e:#}");
+                    }
+                }
+            });
+        }
+
         let mut next_id: u64 = 1;
         let mut pending: HashMap<u64, &'static str> = HashMap::new();
+        // Calls someone is waiting on: Home Assistant's answer goes back.
+        let mut replies: HashMap<u64, oneshot::Sender<Result<()>>> = HashMap::new();
         let mut send =
             |v: Value, purpose: &'static str, pending: &mut HashMap<u64, &'static str>| {
                 let mut v = v;
@@ -82,8 +129,15 @@ impl HaConnection {
         loop {
             tokio::select! {
                 out = self.rx.recv() => {
-                    let Some(cmd) = out else { return Ok(()) };
-                    sink.send(send(cmd, "call", &mut pending)).await?;
+                    let Some((cmd, reply)) = out else { return Ok(()) };
+                    let msg = send(cmd, "call", &mut pending);
+                    if let Some(reply) = reply {
+                        // The id this call just took.
+                        if let Some(id) = pending.keys().max().copied() {
+                            replies.insert(id, reply);
+                        }
+                    }
+                    sink.send(msg).await?;
                 }
                 _ = ping.tick() => {
                     sink.send(send(json!({ "type": "ping" }), "ping", &mut pending)).await?;
@@ -100,6 +154,10 @@ impl HaConnection {
                         Some("result") => {
                             let id = v["id"].as_u64().unwrap_or(0);
                             let purpose = pending.remove(&id).unwrap_or("?");
+                            if let Some(reply) = replies.remove(&id) {
+                                let _ = reply.send(call_result(&v));
+                                continue;
+                            }
                             if v["success"] != json!(true) {
                                 tracing::warn!(purpose, "Home Assistant call failed: {}", v["error"]);
                                 continue;
@@ -116,14 +174,7 @@ impl HaConnection {
                                     for st in &states {
                                         self.cache.set(st);
                                     }
-                                    if let Err(e) = import_people(engine, &states).await {
-                                        tracing::warn!("importing people: {e:#}");
-                                    }
-                                    for s in &states {
-                                        if let (Some(e), Some(st)) = (s["entity_id"].as_str(), s["state"].as_str()) {
-                                            apply_state(engine, e, st).await?;
-                                        }
-                                    }
+                                    let _ = work.send(Work::States(states));
                                 }
                                 _ => {}
                             }
@@ -137,12 +188,10 @@ impl HaConnection {
                                     let new = &ev["data"]["new_state"];
                                     if new.is_null() { self.cache.remove(entity); } else { self.cache.set(new); }
                                     let state = new["state"].as_str().unwrap_or("unknown");
-                                    apply_state(engine, entity, state).await?;
+                                    let _ = work.send(Work::State(entity.to_string(), state.to_string()));
                                 }
                                 Some("mobile_app_notification_action") => {
-                                    if let Err(e) = on_action(engine, &ev["data"]).await {
-                                        tracing::warn!("notification action: {e:#}");
-                                    }
+                                    let _ = work.send(Work::Action(ev["data"].clone()));
                                 }
                                 _ => {}
                             }

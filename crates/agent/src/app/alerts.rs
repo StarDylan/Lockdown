@@ -1,4 +1,4 @@
-//! Toasts (P3 and P2), hazard popups (P1) and the CODE RED takeover (E)
+//! Toasts (P-low and P-medium), hazard popups (P-high) and the CODE RED takeover (E)
 //! on every monitor, with its sound. Each stays until this person
 //! acknowledges it or the alarm resolves.
 
@@ -85,7 +85,7 @@ impl Alerts {
         self.hidden.retain(|id| find(*id).is_some());
         let primary = mons.iter().find(|m| m.primary).unwrap_or(&mons[0]);
 
-        // Toasts: P3 and P2 alarms alerted here, until this person acks
+        // Toasts: P-low and P-medium alarms alerted here, until this person acks
         // or it resolves. There's no close button and no timeout.
         let want: Vec<&AgentAlarm> = alarms
             .iter()
@@ -109,10 +109,10 @@ impl Alerts {
         self.toasts
             .retain(|(id, _)| want.iter().take(shown).any(|a| a.id == *id));
 
-        // Popups: P1 alarms alerted here, until acked or resolved.
+        // Popups: P-high alarms alerted here, until acked or resolved.
         let want: Vec<&AgentAlarm> = alarms
             .iter()
-            .filter(|a| a.level == Level::Critical && alerted.contains(&a.id))
+            .filter(|a| a.level == Level::High && alerted.contains(&a.id))
             .filter(|a| view::alert_stays(Some(a)) && !self.hidden.contains(&a.id))
             .collect();
         self.popups

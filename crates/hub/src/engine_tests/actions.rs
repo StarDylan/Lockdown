@@ -13,7 +13,7 @@ async fn mark_as_triggered_starts_everyones_rules_again() {
     let id = w
         .fire(&[
             ("alertname", "Freezer failing"),
-            ("severity", "p1"),
+            ("severity", "p-high"),
             ("policy", "critical"),
         ])
         .await;
@@ -41,7 +41,7 @@ async fn snooze_returns_to_triggered() {
     let id = w
         .fire(&[
             ("alertname", "NAS disk"),
-            ("severity", "p3"),
+            ("severity", "p-low"),
             ("policy", "admin"),
         ])
         .await;
@@ -60,7 +60,9 @@ async fn snooze_returns_to_triggered() {
 #[tokio::test]
 async fn actions_check_the_state() {
     let w = world().await;
-    let id = w.fire(&[("alertname", "Fridge"), ("severity", "p2")]).await;
+    let id = w
+        .fire(&[("alertname", "Fridge"), ("severity", "p-medium")])
+        .await;
     assert!(w.act(id, Action::Unack).await.is_err());
     let until = w.clock.now_ms() + MINUTE;
     assert!(w.act(id, Action::Snooze { until }).await.is_err());
@@ -74,7 +76,9 @@ async fn actions_check_the_state() {
 #[tokio::test]
 async fn the_note_is_one_field_anyone_can_edit() {
     let w = world().await;
-    let id = w.fire(&[("alertname", "Fridge"), ("severity", "p2")]).await;
+    let id = w
+        .fire(&[("alertname", "Fridge"), ("severity", "p-medium")])
+        .await;
     let set = |n: &str| Action::SetNote { note: n.into() };
     w.act(id, set("  Checking it  ")).await.unwrap();
     assert_eq!(w.alarm(id).await.note.as_deref(), Some("Checking it"));
@@ -102,7 +106,7 @@ async fn the_note_is_one_field_anyone_can_edit() {
 #[tokio::test]
 async fn undo_all_clear_while_still_firing() {
     let w = world().await;
-    let labels = [("alertname", "Fridge"), ("severity", "p2")];
+    let labels = [("alertname", "Fridge"), ("severity", "p-medium")];
     let id = w.fire(&labels).await;
     w.act(
         id,
@@ -124,13 +128,13 @@ async fn undo_all_clear_while_still_firing() {
 #[tokio::test]
 async fn depends_stays_quiet_while_the_parent_is_active() {
     let w = world().await;
-    let power = [("alertname", "Power cut"), ("severity", "p1")];
+    let power = [("alertname", "Power cut"), ("severity", "p-high")];
     w.fire(&power).await;
     w.ha.take();
     let child = w
         .fire(&[
             ("alertname", "Fridge"),
-            ("severity", "p2"),
+            ("severity", "p-medium"),
             ("depends", "Power cut"),
         ])
         .await;

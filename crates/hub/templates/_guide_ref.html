@@ -1,13 +1,13 @@
 <section class="g-done">
   <p class="g-done-k">That's it.</p>
-  <p>After five minutes above −10 °C, everyone gets a P1 alert, the way their own rules say, until someone
+  <p>After five minutes above −10 °C, everyone gets a P-high alert, the way their own rules say, until someone
   acknowledges it. When the freezer cools down, the alarm clears itself.</p>
 </section>
 
 <details class="g-more">
   <summary><span>How a rule becomes an alarm</span></summary>
   <ol>
-    <li><b>The rule</b> (Grafana) decides what's wrong and how bad it is: E, P1, P2 or P3.</li>
+    <li><b>The rule</b> (Grafana) decides what's wrong and how bad it is: E, P-high, P-medium or P-low.</li>
     <li><b>The escalation policy</b> (the <a href="/escalation">Escalation</a> page) decides who: who hears first,
       and who hears next if nobody acknowledges in time.</li>
     <li><b>Each person's rules</b> (<a href="/rules">My rules</a>) decide how they're told for that level: their

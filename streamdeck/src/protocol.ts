@@ -2,7 +2,10 @@
 // and `DeckCommand` in `crates/protocol/src/deck.rs`; the shared fixture in
 // `fixtures/status.json` is checked by tests on both sides.
 
-/** `e` Emergency, `p1` Critical, `p2` High priority, `p3` Low priority (D55). */
+/**
+ * The levels as the agent sends them: `e` Emergency, `p1` P-high, `p2`
+ * P-medium, `p3` P-low. The wire keeps the names from before D63.
+ */
 export type LevelName = "e" | "p1" | "p2" | "p3";
 export type AlarmState = "triggered" | "acknowledged" | "resolved";
 

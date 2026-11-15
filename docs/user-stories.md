@@ -2,38 +2,38 @@
 
 Dylan is the admin. Sam is a made-up second household member with a Windows PC. Unless a story says otherwise, both use the default notification rules (`routing.md`). Every story should be possible to test end to end.
 
-## 1. The fridge door didn't close (P2, `policy=household`)
-Rule "Fridge too warm": above 6 °C for 10 min, `severity=p2`.
+## 1. The fridge door didn't close (P-medium, `policy=household`)
+Rule "Fridge too warm": above 6 °C for 10 min, `severity=p-medium`.
 - 6:42 PM The door is left slightly open.
 - 7:03 PM The rule fires. Everyone is reached. Following their rules, both iPhones get a time-sensitive push and both computers show a card in the corner, which stays. The lights don't change.
 - 7:05 PM Sam presses Ack on the PC's card and closes the door. Everyone's remaining notifications stop, including Dylan's 30-minute push. Dylan's card stays until Dylan acks too.
 - 7:21 PM The fridge is back to 4.8 °C, Grafana resolves it, the cards go, and its pushes disappear from the phones.
 
-## 2. Dylan is missing a meeting (P2, `policy=personal`, `person=dylan`)
+## 2. Dylan is missing a meeting (P-medium, `policy=personal`, `person=dylan`)
 Rule (proposed, see the roadmap's open questions): Dylan's calendar shows a meeting in progress, and Dylan's computer has been idle for 2 min (the agent's "in use" entity in HA). The mic isn't used (D48).
-- Dylan has set his P2 rules to "right away: show on my computers; after 2 min: push my phone".
+- Dylan has set his P-medium rules to "right away: show on my computers; after 2 min: push my phone".
 - 2:02 PM The rule fires. Only Dylan is reached: the card appears on the Mac. Sam isn't notified but can see it in the list.
 - 2:03 PM Dylan sits down and joins the call, the computer is in use again, the rule resolves before the phone push, and the alarm clears.
 
-## 3. The printer is out of paper (P3, `policy=household`)
-- Sam has set his P3 rules to "show on my computers" only; Dylan keeps the default (phone and computers).
+## 3. The printer is out of paper (P-low, `policy=household`)
+- Sam has set his P-low rules to "show on my computers" only; Dylan keeps the default (phone and computers).
 - 10:02 AM The rule fires. Dylan's Mac shows a card and his phone gets a quiet push; Sam's PC shows a card.
 - 10:40 AM Sam refills the tray and presses Ack on the card. The rule resolves soon after.
 
-## 4. The washer finishes (P3, `kind=event`)
+## 4. The washer finishes (P-low, `kind=event`)
 - 1:10 PM The rule fires. Both phones get a quiet push.
 - 5:52 PM Sam, home again, opens the push and acks. It's an event, so the ack ends it.
 
-## 5. The garage is open at night (P2, `policy=critical`)
+## 5. The garage is open at night (P-medium, `policy=critical`)
 - 10:15 PM The garage has been open since 10:00 PM. Layer 1 is the admins: Dylan's phone and computers.
 - 10:25 PM Nobody has acked, so layer 2 reaches everyone: Sam's rules start.
 - 10:27 PM Sam closes it from HA and the alarm resolves.
 
-## 6. Sam's medication, with Dylan as backup (P2, `policy=with-backup`, `person=sam`, `backup=dylan`)
+## 6. Sam's medication, with Dylan as backup (P-medium, `policy=with-backup`, `person=sam`, `backup=dylan`)
 - 9:00 AM Sam gets a push and a card. 9:30 AM Sam's own 30-minute push, and layer 2: Dylan is reached.
 - 9:34 AM Sam opens the pill box, the rule resolves, and it clears for both.
 
-## 7. The freezer is dying at 2 AM (P1, `policy=critical`)
+## 7. The freezer is dying at 2 AM (P-high, `policy=critical`)
 - 2:14 AM A critical alert on Dylan's iPhone sounds through Sleep focus. The hallway lights flash amber.
 - 2:19 AM Dylan's 5-minute rule pushes again; Dylan sleeps through it.
 - 2:24 AM Nobody has acked, so layer 2 reaches everyone: Sam's critical alert sounds.
@@ -55,13 +55,13 @@ Rule checked every 10 s with no pending period. No policy label is needed.
 
 ## 10. Adding a new alarm, then a drill
 - Dylan pairs a leak sensor in HA, and its data already flows to Grafana.
-- In Grafana: a new rule, "Leak under sink", with `severity=p1`. Nothing else to set up.
-- On the hub page: **Test alarm** at P1. Everyone's rules fire with a DRILL tag, and history records it as a drill.
+- In Grafana: a new rule, "Leak under sink", with `severity=p-high`. Nothing else to set up.
+- On the hub page: **Test alarm** at P-high. Everyone's rules fire with a DRILL tag, and history records it as a drill.
 - Later, a real leak while Dylan is at a café: the MacBook (on Tailscale) shows the popup at the same time as the iPhone.
 
 ## 11. End-of-day check with the Stream Deck
 - 6:30 PM The status key is amber with "2": the freezer (Sam acked it, still firing) and the backup.
-- A P1 fires: the key flashes red, **ACK NEEDED**. Dylan presses it, the alarm's sheet opens on the Mac, and he presses Ack.
+- A P-high fires: the key flashes red, **ACK NEEDED**. Dylan presses it, the alarm's sheet opens on the Mac, and he presses Ack.
 - 7:10 PM Everything resolves and the key turns green, **ALL CLEAR**.
 
 ## 12. The alarm system itself breaks
@@ -69,19 +69,30 @@ Rule checked every 10 s with no pending period. No policy label is needed.
 - 4:02 AM Grafana's "Hub heartbeat missing" rule emails Dylan through the existing email contact point.
 - 7:40 AM Dylan frees space, the hub starts, reconciles active alerts from Grafana, and the agents reconnect.
 
+## 13. The fern needs water, set up without Grafana (P-low, from Home Assistant)
+- Sam imports the *Lockdown alarm from a number* blueprint and makes an automation: the fern's soil moisture, below 20, for 5 minutes, called "The fern needs water", P-low.
+- Thursday 4:10 PM The moisture has been at 18% for five minutes. Home Assistant tells the hub over MQTT; both phones get a quiet push, "Fern soil moisture is 18 %".
+- 4:30 PM Dylan acks from the card on the Mac. 6:05 PM Sam waters it, the reading goes to 46%, and the alarm ends by itself.
+
+## 14. Home Assistant restarts during a leak (P-high, safety rule 5)
+- 9:02 PM Home Assistant is restarting for an update when "Leak under sink" fires. Every push fails: "Home Assistant is not connected". The alarm's row on the hub page says **Nobody told**, and Dylan's 5- and 15-minute rules are still to come.
+- 9:03 PM Home Assistant is back. 9:07 PM Dylan's 5-minute push goes through and the flag clears.
+- Had it stayed down past 9:17 PM, when his last rule failed too, the hub would have tried everyone's phone and computers every minute until one got through.
+
 ## Scenario catalog
 | Alarm | Policy | Level | Data |
 |---|---|---|---|
 | Smoke or CO detected | household | E | HA smoke/CO sensors |
 | Door opened while everyone is away | household | E | Door sensors + home/away |
-| Power cut | household | P1 | UPS. Fridge, freezer and NAS alarms `depends` on it |
-| Water leak | household | P1 | Leak sensors |
-| Freezer above −12 °C | critical | P1 | Temperature |
-| Fridge above 6 °C | household | P2 | Temperature |
-| Garage door open after 10:00 PM | critical | P2 | Garage door + time |
-| Front door unlocked and nobody home | household | P2 | Lock + home/away |
-| Missed meeting | personal | P2 | Calendar + computer in use (proposed) |
-| Medication not taken by 9:00 AM | with-backup | P2 | Pill box contact sensor |
-| NAS disk failing, backup failed | admin | P3 | Server metrics |
-| Washer finished | household | P3 | Smart plug power (`kind=event`) |
-| Printer out of paper | household | P3 | Printer status |
+| Power cut | household | P-high | UPS. Fridge, freezer and NAS alarms `depends` on it |
+| Water leak | household | P-high | Leak sensors |
+| Freezer above −12 °C | critical | P-high | Temperature |
+| Fridge above 6 °C | household | P-medium | Temperature |
+| Garage door open after 10:00 PM | critical | P-medium | Garage door + time |
+| Front door unlocked and nobody home | household | P-medium | Lock + home/away |
+| Missed meeting | personal | P-medium | Calendar + computer in use (proposed) |
+| Medication not taken by 9:00 AM | with-backup | P-medium | Pill box contact sensor |
+| NAS disk failing, backup failed | admin | P-low | Server metrics |
+| Washer finished | household | P-low | Smart plug power (`kind=event`) |
+| Printer out of paper | household | P-low | Printer status |
+| Plant needs water | household | P-low | Soil moisture, from the Home Assistant blueprint (D62) |

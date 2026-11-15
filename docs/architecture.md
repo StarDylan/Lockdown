@@ -6,7 +6,7 @@
 |---|---|---|---|
 | **Grafana** (existing) | — | Docker host | Alert rules, levels (`severity` label), quiet hours (mute timings on the Lockdown policy), silences |
 | **lockdown-hub** | Rust (axum, tokio, sqlx/SQLite, rumqttc) | Docker host, same network as Grafana, HA and Mosquitto | Alarm state machine, escalation policies and personal notification rules, deliveries, acks and actions, history, hub web page, people and devices |
-| **Mosquitto** (existing) | — | Docker host, internal network only | HA discovery entities, retained alarm state for light automations, hub last-will |
+| **Mosquitto** (existing) | — | Docker host, internal network only | HA discovery entities, retained alarm state for light automations, hub last-will, alarms raised by HA automations (D62) |
 | **Home Assistant** (existing) | — | Docker host | Inputs: sensor data (to Grafana), people's home/away, iOS Focus, calendars. Outputs: iPhone pushes (Companion app), lights |
 | **Desktop agent** | Native Rust (tray-icon/muda, Slint) | Dylan's Mac, the household's Windows PC | Alerts, tray list, action sheets, presence reports, local socket for the Stream Deck |
 | **Stream Deck plugin** | TypeScript (Elgato SDK) | Any computer with a Stream Deck | One status key (D56). Talks only to the local agent |
@@ -35,9 +35,9 @@
 ### The life of one alarm
 1. A Grafana rule fires. Urgent rules use a 10 s evaluation interval and no pending period.
 2. Grafana's Lockdown policy matches the `severity` label and sends the webhook to the hub's one contact point.
-   Alarms can also come from people's scripts through the hub's API (`POST /api/v1/alarms`, D61); from here on they're handled the same way.
+   Alarms can also come from a Home Assistant automation over MQTT (`lockdown/alarms/raise`, D62) and from people's scripts through the hub's API (`POST /api/v1/alarms`, D61); from here on they're handled the same way.
 3. The hub records the alarm (keyed by its labels, P16), works out its level, and reaches layer 1 of its escalation policy (the `policy` label, D55).
-4. Each person reached starts their own notification rules for that level: pushes go through HA (critical alerts for E and P1, with an Ack button), desktop alerts over the agent WebSocket. Lights react to the retained `lockdown/state` on MQTT.
+4. Each person reached starts their own notification rules for that level: pushes go through HA (critical alerts for E and P-high, with an Ack button), desktop alerts over the agent WebSocket. The hub waits for HA's answer to each push; if nobody could be told, it tries everyone (safety rule 5). Lights react to the retained `lockdown/state` on MQTT.
 5. The hub runs everyone's later rules and the policy's later layers from its own timers. The first ack stops them all.
 6. The alarm ends when Grafana (or the script, for an API alarm) sends `resolved` or someone presses **All clear**. All clear also creates a Grafana silence until the source recovers. Screens clear, the lights go back to how they were, and its alerts are removed from the phones of the people who were notified, without a new push (D53).
 
@@ -67,7 +67,8 @@ Each kind of setting is edited in exactly one place.
 - **Scope in the policy tree**: only alerts with a Lockdown `severity` match the Lockdown policy, so Dylan's other alert rules are untouched.
 
 ## Home Assistant integration details
-- Through the **WebSocket API**: subscribe to `person.*` states (home/away), the iOS Companion Focus sensor (awake), and calendar entities. Work meetings come from a **Google Calendar through HA's Google Calendar integration** (D42); each person can have one calendar entity, which is `on` during an event. People are imported from HA's persons on first connect (P17). Call `notify.mobile_app_<device>` with `push.interruption-level: critical` (or `sound: {critical: 1, volume: 1.0}`) for E and P1, and with the actions **Ack** and **Open** (D57: no "Ack with note"). Listen for `mobile_app_notification_action` events.
-- Through **MQTT discovery**: `sensor.lockdown_level` (highest active level: 4 E, 3 P1, 2 P2, 1 P3, 0 none), `sensor.lockdown_active_count`, `binary_sensor.lockdown_hub` (from the last-will), `switch.lockdown_drill_mode`.
-- **Lights**: HA automations that Dylan edits in the GUI react to `sensor.lockdown_level`, e.g. P1 flashes amber and E sets everything solid red. Lights go back to their previous scene when resolved. The repo ships example automations and blueprints.
+- Through the **WebSocket API**: subscribe to `person.*` states (home/away), the iOS Companion Focus sensor (awake), and calendar entities. Work meetings come from a **Google Calendar through HA's Google Calendar integration** (D42); each person can have one calendar entity, which is `on` during an event. People are imported from HA's persons on first connect (P17). Call `notify.mobile_app_<device>` with `push.interruption-level: critical` (or `sound: {critical: 1, volume: 1.0}`) for E and P-high, and with the actions **Ack** and **Open** (D57: no "Ack with note"). Listen for `mobile_app_notification_action` events.
+- Through **MQTT discovery**: `sensor.lockdown_level` (highest active level: 4 E, 3 P-high, 2 P-medium, 1 P-low, 0 none), `sensor.lockdown_active_count`, `binary_sensor.lockdown_hub` (from the last-will), `switch.lockdown_drill_mode`.
+- **Alarms from HA** (D62): the *Lockdown alarm from a state* and *from a number* blueprints make automations that publish to `lockdown/alarms/raise` and `lockdown/alarms/resolve`. The payload is the API's JSON. The hub keeps a persistent MQTT session, so an alarm published while it restarts is delivered when it's back.
+- **Lights**: HA automations that Dylan edits in the GUI react to `sensor.lockdown_level`, e.g. P-high flashes amber and E sets everything solid red. Lights go back to their previous scene when resolved. The repo ships example automations and blueprints.
 - **Hub offline**: an example HA automation on `binary_sensor.lockdown_hub` → off pushes straight to the admin's iPhone (P13).

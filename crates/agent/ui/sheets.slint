@@ -139,15 +139,15 @@ export component SettingsWindow inherits Window {
             letter-spacing: 1.5px;
         }
         Toggle {
-            text: "Card in the corner for P3 Low priority";
+            text: "Card in the corner for P-low";
             checked <=> root.toast-p3;
         }
         Toggle {
-            text: "Card in the corner for P2 High priority";
+            text: "Card in the corner for P-medium";
             checked <=> root.toast-p2;
         }
         Toggle {
-            text: "Amber frame and bar after acking P1 Critical";
+            text: "Amber frame and bar after acking P-high";
             checked <=> root.frame-p1;
         }
         Toggle {
@@ -155,7 +155,7 @@ export component SettingsWindow inherits Window {
             checked <=> root.start-at-sign-in;
         }
         Text {
-            text: "P1 always pops up and E is always CODE RED. Cards stay until you acknowledge them.";
+            text: "P-high always pops up and E is always CODE RED. Cards stay until you acknowledge them.";
             color: Palette.muted;
             font-size: 12px;
             wrap: word-wrap;

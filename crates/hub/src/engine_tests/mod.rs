@@ -16,6 +16,8 @@ use std::sync::{Arc, Mutex};
 pub(super) struct FakeHa {
     pub(super) pushes: Mutex<Vec<PushMessage>>,
     pub(super) cleared: Mutex<Vec<(String, i64)>>,
+    /// Home Assistant is unreachable: every push fails.
+    pub(super) down: std::sync::atomic::AtomicBool,
 }
 
 impl FakeHa {
@@ -27,6 +29,9 @@ impl FakeHa {
 #[async_trait]
 impl Notifier for FakeHa {
     async fn push(&self, msg: &PushMessage) -> Result<()> {
+        if self.down.load(std::sync::atomic::Ordering::SeqCst) {
+            anyhow::bail!("Home Assistant is not connected");
+        }
         self.pushes.lock().unwrap().push(msg.clone());
         Ok(())
     }
@@ -222,6 +227,7 @@ impl FakeClock {
 mod actions;
 mod agents;
 mod api_alarms;
+mod mqtt_alarms;
 mod reconcile;
 mod rules;
 mod safety;

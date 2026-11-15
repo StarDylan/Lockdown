@@ -9,14 +9,14 @@ use lockdown_protocol::{AlarmState, Level};
 #[tokio::test]
 async fn story_1_fridge_door() {
     let w = world().await;
-    let fridge = [("alertname", "Fridge too warm"), ("severity", "p2")];
+    let fridge = [("alertname", "Fridge too warm"), ("severity", "p-medium")];
     let id = w.fire(&fridge).await;
     let p = w.ha.take();
     assert_eq!(who(&p), ["dylan", "sam"]);
     assert!(p
         .iter()
-        .all(|m| m.level == Level::High && m.kind == PushKind::Alert));
-    assert!(p[0].title.starts_with("P2 · "), "{}", p[0].title);
+        .all(|m| m.level == Level::Medium && m.kind == PushKind::Alert));
+    assert!(p[0].title.starts_with("P-medium · "), "{}", p[0].title);
 
     // Grafana repeats its webhook: no duplicate deliveries.
     assert_eq!(w.fire(&fridge).await, id);
@@ -60,13 +60,13 @@ async fn story_7_freezer_at_2_am() {
     let w = world().await;
     let freezer = [
         ("alertname", "Freezer failing"),
-        ("severity", "p1"),
+        ("severity", "p-high"),
         ("policy", "critical"),
     ];
     let id = w.fire(&freezer).await;
     let p = w.ha.take();
     assert_eq!(who(&p), ["dylan"], "layer 1 is the admins");
-    assert_eq!(p[0].level, Level::Critical);
+    assert_eq!(p[0].level, Level::High);
 
     // 2:19 AM Dylan's own rule pushes him again while he sleeps.
     w.advance(5 * MINUTE).await;
@@ -176,7 +176,7 @@ async fn story_4_washer_ends_on_ack() {
     let w = world().await;
     let washer = [
         ("alertname", "Washer finished"),
-        ("severity", "p3"),
+        ("severity", "p-low"),
         ("kind", "event"),
     ];
     let id = w.fire(&washer).await;
@@ -199,11 +199,11 @@ async fn later_pushes_say_how_long_its_been() {
     let w = world().await;
     w.rules(
         "dylan",
-        &[(Level::High, 0, "phone"), (Level::High, 90, "phone")],
+        &[(Level::Medium, 0, "phone"), (Level::Medium, 90, "phone")],
     )
     .await;
     w.rules("sam", &[]).await;
-    w.fire(&[("alertname", "Garage open"), ("severity", "p2")])
+    w.fire(&[("alertname", "Garage open"), ("severity", "p-medium")])
         .await;
     w.ha.take();
     w.advance(90 * MINUTE).await;

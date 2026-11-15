@@ -21,7 +21,7 @@ export function active(s: Status): AgentAlarm[] {
 	return s.alarms.filter((a) => a.state !== "resolved" && !a.held);
 }
 
-/** E or P1, triggered, and not yet acknowledged by this person. */
+/** E or P-high, triggered, and not yet acknowledged by this person. */
 export function needsMe(a: AgentAlarm): boolean {
 	return level(a) >= 3 && a.state === "triggered" && !a.acked_by_me && !a.held;
 }
@@ -29,7 +29,7 @@ export function needsMe(a: AgentAlarm): boolean {
 /**
  * The status key: grey when the agent isn't running or the hub can't be
  * reached, a green check when all is clear, flashing red while an E or
- * P1 alarm waits for this person, amber for anything else active.
+ * P-high alarm waits for this person, amber for anything else active.
  */
 export function statusView(s: Status | null): StatusView {
 	if (!s) {

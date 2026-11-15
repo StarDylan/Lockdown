@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block content %}
+<article class="guide">
+<nav class="g-tabs" aria-label="Guides">
+  <a href="/guide">Grafana alerts</a>
+  <a href="/guide/home-assistant" aria-current="page">Home Assistant</a>
+  <a href="/guide/api">API</a>
+</nav>
+<header class="g-head">
+  <h1>Make an alarm in Home Assistant</h1>
+  <p class="g-lead">Five steps, all in Home Assistant's own pages. Nothing to type but a name.</p>
+  <p class="g-open">Start at <span class="g-path">Settings › Automations &amp; scenes › <b>Blueprints</b></span></p>
+</header>
+
+<ol class="g-steps">
+<li class="g-step" id="step-1">
+  <h2>Add the blueprint</h2>
+  <p class="g-why">A blueprint is a ready-made automation with a form. You add each one once.</p>
+  <p>Press <b>Import blueprint</b> and paste the link for the kind of thing you want to watch:</p>
+  <div class="g-fields">
+    <div class="g-field wide"><span>On or off, open or closed, any state</span><code>{{ repo }}/alarm-from-state.yaml</code></div>
+    <div class="g-field wide"><span>A number: temperature, moisture, battery</span><code>{{ repo }}/alarm-from-number.yaml</code></div>
+  </div>
+  <p class="g-tip">A leak sensor, a door or a washer is a state. A plant's soil moisture or the fridge's
+  temperature is a number.</p>
+</li>
+
+<li class="g-step" id="step-2">
+  <h2>Say what to watch</h2>
+  <p class="g-why">Press <b>Create automation</b> on the blueprint. Pick the thing, and the point where it
+  becomes a problem.</p>
+  <div class="g-fields">
+    <div class="g-field"><span>What to watch</span><code>Fern soil moisture</code></div>
+    <div class="g-field"><span>It's a problem when the number is</span><code>Below the limit</code></div>
+    <div class="g-field"><span>The limit</span><code>20</code></div>
+    <div class="g-field"><span>For how long</span><code>0:05:00</code></div>
+  </div>
+  <p class="g-tip">"For how long" keeps a blip from setting it off: the fridge door open for a minute, a
+  sensor that hiccups.</p>
+  <details class="g-more">
+    <summary><span>For a state instead of a number</span></summary>
+    <p>You type the state that's a problem, the way Home Assistant spells it: <code>on</code>, <code>open</code>,
+    <code>unlocked</code>, <code>not_home</code>. <b>Developer tools › States</b> shows what the thing says right
+    now.</p>
+  </details>
+  <details class="g-more">
+    <summary><span>If the sensor drops off</span></summary>
+    <p>A sensor that goes <code>unavailable</code> says nothing either way, so an alarm that's going stays, and
+    no new one starts. It ends when the sensor comes back with a good reading.</p>
+  </details>
+</li>
+
+<li class="g-step" id="step-3">
+  <h2>Name it, and say how urgent</h2>
+  <p class="g-why">The name is what people see on their phones. The level decides how loudly they're told.</p>
+  <div class="g-fields">
+    <div class="g-field"><span>What the alarm is called</span><code>The fern needs water</code></div>
+    <div class="g-field"><span>Level</span><code>P-low</code></div>
+  </div>
+  <div class="g-levels">
+    <span>{% call m::badge(4) %}</span>
+    <span>{% call m::badge(3) %}</span>
+    <span>{% call m::badge(2) %}</span>
+    <span>{% call m::badge(1) %}</span>
+  </div>
+  <details class="g-more">
+    <summary><span>Which level should I pick?</span></summary>
+    <dl class="g-defs">
+      <dt>E Emergency</dt><dd>Someone could be in danger. CODE RED on every screen with sound, critical alerts on phones, lights solid red. "Smoke."</dd>
+      <dt>P-high</dt><dd>Needs someone now, even at night. Sounds on silent and through Focus; a hazard popup on the computer. "Water leak."</dd>
+      <dt>P-medium</dt><dd>Needs someone soon. A time-sensitive push and a card on the computer. "Fridge above 6 °C."</dd>
+      <dt>P-low</dt><dd>Worth knowing, no rush. A quiet push and a small card. "The fern needs water."</dd>
+    </dl>
+    <p class="g-tip">Would you want to be woken for it? Then use at least P-high. Is someone in danger? Only
+    then use Emergency.</p>
+  </details>
+</li>
+
+<li class="g-step" id="step-4">
+  <h2>Choose who hears</h2>
+  <p class="g-why">Leave <b>Escalation policy</b> as <code>household</code> to tell everyone, or type another
+  policy's label.</p>
+  <table>
+    <tbody>
+    {% for r in routes %}<tr><td><code>{{ r.name }}</code></td><td>{{ r.steps }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">See or change them on the <a href="/escalation">Escalation</a> page. How each person is
+  told is up to them, on <a href="/rules">My rules</a>.</p>
+  <details class="g-more">
+    <summary><span>An alarm for one person</span></summary>
+    <p>Use the <code>personal</code> policy and put the person's ID in <b>Whose alarm it is</b>:
+    {% for (id, name) in people %}<code>{{ id }}</code> ({{ name }}){% if !loop.last %}, {% endif %}{% endfor %}{% if people.is_empty() %}<span class="muted">add people on the People page first</span>{% endif %}.</p>
+  </details>
+</li>
+
+<li class="g-step" id="step-5">
+  <h2>Save and try it</h2>
+  <p class="g-why">Press <b>Save</b>. When the thing has been a problem for long enough, the alarm shows up on
+  <a href="/">Alarms</a> within seconds, and ends by itself when it's back to normal.</p>
+  <p class="g-tip">To test the pushes and lights without waiting, start a drill from
+  <a href="/settings">Settings › Test alarm</a> with the same level and policy.</p>
+  <details class="g-more">
+    <summary><span>It didn't show up</span></summary>
+    <ul>
+      <li><b>Check the hub is on MQTT.</b> <a href="/settings">Settings</a> shows whether MQTT is connected. Home
+        Assistant's MQTT integration has to use the same broker.</li>
+      <li><b>Check the automation ran.</b> In Home Assistant, open the automation and press <b>Traces</b>.</li>
+      <li><b>See what the hub refused.</b> In Home Assistant's MQTT settings, listen to
+        <code>lockdown/alarms/error</code>, then make it happen again.</li>
+      <li><b>Someone pressed All clear.</b> The alarm stays resolved until the thing has gone back to normal
+        once.</li>
+    </ul>
+  </details>
+</li>
+</ol>
+
+<section class="g-done">
+  <p class="g-done-k">That's it.</p>
+  <p>After five minutes below 20%, everyone gets a P-low alarm, the way their own rules say. Water the fern and
+  the alarm clears itself.</p>
+</section>
+
+<details class="g-more">
+  <summary><span>From your own automation</span></summary>
+  <p>The blueprints only publish to MQTT, and any automation can do the same with the <b>MQTT: Publish</b>
+  action. To raise an alarm, publish to <code>lockdown/alarms/raise</code>:</p>
+  <pre class="g-code">{"title": "The fern needs water", "level": "p-low",
+ "key": "fern", "resolved": false}</pre>
+  <p>And when it's over, to <code>lockdown/alarms/resolve</code>:</p>
+  <pre class="g-code">{"title": "The fern needs water", "key": "fern", "resolved": true}</pre>
+  <p>The fields are the same as the <a href="/guide/api#step-6">API's</a>: <code>policy</code>, <code>person</code>,
+  <code>backup</code>, <code>description</code>, <code>kind</code> and <code>depends</code> are optional. The same
+  title and key while it's going is the same alarm, so publishing again is harmless. Keep the
+  <code>resolved</code> field in: it stops Home Assistant from rewriting the text into something the hub can't
+  read.</p>
+  <p>Nobody reads an answer over MQTT, so the hub never drops an alarm for a typo: an unknown level becomes
+  P-medium, an unknown policy becomes Household, and the alarm's timeline says so.</p>
+</details>
+<details class="g-more">
+  <summary><span>When to use Grafana instead</span></summary>
+  <p>For things Home Assistant doesn't know about (servers, disks, backups), and for rules that need history:
+  an average over an hour, a value that hasn't changed all day, quiet hours. The
+  <a href="/guide">Grafana guide</a> covers those.</p>
+</details>
+</article>
+{% endblock %}

@@ -45,7 +45,7 @@ pnpm run pack
 |---|---|
 | All clear | Green check, **ALL CLEAR** |
 | Alarms active, none waiting on you | Amber ring with the number of active alarms, **ACTIVE** |
-| An **E** or **P1** alarm is waiting for your ack | **Flashing red** with the number, **ACK NEEDED** |
+| An **E** or **P-high** alarm is waiting for your ack | **Flashing red** with the number, **ACK NEEDED** |
 | Agent not running | Grey dashed ring, **AGENT OFF** |
 | Agent can't reach the hub | Grey dashed ring, **HUB OFFLINE** |
 

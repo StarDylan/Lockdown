@@ -1,5 +1,5 @@
 //! After an ack, until the alarm resolves: a frame around every monitor
-//! that ignores clicks, and a slim top bar (D31; amber for P1, P10).
+//! that ignores clicks, and a slim top bar (D31; amber for P-high, P10).
 //! On Windows the bar is an AppBar; on macOS it floats under the menu bar
 //! and can collapse to a small pill.
 
