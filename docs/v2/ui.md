@@ -1,0 +1,33 @@
+# Web UI (v2)
+
+The UI is **light mode only** and its layout follows PagerDuty's (V1). It's server-rendered with askama, htmx and SSE, in one binary with no JavaScript build step (V11). The look is set by the mockup in `mockup/`, and `crates/hub/static/app.css` grows from `mockup/style.css`.
+
+## Rules for every page
+- A white top nav: the logo, then **Incidents · Services · Escalation Policies · People · Integrations · Maintenance**, then search and the signed-in person's avatar.
+- One brand colour (teal `#0e7c66`) for primary buttons and the active nav tab. Links are blue. Status badges are red (triggered), amber (acknowledged), green (resolved) and purple (drill). Priority chips are P1 dark red, P2 orange, P3 amber, P4 blue, P5 grey. Urgency is ▲ High in red, or ▼ Low in grey.
+- Times are 12-hour: "Dec 10, 9:41 PM" with "14 min ago" under it.
+- Lists update live over SSE, without moving what the person has ticked or scrolled to.
+- Every action works without JavaScript too (plain forms), and htmx makes it in-page.
+- Pages work on a phone. Tables collapse to cards under 720 px, because pushes open incident pages on iPhones.
+- Admin-only controls are hidden from members, and the server checks them too.
+
+## Pages
+
+| Route | Page | Phase |
+|---|---|---|
+| `/` | Redirects to `/incidents` | 1 |
+| `/incidents` | Summary tiles; filters (assigned to me / all; open, triggered, acknowledged, resolved, any; urgency; service; time); chips for active filters; table with checkboxes and bulk actions; paging (50 a page) | 1 (assigned to me, reassign, snooze and merge in 2) |
+| `/incidents/{n}` | Header with badges and actions; alerts table; timeline with an add-note box; details, "who's been told" and source-data panels | 1 (who's been told in 2) |
+| `/incidents/{n}/{action}` | A small confirm sheet with a note box, for people without JavaScript or for bulk actions; htmx shows it as a modal | 1 |
+| `/services` | Table: name, status (triggered or OK), open incidents, policy, integrations | 1 |
+| `/services/new`, `/services/{id}/settings` | Name, description, default urgency, grouping window (and in phase 2, policy, severity mapping, trigger delay, ack timeout, auto-resolve) | 1 |
+| `/services/{id}` | Tabs: **Activity** (recent incidents and suppressed alerts), **Integrations** (keys, plus copy-paste examples for curl, HA and Grafana, with the URL and key filled in), **Settings** | 1 |
+| `/services/{id}/integrations/new` | Pick a kind (Lockdown API, Grafana, Events v2, Home Assistant); the key is shown once, with its setup steps | 1 |
+| `/escalation-policies`, `/escalation-policies/{id}` | Layers editor: targets, delay, repeat; warnings | 2 |
+| `/people`, `/people/{id}` | Rules by urgency, contact methods, "right now" presence, policies they're on; tabs for Presence and Incidents | 2 |
+| `/integrations` | Every integration across services, plus the Home Assistant connection | 1 (HA connection in 3) |
+| `/maintenance` | Current and planned windows | 2 |
+| `/sign-in`, `/auth/callback`, `/sign-out` | OIDC (D46) | 1 |
+
+## Live updates
+`GET /events` is an SSE stream of `changed` events carrying the incident number. Pages re-fetch the parts they show (`/incidents?partial=table`, `/incidents/{n}?partial=timeline`, and so on) with htmx. A badge in the nav counts the triggered incidents everywhere, and the tab title shows "(3) Incidents · Lockdown".

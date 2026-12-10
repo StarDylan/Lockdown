@@ -37,3 +37,21 @@ v2 is a **rewrite** on the `lockdown-v2` branch, not a change to v1. v1's log (`
 | V11 | **The web UI stays server-rendered (Rust templates + htmx + SSE)** in one binary with no JS build step, restyled after PagerDuty. | Owner |
 | V12 | **The UI mockup comes first** (`mockup/`), to settle the look before the spec and the hub are written. | Owner |
 | V13 | The HA integration is Python because Home Assistant requires it, in the same way the Stream Deck plugin is TypeScript. | Proposed |
+
+## Proposed while writing the spec
+
+Dylan said the mockup "looks good" without answering the four follow-up questions, so the mockup's answers are used and recorded here as Proposed.
+
+| # | Proposal | Why |
+|---|---|---|
+| V14 | **Assignees accumulate.** When escalation reaches a later layer, its people are added and earlier assignees stay assigned. The first ack stops everything, and whoever acked becomes the only assignee. | As mocked (Dylan and Sam both assigned). In a household, the first person told is still the best one to act |
+| V15 | **Drills stay.** Start them from the Incidents page; they're labelled DRILL everywhere. | As mocked. Testing the setup end to end matters more once the safety rules are gone (V8) |
+| V16 | **Integration keys go in the `Authorization` header or at the end of the URL.** | The friendliest option for tools that can only call a URL |
+| V17 | **Keep `/healthz` and a small `/metrics`; drop v1's Grafana dashboard** of Lockdown's own health. | The Incidents page is the dashboard now |
+| V18 | **The v2 hub replaces `crates/hub` in place**, with the same crate name, Dockerfile path and CI. v1 stays on `main`. | CI and deployment keep working without changes |
+| V19 | **The HA integration connects to the hub** over a WebSocket, set up in HA's UI with a connection token from the hub page. No HA token goes in compose. | Everything stays in a GUI, and it removes a secret |
+| V20 | **Integration keys are stored hashed** (SHA-256) and shown in full only when created or rotated. | The keys are bearer secrets |
+| V21 | **Alerts during a maintenance window are recorded as suppressed** and open no incident. | PagerDuty drops them; keeping them answers "did anything happen while I was working on it?" |
+| V22 | **Timers are rows in SQLite** (`jobs`), so a restart loses none. | v1 rebuilt its timers from state, which was harder to test |
+| V23 | **The first sign-in creates the person.** There's no linking step. | v1's linking page existed only because people were made before they signed in |
+| V24 | **The trigger API answers with plain-language errors** and accepts common alternative field names (`summary`, `message`, `dedup_key`, `ack`). | "Way more friendly" (V1) |

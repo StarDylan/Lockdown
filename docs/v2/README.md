@@ -2,7 +2,21 @@
 
 A rewrite of Lockdown as its own PagerDuty-style incident system: services, integrations with a friendly trigger API (and a PagerDuty Events v2-compatible endpoint), escalation policies, incidents, and each person's notification rules. Grafana and Home Assistant are just sources and contact methods. The UI is light mode only and follows PagerDuty's layout. Read [`decisions.md`](decisions.md) first.
 
-Status: **mockup stage (V12).** Open the pages in `mockup/` in a browser:
+Status: **spec written; phase 1 in progress** ([`roadmap.md`](roadmap.md)).
+
+| Doc | What's in it |
+|---|---|
+| [`decisions.md`](decisions.md) | Every v2 decision (V1 onwards). **Read first** |
+| [`architecture.md`](architecture.md) | Components, data flow, who owns what, network, environment, hub layout |
+| [`model.md`](model.md) | Services, integrations, alerts, incidents; urgency and priority; dedup and grouping; states and actions; drills |
+| [`api.md`](api.md) | The trigger API, the Events v2-compatible endpoint, and Grafana setup |
+| [`notifications.md`](notifications.md) | Escalation policies, contact methods, notification rules, presence, timers, maintenance windows |
+| [`homeassistant.md`](homeassistant.md) | The HACS integration: setup, connection, pushes, actions, entities |
+| [`clients.md`](clients.md) | What changes for the desktop agent and Stream Deck |
+| [`ui.md`](ui.md) | Page rules and routes |
+| [`roadmap.md`](roadmap.md) | Phases, acceptance criteria, open questions |
+
+The mockup sets the look. Open the pages in `mockup/` in a browser:
 
 | Page | Shows |
 |---|---|
