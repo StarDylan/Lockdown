@@ -1,0 +1,16 @@
+  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
+  <label for="name">Name</label>
+  <input id="name" name="name" required maxlength="80" value="{{ name }}" placeholder="Appliances">
+  <label for="description">Description <span class="muted">(optional)</span></label>
+  <input id="description" name="description" maxlength="500" value="{{ description }}" placeholder="Fridge, freezer, washer and dryer">
+  <div class="row">
+    <div><label for="default_urgency">Default urgency</label>
+      <select id="default_urgency" name="default_urgency">
+        <option value="high"{% if urgency == "high" %} selected{% endif %}>▲ High</option>
+        <option value="low"{% if urgency == "low" %} selected{% endif %}>▼ Low</option>
+      </select>
+      <p class="hint">Used when an alert gives neither an urgency nor a severity.</p></div>
+    <div><label for="group_window_min">Grouping window (minutes)</label>
+      <input id="group_window_min" name="group_window_min" type="number" min="0" max="1440" value="{{ window }}">
+      <p class="hint">New alerts join an open incident opened less than this long ago. 0 means every alert opens its own incident.</p></div>
+  </div>

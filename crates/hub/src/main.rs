@@ -1,40 +1,25 @@
-//! lockdown-hub: decides who hears about each Grafana alarm, runs
-//! escalation and keeps history. See `docs/hub.md`.
+//! lockdown-hub: a self-hosted, PagerDuty-style incident system
+//! (docs/v2/architecture.md).
 
-mod agents;
+mod api;
 mod db;
 mod engine;
-mod escalation;
-mod grafana;
-mod ha;
-mod maintenance;
 mod metrics;
-mod mqtt;
-mod notify;
-mod presence;
-mod sync;
+mod model;
 mod time;
 mod web;
 
-#[cfg(test)]
-mod engine_tests;
-
 use anyhow::{anyhow, Context, Result};
-use engine::{Engine, EngineConfig};
-use grafana::{GrafanaClient, GrafanaOps};
+use engine::Engine;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-/// Connection details and secrets only (no behaviour lives in config).
+/// Connection details and secrets only (architecture.md § Environment).
 struct Config {
     listen: String,
     data_dir: PathBuf,
-    hub_url: String,
     public_url: String,
-    grafana: Option<(String, String)>,
-    ha: Option<(String, String)>,
-    mqtt: Option<mqtt::MqttConfig>,
     oidc: Option<web::OidcConfig>,
 }
 
@@ -42,165 +27,75 @@ fn env(key: &str) -> Option<String> {
     std::env::var(key).ok().filter(|v| !v.trim().is_empty())
 }
 
-fn both(a: &str, b: &str) -> Result<Option<(String, String)>> {
-    match (env(a), env(b)) {
-        (Some(x), Some(y)) => Ok(Some((x, y))),
-        (None, None) => Ok(None),
-        _ => Err(anyhow!("set both {a} and {b}, or neither")),
-    }
-}
-
 impl Config {
     fn from_env() -> Result<Config> {
-        let hub_url = env("LOCKDOWN_HUB_URL")
-            .unwrap_or_else(|| "http://lockdown-hub:8080".into())
-            .trim_end_matches('/')
-            .to_string();
+        let listen = env("LOCKDOWN_LISTEN").unwrap_or_else(|| "0.0.0.0:8080".into());
+        let port = listen.rsplit(':').next().unwrap_or("8080").to_string();
+        let oidc = match (
+            env("OIDC_ISSUER"),
+            env("OIDC_CLIENT_ID"),
+            env("OIDC_CLIENT_SECRET"),
+        ) {
+            (Some(issuer), Some(client_id), Some(client_secret)) => Some(web::OidcConfig {
+                issuer,
+                client_id,
+                client_secret,
+                admin_group: env("LOCKDOWN_ADMIN_GROUP").unwrap_or_else(|| "lockdown-admin".into()),
+                groups_claim: env("OIDC_GROUPS_CLAIM").unwrap_or_else(|| "groups".into()),
+            }),
+            (None, None, None) => None,
+            _ => {
+                return Err(anyhow!(
+                    "set OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET together"
+                ))
+            }
+        };
         Ok(Config {
-            listen: env("LOCKDOWN_LISTEN").unwrap_or_else(|| "0.0.0.0:8080".into()),
+            public_url: env("LOCKDOWN_PUBLIC_URL")
+                .unwrap_or_else(|| format!("http://localhost:{port}"))
+                .trim_end_matches('/')
+                .to_string(),
+            listen,
             data_dir: env("LOCKDOWN_DATA")
                 .unwrap_or_else(|| "/data".into())
                 .into(),
-            public_url: env("LOCKDOWN_PUBLIC_URL")
-                .map(|u| u.trim_end_matches('/').to_string())
-                .unwrap_or_else(|| hub_url.clone()),
-            hub_url,
-            grafana: both("GRAFANA_URL", "GRAFANA_TOKEN")?,
-            ha: both("HA_URL", "HA_TOKEN")?,
-            oidc: match (
-                env("OIDC_ISSUER"),
-                env("OIDC_CLIENT_ID"),
-                env("OIDC_CLIENT_SECRET"),
-            ) {
-                (Some(issuer), Some(client_id), Some(client_secret)) => Some(web::OidcConfig {
-                    issuer,
-                    client_id,
-                    client_secret,
-                    admin_group: env("LOCKDOWN_ADMIN_GROUP")
-                        .unwrap_or_else(|| "lockdown-admin".into()),
-                    groups_claim: env("OIDC_GROUPS_CLAIM").unwrap_or_else(|| "groups".into()),
-                }),
-                (None, None, None) => None,
-                _ => {
-                    return Err(anyhow!(
-                        "set OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET together"
-                    ))
-                }
-            },
-            mqtt: env("MQTT_URL").map(|url| mqtt::MqttConfig {
-                url,
-                username: env("MQTT_USERNAME"),
-                password: env("MQTT_PASSWORD"),
-            }),
+            oidc,
         })
     }
 }
 
-async fn open_db(cfg: &Config) -> Result<sqlx::SqlitePool> {
+async fn serve(cfg: Config) -> Result<()> {
     std::fs::create_dir_all(&cfg.data_dir)
         .with_context(|| format!("creating {}", cfg.data_dir.display()))?;
-    db::open(&cfg.data_dir.join("lockdown.db")).await
-}
-
-async fn serve(cfg: Config) -> Result<()> {
-    let pool = open_db(&cfg).await?;
-    let webhook_secret = db::secret(&pool, "webhook_secret").await?;
-
-    let grafana: Arc<dyn GrafanaOps> = match &cfg.grafana {
-        Some((url, token)) => Arc::new(GrafanaClient::new(url, token)?),
-        None => {
-            tracing::warn!(
-                "GRAFANA_URL/GRAFANA_TOKEN not set: no contact points, routes or reconciliation"
-            );
-            Arc::new(grafana::NoGrafana)
-        }
-    };
-    let (notifier, ha_conn, ha_cache) = match &cfg.ha {
-        Some((url, token)) => {
-            let (n, c, cache) = ha::channel(url, token)?;
-            cache
-                .configured
-                .store(true, std::sync::atomic::Ordering::SeqCst);
-            (n, Some(c), cache)
-        }
-        None => {
-            tracing::warn!("HA_URL/HA_TOKEN not set: no presence and no iPhone pushes");
-            let (n, _c, cache) = ha::channel("http://unset", "")?;
-            (n, None, cache)
-        }
-    };
-    let grafana_configured = cfg.grafana.is_some();
-
-    let engine = Engine::new(
+    let pool = db::open(&cfg.data_dir.join("lockdown.db")).await?;
+    let engine = Arc::new(Engine::new(
         pool,
         Arc::new(time::SystemClock),
-        Arc::new(notifier),
-        grafana.clone(),
-        EngineConfig {
-            public_url: cfg.public_url.clone(),
-        },
-    )
-    .await?;
-
-    let sync = Arc::new(sync::Sync {
-        engine: engine.clone(),
-        grafana,
-        hub_url: cfg.hub_url.clone(),
-        webhook_secret: webhook_secret.clone(),
-        status: Default::default(),
-    });
-
-    if let Some(c) = ha_conn {
-        tokio::spawn(c.run(engine.clone()));
-    }
-    let mqtt_connected = Arc::new(std::sync::atomic::AtomicBool::new(false));
-    if let Some(m) = cfg.mqtt {
-        let engine = engine.clone();
-        let connected = mqtt_connected.clone();
-        tokio::spawn(async move {
-            if let Err(e) = mqtt::run(m, engine, connected).await {
-                tracing::error!("MQTT stopped: {e:#}");
-            }
-        });
-    } else {
-        tracing::warn!("MQTT_URL not set: no HA entities, no lights, no last-will");
-    }
-    tokio::spawn(sync.clone().run());
-    tokio::spawn(scheduler(engine.clone()));
-    tokio::spawn(maintenance::run(
-        engine.db.clone(),
-        engine.clock.clone(),
-        cfg.data_dir.clone(),
+        &cfg.public_url,
     ));
-
     let oidc = match cfg.oidc {
-        Some(o) => Some(web::auth_client(o, &cfg.public_url)?),
+        Some(c) => Some(web::Oidc::new(c, &cfg.public_url)?),
         None => {
-            tracing::warn!("OIDC_ISSUER/OIDC_CLIENT_ID/OIDC_CLIENT_SECRET not set: nobody can sign in to the hub page");
+            tracing::warn!(
+                "OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET aren't set: nobody can sign in"
+            );
             None
         }
     };
-    let app = web::router(Arc::new(web::AppState {
+    let state = Arc::new(web::AppState {
         engine,
-        sync,
-        ha: ha_cache,
-        mqtt_connected,
-        grafana_configured,
-        webhook_secret,
-        public_url: cfg.public_url.clone(),
         oidc,
         logins: Default::default(),
-        devices: Default::default(),
-    }));
+    });
     let listener = tokio::net::TcpListener::bind(&cfg.listen)
         .await
-        .with_context(|| format!("binding {}", cfg.listen))?;
+        .with_context(|| format!("listening on {}", cfg.listen))?;
     tracing::info!(
-        "lockdown-hub {} listening on {}",
-        env!("CARGO_PKG_VERSION"),
-        cfg.listen
+        "lockdown-hub listening on {} ({})",
+        cfg.listen,
+        cfg.public_url
     );
-    axum::serve(listener, app)
+    axum::serve(listener, web::router(state))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })
@@ -208,43 +103,19 @@ async fn serve(cfg: Config) -> Result<()> {
     Ok(())
 }
 
-/// Runs due timers; sleeps until the next one or until timers change.
-async fn scheduler(engine: Arc<Engine>) {
-    loop {
-        let next = match engine.run_due().await {
-            Ok(n) => n,
-            Err(e) => {
-                tracing::error!("scheduler: {e:#}");
-                Some(engine.clock.now() + 5_000)
-            }
-        };
-        let wait = next
-            .map(|t| (t - engine.clock.now()).clamp(0, 30_000))
-            .unwrap_or(30_000);
-        tokio::select! {
-            _ = tokio::time::sleep(Duration::from_millis(wait as u64)) => {}
-            _ = engine.timers_changed.notified() => {}
-        }
-    }
-}
-
-/// For Docker's HEALTHCHECK: the image has no shell or curl.
-async fn healthcheck(cfg: &Config) -> Result<()> {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let port = cfg.listen.rsplit(':').next().unwrap_or("8080");
-    let mut s = tokio::time::timeout(
-        Duration::from_secs(3),
-        tokio::net::TcpStream::connect(format!("127.0.0.1:{port}")),
-    )
-    .await??;
+/// The image's HEALTHCHECK: `GET /healthz` on the local port, without a shell or curl.
+async fn healthcheck() -> Result<()> {
+    let listen = env("LOCKDOWN_LISTEN").unwrap_or_else(|| "0.0.0.0:8080".into());
+    let port = listen.rsplit(':').next().unwrap_or("8080");
+    let mut s = tokio::net::TcpStream::connect(format!("127.0.0.1:{port}")).await?;
     s.write_all(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
         .await?;
-    let mut buf = Vec::new();
-    tokio::time::timeout(Duration::from_secs(3), s.read_to_end(&mut buf)).await??;
-    if buf.starts_with(b"HTTP/1.0 200") || buf.starts_with(b"HTTP/1.1 200") {
+    let mut buf = String::new();
+    s.read_to_string(&mut buf).await?;
+    if buf.starts_with("HTTP/1.0 200") || buf.starts_with("HTTP/1.1 200") {
         Ok(())
     } else {
-        Err(anyhow!("unhealthy"))
+        Err(anyhow!("unhealthy: {}", buf.lines().next().unwrap_or("")))
     }
 }
 
@@ -255,16 +126,12 @@ async fn main() -> Result<()> {
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| "lockdown_hub=info".into()),
         )
-        // No colour codes in `docker logs`.
-        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stderr()))
-        .with_writer(std::io::stderr)
         .init();
-    let cfg = Config::from_env()?;
     match std::env::args().nth(1).as_deref() {
-        None | Some("serve") => serve(cfg).await,
-        Some("healthcheck") => healthcheck(&cfg).await,
+        None | Some("serve") => serve(Config::from_env()?).await,
+        Some("healthcheck") => healthcheck().await,
         Some(other) => Err(anyhow!(
-            "unknown command {other:?}; use serve or healthcheck"
+            "unknown command {other:?}: use serve or healthcheck"
         )),
     }
 }

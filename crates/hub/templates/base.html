@@ -1,44 +1,28 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="light">
 <link rel="stylesheet" href="/static/app.css">
+<script src="/static/htmx.min.js" defer></script>
 <script src="/static/app.js" defer></script>
-<title>{% if !l.code_red.is_empty() %}CODE RED · {% endif %}{{ l.title }} · Lockdown</title>
+<title>{% if l.triggered > 0 %}({{ l.triggered }}) {% endif %}{{ l.title }} · Lockdown</title>
 </head>
-<body{% if l.live %} data-live{% endif %}{% if !l.code_red.is_empty() %} class="code-red"{% endif %}>
-<header class="top">
-  <a class="brand" href="/">Lockdown</a>
-  <nav>
-    <a href="/"{% if l.nav == "alarms" %} aria-current="page"{% endif %}>Alarms</a>
-    <a href="/history"{% if l.nav == "history" %} aria-current="page"{% endif %}>History</a>
-    <a href="/escalation"{% if l.nav == "escalation" %} aria-current="page"{% endif %}>Escalation</a>
-    <a href="/rules"{% if l.nav == "rules" %} aria-current="page"{% endif %}>My rules</a>
-    <a href="/people"{% if l.nav == "people" %} aria-current="page"{% endif %}>People</a>
-    <a href="/guide"{% if l.nav == "guide" %} aria-current="page"{% endif %}>Guide</a>
-    <a href="/settings"{% if l.nav == "settings" %} aria-current="page"{% endif %}>Settings</a>
-  </nav>
+<body hx-boost="true" data-live>
+<nav class="nav">
+  <a class="logo" href="/incidents"><span class="logo-mark">L</span>Lockdown</a>
+  <a class="item{% if l.nav == "incidents" %} on{% endif %}" href="/incidents">Incidents{% if l.triggered > 0 %} <span class="count" data-triggered>{{ l.triggered }}</span>{% endif %}</a>
+  <a class="item{% if l.nav == "services" %} on{% endif %}" href="/services">Services</a>
+  <a class="item{% if l.nav == "integrations" %} on{% endif %}" href="/integrations">Integrations</a>
+  <span class="spacer"></span>
   <form method="post" action="/sign-out" class="me">
-    <span>{{ l.user_name }}{% if l.is_admin %} · admin{% endif %}</span>
-    <button class="link">Sign out</button>
+    <span class="avatar" title="{{ l.name }}">{{ l.initials }}</span>
+    <span class="me-name">{{ l.name }}{% if l.is_admin %} <span class="muted small">· admin</span>{% endif %}</span>
+    <button class="btn sm">Sign out</button>
   </form>
-</header>
-{% if !l.code_red.is_empty() %}
-<section class="redalert{% if l.code_red_loud() %} loud{% endif %}" role="alert">
-  {% if l.code_red_loud() %}<p class="ra-word">Code red</p>{% if l.code_red_drill() %}<p class="ra-drill">This is a drill</p>{% endif %}{% endif %}
-  {% for r in l.code_red %}
-  <div class="ra-item{% if !r.acked %} big{% endif %}">
-    {% if !l.code_red_loud() %}<span class="ra-tag">Code red</span>{% endif %}
-    <a class="ra-title" href="/alarms/{{ r.id }}">{{ r.title }}</a>{% if r.drill && !(l.code_red_loud() && l.code_red_drill()) %} <span class="drill">Drill</span>{% endif %}
-    {% if r.acked %}<span class="ra-note">You acknowledged · until it's resolved</span>{% else %}<form method="post" action="/alarms/{{ r.id }}/ack"><button class="ra-ack">Ack</button></form>{% endif %}
-  </div>
-  {% endfor %}
-</section>
-{% endif %}
-<main>
-{% if let Some(t) = l.trouble %}<p class="trouble" role="status">{{ t }} <a href="/settings">Settings</a></p>{% endif %}
+</nav>
+<main class="page">
 {% block content %}{% endblock %}
 </main>
 </body>

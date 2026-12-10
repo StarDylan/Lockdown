@@ -2,22 +2,28 @@
 
 v2 is built on the `lockdown-v2` branch in five phases. Each phase ends with `cargo fmt --all --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` passing, and with the docs matching the code.
 
-## Phase 1: core hub, trigger API and incident pages  ← in progress
+## Phase 1: core hub, trigger API and incident pages  ✓ built
 The v1 hub is removed from this branch (it stays on `main`), and a new `crates/hub` is written with the same crate name, Dockerfile path and CI (V18).
 
-- [ ] Schema: people, sessions, services, integrations, alerts, incidents, log entries, settings, audit log.
-- [ ] OIDC sign-in, reused from v1. The first sign-in creates the person (V23), and the admin flag follows `lockdown-admin`.
-- [ ] Services: list, create and edit (admin), with default urgency and grouping window.
-- [ ] Integrations: create, rotate and delete (admin). The key is shown once and stored hashed (V20).
-- [ ] Engine: ingest (dedup, grouping, urgency and priority with the default severity mapping), acknowledge, un-acknowledge, resolve, notes, urgency and priority changes, and auto-resolving an incident when all its alerts resolve.
-- [ ] Trigger API: `POST /api/v2/alerts` (header key or path key, JSON or plain text) and `POST /v2/enqueue` (Events v2), with the errors in `api.md`.
-- [ ] Pages: Incidents (tiles, filters, bulk acknowledge and resolve), Incident (alerts, timeline, notes, actions), Services, Service (activity, integrations with examples, settings), Integrations. Light mode, matching the mockup.
-- [ ] SSE live updates, `/healthz`, and a small `/metrics`.
-- [ ] Tests: engine scenarios with a fake clock, API shapes and errors, page rendering, sign-in guard.
+- [x] Schema: people, sessions, services, integrations, alerts, incidents, log entries, settings, audit log.
+- [x] OIDC sign-in, reused from v1. The first sign-in creates the person (V23), and the admin flag follows `lockdown-admin`.
+- [x] Services: list, create and edit (admin), with default urgency and grouping window.
+- [x] Integrations: create, rotate and delete (admin). The key is shown once and stored hashed (V20).
+- [x] Engine: ingest (dedup, grouping, urgency and priority with the default severity mapping), acknowledge, un-acknowledge, resolve, notes, urgency and priority changes, and auto-resolving an incident when all its alerts resolve.
+- [x] Trigger API: `POST /api/v2/alerts` (header key or path key, JSON or plain text) and `POST /v2/enqueue` (Events v2), with the errors in `api.md`.
+- [x] Pages: Incidents (tiles, filters, bulk acknowledge and resolve), Incident (alerts, timeline, notes, actions), Services, Service (activity, integrations with examples, settings), Integrations. Light mode, matching the mockup.
+- [x] SSE live updates, `/healthz`, and a small `/metrics`.
+- [x] Tests: engine scenarios with a fake clock, API shapes and errors, page rendering, sign-in guard.
 
-**Done when** a curl copied from a service page opens an incident that appears live on the Incidents page, and acknowledging, resolving and re-triggering it behave as `model.md` says.
+**Done when** a curl copied from a service page opens an incident that appears live on the Incidents page, and acknowledging, resolving and re-triggering it behave as `model.md` says. ✓ Checked by hand on a local hub with curl and Chromium. Still to try for real: Dylan's OIDC provider, and Grafana's PagerDuty contact point.
 
-## Phase 2: escalation and notifications
+Notes from building it:
+- The nav shows only the sections that exist (Incidents, Services, Integrations). Escalation Policies, People and Maintenance join it in phase 2.
+- There's no "Assigned to me" filter or tile until assignment exists (phase 2). The fourth tile counts open incidents instead.
+- Links in alerts are kept only if they start with `http://` or `https://`.
+- Until the HA integration exists (phase 3), Home Assistant can send alerts with a `rest_command` that calls the Lockdown API.
+
+## Phase 2: escalation and notifications  ← next
 - Escalation policies (layers, repeat), with assignment and escalation.
 - People pages, contact methods (desktop and HA kinds, though deliveries go nowhere until phases 3 and 4), and notification rules with conditions.
 - The `jobs` table and timer loop: rules, repeats, escalation, trigger delay, ack timeout, snooze and auto-resolve.

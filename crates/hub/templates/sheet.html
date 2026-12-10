@@ -1,25 +1,15 @@
 {% extends "base.html" %}
-{% import "_macros.html" as m %}
 {% block content %}
-{% include "_hero.html" %}
-<section class="card sheet">
-  <h2>{{ label }}</h2>
-  <ul class="explain">{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>
-  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
-  <form method="post" action="/alarms/{{ c.id }}/{{ slug }}" class="stack" data-sheet>
-    {% if is_clear %}
-    <label>Reason <select name="reason">{% for (code, name) in reasons %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></label>
-    {% endif %}
-    {% if is_snooze %}
-    <fieldset><legend>Snooze for</legend>
-      {% for (code, name) in snooze %}<label class="choice"><input type="radio" name="snooze" value="{{ code }}"{% if loop.first %} checked{% endif %}> {{ name }}</label>{% endfor %}
-    </fieldset>
-    {% endif %}
-    <div class="actions">
-      <button class="{% if slug == "ack" || slug == "all-clear" %}go{% else %}primary{% endif %}" autofocus>{{ label }}</button>
-      <a class="button" href="/alarms/{{ c.id }}" data-cancel>Cancel</a>
-    </div>
-    <p class="muted small">Enter confirms, Esc cancels.</p>
-  </form>
-</section>
+<div class="crumbs"><a href="/incidents">Incidents</a> › <a href="/incidents/{{ i.number }}">#{{ i.number }}</a> › {{ label }}</div>
+<form method="post" action="/incidents/{{ i.number }}/{{ action }}" class="card pad sheet">
+  <h1>{{ label }} #{{ i.number }}</h1>
+  <p class="sheet-title"><span class="badge {{ i.status }}">{{ i.status_label }}</span> {{ i.title }}</p>
+  <p class="muted">{{ explain }}</p>
+  <label for="note">Note <span class="muted">(optional, shown in the timeline)</span></label>
+  <textarea id="note" name="note" rows="3" maxlength="2000" autofocus></textarea>
+  <div class="row">
+    <button class="btn primary">{{ label }}</button>
+    <a class="btn" href="/incidents/{{ i.number }}">Cancel</a>
+  </div>
+</form>
 {% endblock %}

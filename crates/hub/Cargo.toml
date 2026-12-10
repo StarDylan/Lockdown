@@ -1,40 +1,35 @@
 [package]
 name = "lockdown-hub"
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Lockdown hub: alarm state, escalation, routing and history"
+description = "Lockdown hub: a self-hosted, PagerDuty-style incident system"
 
 [[bin]]
 name = "lockdown-hub"
 path = "src/main.rs"
 
 [dependencies]
-lockdown-protocol = { path = "../protocol" }
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true
 anyhow = "1"
 askama = "0.14"
-async-trait = "0.1"
-base64 = "0.22"
 axum = { version = "0.8", features = ["ws"] }
-futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-tokio-stream = { version = "0.1", features = ["sync"] }
+base64 = "0.22"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hex = "0.4"
 rand = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-rumqttc = "0.24"
 sha2 = "0.10"
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite", "migrate", "macros"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "net"] }
-tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 url = "2"
-chrono-tz = "0.10"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }

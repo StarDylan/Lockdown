@@ -1,0 +1,214 @@
+//! Services and their integrations. Integration keys are stored hashed (V20).
+
+use super::{hash_token, random_token};
+use crate::model::Urgency;
+use crate::time::Millis;
+use anyhow::Result;
+use serde::Serialize;
+use sqlx::{FromRow, SqlitePool};
+
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct Service {
+    pub id: i64,
+    pub name: String,
+    pub description: String,
+    pub default_urgency: String,
+    pub group_window_min: i64,
+    pub created_at: Millis,
+}
+
+impl Service {
+    pub fn urgency(&self) -> Urgency {
+        Urgency::parse(&self.default_urgency).unwrap_or(Urgency::High)
+    }
+}
+
+/// What a person sets on the service form.
+#[derive(Debug, Clone)]
+pub struct ServiceFields {
+    pub name: String,
+    pub description: String,
+    pub default_urgency: Urgency,
+    pub group_window_min: i64,
+}
+
+const SERVICE_COLS: &str = "id, name, description, default_urgency, group_window_min, created_at";
+
+pub async fn services(pool: &SqlitePool) -> Result<Vec<Service>> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {SERVICE_COLS} FROM services ORDER BY name"
+    ))
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn service(pool: &SqlitePool, id: i64) -> Result<Option<Service>> {
+    Ok(
+        sqlx::query_as(&format!("SELECT {SERVICE_COLS} FROM services WHERE id = ?"))
+            .bind(id)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
+pub async fn service_by_name(pool: &SqlitePool, name: &str) -> Result<Option<Service>> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {SERVICE_COLS} FROM services WHERE name = ?"
+    ))
+    .bind(name.trim())
+    .fetch_optional(pool)
+    .await?)
+}
+
+pub async fn create_service(pool: &SqlitePool, f: &ServiceFields, now: Millis) -> Result<i64> {
+    Ok(sqlx::query(
+        "INSERT INTO services (name, description, default_urgency, group_window_min, created_at)
+         VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(&f.name)
+    .bind(&f.description)
+    .bind(f.default_urgency.as_str())
+    .bind(f.group_window_min)
+    .bind(now)
+    .execute(pool)
+    .await?
+    .last_insert_rowid())
+}
+
+pub async fn update_service(pool: &SqlitePool, id: i64, f: &ServiceFields) -> Result<()> {
+    sqlx::query(
+        "UPDATE services SET name = ?, description = ?, default_urgency = ?, group_window_min = ?
+         WHERE id = ?",
+    )
+    .bind(&f.name)
+    .bind(&f.description)
+    .bind(f.default_urgency.as_str())
+    .bind(f.group_window_min)
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct Integration {
+    pub id: i64,
+    pub service_id: i64,
+    pub name: String,
+    pub kind: String,
+    pub key_hint: String,
+    pub created_at: Millis,
+    pub last_event_at: Option<Millis>,
+}
+
+pub const KINDS: [(&str, &str); 4] = [
+    ("api", "Lockdown API"),
+    ("grafana", "Grafana"),
+    ("events_v2", "Events v2 compatible"),
+    ("home_assistant", "Home Assistant"),
+];
+
+impl Integration {
+    pub fn kind_label(&self) -> &'static str {
+        KINDS
+            .iter()
+            .find(|(k, _)| *k == self.kind)
+            .map(|(_, l)| *l)
+            .unwrap_or("Lockdown API")
+    }
+}
+
+const INT_COLS: &str = "id, service_id, name, kind, key_hint, created_at, last_event_at";
+
+/// "ld_" and 32 hex characters.
+fn new_key() -> (String, String) {
+    let key = format!("ld_{}", &random_token()[..32]);
+    let hint = format!("{}…{}", &key[..7], &key[key.len() - 3..]);
+    (key, hint)
+}
+
+/// Creates an integration and returns it with its key, which is never shown again.
+pub async fn create_integration(
+    pool: &SqlitePool,
+    service: i64,
+    name: &str,
+    kind: &str,
+    now: Millis,
+) -> Result<(i64, String)> {
+    let (key, hint) = new_key();
+    let id = sqlx::query(
+        "INSERT INTO integrations (service_id, name, kind, key_hash, key_hint, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)",
+    )
+    .bind(service)
+    .bind(name)
+    .bind(kind)
+    .bind(hash_token(&key))
+    .bind(hint)
+    .bind(now)
+    .execute(pool)
+    .await?
+    .last_insert_rowid();
+    Ok((id, key))
+}
+
+/// Gives an integration a new key; the old one stops working at once.
+pub async fn rotate_integration(pool: &SqlitePool, id: i64) -> Result<String> {
+    let (key, hint) = new_key();
+    sqlx::query("UPDATE integrations SET key_hash = ?, key_hint = ? WHERE id = ?")
+        .bind(hash_token(&key))
+        .bind(hint)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(key)
+}
+
+pub async fn delete_integration(pool: &SqlitePool, id: i64) -> Result<()> {
+    sqlx::query("DELETE FROM integrations WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn integration(pool: &SqlitePool, id: i64) -> Result<Option<Integration>> {
+    Ok(
+        sqlx::query_as(&format!("SELECT {INT_COLS} FROM integrations WHERE id = ?"))
+            .bind(id)
+            .fetch_optional(pool)
+            .await?,
+    )
+}
+
+pub async fn integration_by_key(pool: &SqlitePool, key: &str) -> Result<Option<Integration>> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {INT_COLS} FROM integrations WHERE key_hash = ?"
+    ))
+    .bind(hash_token(key.trim()))
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// All integrations, or one service's.
+pub async fn integrations(pool: &SqlitePool, service: Option<i64>) -> Result<Vec<Integration>> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {INT_COLS} FROM integrations WHERE ?1 IS NULL OR service_id = ?1 ORDER BY service_id, name"
+    ))
+    .bind(service)
+    .fetch_all(pool)
+    .await?)
+}
+
+pub async fn touch_integration<'e>(
+    db: impl sqlx::SqliteExecutor<'e>,
+    id: i64,
+    now: Millis,
+) -> Result<()> {
+    sqlx::query("UPDATE integrations SET last_event_at = ? WHERE id = ?")
+        .bind(now)
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}

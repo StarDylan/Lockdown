@@ -36,7 +36,7 @@ JSON (any or no `Content-Type` is fine, as long as it parses), or **plain text**
 | `priority` | `P1` to `P5` (any case, or just `1` to `5`) | from severity, or none | |
 | `severity` | `critical` `error` `warning` `info` | none | Mapped by the service (`model.md`) |
 | `details` | any JSON | none | Shown on the incident page as key and value pairs |
-| `links` | list of URLs, or `{"href", "text"}` objects | none | Shown on the incident page |
+| `links` | list of URLs, or `{"href", "text"}` objects | none | Shown on the incident page. Only `http://` and `https://` links are kept |
 | `source` | string | the integration's name | Where it came from, e.g. a host name |
 
 Unknown fields are ignored.

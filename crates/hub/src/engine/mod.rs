@@ -1,214 +1,188 @@
-//! The alarm engine: state machine, escalation timers, deliveries and
-//! actions (`docs/alarm-lifecycle.md`, P6).
-//!
-//! Every change goes through one lock, so webhook calls, reconciliation,
-//! timers and actions never interleave. Timers live in the `timers` table
-//! and survive restarts.
+//! The engine: the only writer of incidents and alerts (architecture.md).
+//! Writes are serialised by one lock and made in a transaction, and every
+//! change is broadcast so the SSE stream (and later the agents and Home
+//! Assistant) can follow.
 
-use crate::agents::AgentRegistry;
-use crate::db::{self, AlarmRow, PersonRow};
-use crate::escalation::{self, Channel, Policy, DEFAULT_POLICY};
-use crate::grafana::{label_key, public_labels, ActiveAlert, GrafanaOps, Labels};
-use crate::notify::{Notifier, PushKind, PushMessage};
-use crate::presence::{Field, PresenceStore};
-use crate::time::{clock_time, human_duration, Clock, Millis, MINUTE};
-use anyhow::{anyhow, bail, Context, Result};
-use lockdown_protocol::{AgentAlarm, AlarmState, HubMessage, Level};
-use serde::{Deserialize, Serialize};
-use serde_json::json;
-use sqlx::SqlitePool;
-use std::collections::HashSet;
+mod actions;
+mod close;
+mod event;
+mod ingest;
+
+pub use actions::Manual;
+pub use event::{Event, IngestError, IngestResult, Link, Outcome};
+
+use crate::db::Person;
+use crate::model::Status;
+use crate::time::{Clock, Millis};
+use anyhow::Result;
+use sqlx::{Sqlite, SqlitePool, Transaction};
 use std::sync::Arc;
-use tokio::sync::{watch, Mutex, Notify};
+use tokio::sync::{broadcast, Mutex};
 
-/// Pushes for an alarm older than this say how long it's been going.
-pub const SINCE_AFTER: Millis = 2 * MINUTE;
-/// How long an All clear silence lasts if the source never recovers.
-pub const ALL_CLEAR_SILENCE: Millis = 30 * 24 * 60 * MINUTE;
+/// Something about this incident changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Change {
+    pub incident: i64,
+}
 
+/// Who did something, for the timeline.
 #[derive(Debug, Clone)]
-pub struct IncomingAlert {
-    pub labels: Labels,
-    pub annotations: Labels,
-    pub fingerprint: Option<String>,
-    pub firing: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ClearReason {
-    Fixed,
-    FalseAlarm,
-    PlannedWork,
-    Duplicate,
-    Other,
-}
-
-impl ClearReason {
-    pub fn label(self) -> &'static str {
-        match self {
-            ClearReason::Fixed => "Fixed",
-            ClearReason::FalseAlarm => "False alarm",
-            ClearReason::PlannedWork => "Planned work",
-            ClearReason::Duplicate => "Duplicate",
-            ClearReason::Other => "Other",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "action", rename_all = "snake_case")]
-pub enum Action {
-    Ack,
-    /// "Mark as triggered".
-    Unack,
-    Snooze {
-        until: Millis,
-    },
-    EscalateNow,
-    AllClear {
-        reason: ClearReason,
-    },
-    Reopen,
-    /// Replaces the alarm's one shared note (D57). Empty clears it.
-    SetNote {
-        note: String,
-    },
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct Actor {
-    pub person: Option<String>,
-    pub device: Option<String>,
-    /// Where the action came from, for the timeline: "iPhone", "hub page"...
-    pub via: Option<String>,
+pub enum Actor {
+    Person(Person),
+    /// A source, through an integration (named) or with no integration.
+    Source(String),
 }
 
 impl Actor {
-    pub fn person(id: &str, via: &str) -> Actor {
-        Actor {
-            person: Some(id.to_string()),
-            device: None,
-            via: Some(via.to_string()),
+    fn person_id(&self) -> Option<i64> {
+        match self {
+            Actor::Person(p) => Some(p.id),
+            Actor::Source(_) => None,
         }
     }
-}
-
-pub struct EngineConfig {
-    /// How people's browsers and phones reach the hub page.
-    pub public_url: String,
+    fn name(&self) -> &str {
+        match self {
+            Actor::Person(p) => &p.name,
+            Actor::Source(s) => s,
+        }
+    }
 }
 
 pub struct Engine {
     pub db: SqlitePool,
     pub clock: Arc<dyn Clock>,
-    notifier: Arc<dyn Notifier>,
-    grafana: Arc<dyn GrafanaOps>,
-    pub presence: PresenceStore,
-    pub agents: AgentRegistry,
-    lock: Mutex<()>,
-    /// Woken when timers change, so the scheduler re-reads the next due time.
-    pub timers_changed: Notify,
-    /// Bumped whenever alarm state changes (MQTT, page).
-    pub changed: watch::Sender<u64>,
-    config: EngineConfig,
+    /// How people reach the hub, for links in API responses.
+    pub public_url: String,
+    changes: broadcast::Sender<Change>,
+    write: Mutex<()>,
 }
 
-type TimerTuple = (i64, Option<i64>, String, i64, Option<String>);
-
-struct TimerRow {
-    id: i64,
-    alarm_id: Option<i64>,
-    kind: String,
-    step: i64,
-    data_json: Option<String>,
-}
+type Tx<'a> = Transaction<'a, Sqlite>;
 
 impl Engine {
-    pub async fn new(
-        db: SqlitePool,
-        clock: Arc<dyn Clock>,
-        notifier: Arc<dyn Notifier>,
-        grafana: Arc<dyn GrafanaOps>,
-        config: EngineConfig,
-    ) -> Result<Arc<Engine>> {
-        db::seed(&db).await?;
-        let presence = PresenceStore::load(&db).await?;
-        let (changed, _) = watch::channel(0);
-        Ok(Arc::new(Engine {
+    pub fn new(db: SqlitePool, clock: Arc<dyn Clock>, public_url: &str) -> Self {
+        Engine {
             db,
             clock,
-            notifier,
-            grafana,
-            presence,
-            agents: AgentRegistry::default(),
-            lock: Mutex::new(()),
-            timers_changed: Notify::new(),
-            changed,
-            config,
-        }))
+            public_url: public_url.trim_end_matches('/').to_string(),
+            changes: broadcast::channel(256).0,
+            write: Mutex::new(()),
+        }
     }
 
-    fn now(&self) -> Millis {
+    pub fn now(&self) -> Millis {
         self.clock.now()
     }
 
-    fn bump(&self) {
-        self.changed.send_modify(|v| *v += 1);
+    pub fn subscribe(&self) -> broadcast::Receiver<Change> {
+        self.changes.subscribe()
     }
 
-    /// The alarm's escalation policy: by its slug, else Household, else
-    /// the built-in Household if even that was deleted from the database.
-    pub async fn policy(&self, slug: &str) -> Result<Policy> {
-        if let Some(p) = db::policy(&self.db, slug).await? {
-            return Ok(p);
-        }
-        if let Some(p) = db::policy(&self.db, DEFAULT_POLICY).await? {
-            return Ok(p);
-        }
-        Ok(escalation::builtin_policies()
-            .into_iter()
-            .find(|p| p.slug == DEFAULT_POLICY)
-            .expect("household policy exists"))
+    pub fn incident_url(&self, number: i64) -> String {
+        format!("{}/incidents/{number}", self.public_url)
     }
 
-    /// Records a presence value from Home Assistant (shown on the People
-    /// page and published over MQTT; alarms don't depend on it).
-    pub async fn presence_changed(
-        &self,
-        person: &str,
-        field: Field,
-        value: Option<bool>,
-    ) -> Result<()> {
-        let _g = self.lock.lock().await;
-        if db::person(&self.db, person).await?.is_none() {
-            return Ok(());
+    fn announce(&self, incidents: impl IntoIterator<Item = i64>) {
+        for incident in incidents {
+            let _ = self.changes.send(Change { incident });
         }
-        if self
-            .presence
-            .set(&self.db, person, field, value, self.now())
-            .await?
-        {
-            tracing::debug!(person, field = field.as_str(), ?value, "presence changed");
-        }
-        Ok(())
     }
 }
 
-mod actions;
-mod agents;
-mod alerts;
-mod api_alarms;
-mod explain;
-mod layers;
-mod raise;
-mod resolve;
-mod send;
-mod summary;
-mod timers;
-mod undelivered;
+/// Adds a line to an incident's timeline.
+async fn log(
+    tx: &mut Tx<'_>,
+    incident: i64,
+    at: Millis,
+    kind: &str,
+    person: Option<i64>,
+    text: &str,
+    detail: Option<&str>,
+) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO log_entries (incident, at, kind, person_id, text, detail) VALUES (?, ?, ?, ?, ?, ?)",
+    )
+    .bind(incident)
+    .bind(at)
+    .bind(kind)
+    .bind(person)
+    .bind(text)
+    .bind(detail.filter(|d| !d.is_empty()))
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
 
-pub use api_alarms::{ApiAlarm, Source};
-pub use raise::{RaiseError, RaiseRequest};
+/// Moves an incident to a new status, with the bookkeeping each one needs.
+/// Resolving also resolves the incident's alerts that are still triggered.
+async fn set_status(
+    tx: &mut Tx<'_>,
+    number: i64,
+    to: Status,
+    by: &Actor,
+    at: Millis,
+) -> Result<()> {
+    match to {
+        Status::Acknowledged => {
+            sqlx::query(
+                "UPDATE incidents SET status = 'acknowledged', acknowledged_at = ?, acknowledged_by = ?
+                 WHERE number = ?",
+            )
+            .bind(at)
+            .bind(by.person_id())
+            .bind(number)
+            .execute(&mut **tx)
+            .await?;
+        }
+        Status::Triggered => {
+            sqlx::query(
+                "UPDATE incidents SET status = 'triggered', acknowledged_at = NULL, acknowledged_by = NULL
+                 WHERE number = ?",
+            )
+            .bind(number)
+            .execute(&mut **tx)
+            .await?;
+        }
+        Status::Resolved => {
+            sqlx::query(
+                "UPDATE incidents SET status = 'resolved', resolved_at = ? WHERE number = ?",
+            )
+            .bind(at)
+            .bind(number)
+            .execute(&mut **tx)
+            .await?;
+            sqlx::query(
+                "UPDATE alerts SET status = 'resolved', resolved_at = ?
+                 WHERE incident = ? AND status = 'triggered'",
+            )
+            .bind(at)
+            .bind(number)
+            .execute(&mut **tx)
+            .await?;
+        }
+    }
+    Ok(())
+}
 
-pub use explain::ActionKind;
-pub use summary::Summary;
+/// The incident's status inside the transaction, if it exists.
+async fn status_of(tx: &mut Tx<'_>, number: i64) -> Result<Option<Status>> {
+    let s: Option<String> = sqlx::query_scalar("SELECT status FROM incidents WHERE number = ?")
+        .bind(number)
+        .fetch_optional(&mut **tx)
+        .await?;
+    Ok(s.as_deref().and_then(Status::parse))
+}
+
+/// Records a person's note on an incident and shows it in the list.
+async fn note(tx: &mut Tx<'_>, number: i64, at: Millis, by: &Actor, text: &str) -> Result<()> {
+    log(tx, number, at, "note", by.person_id(), text, None).await?;
+    sqlx::query("UPDATE incidents SET last_note = ? WHERE number = ?")
+        .bind(text)
+        .bind(number)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

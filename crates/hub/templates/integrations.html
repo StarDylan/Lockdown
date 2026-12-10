@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><h1>Integrations</h1></div>
+<p class="muted lede">Every way alerts come in, across all services. Add one from its service's Integrations tab.</p>
+<div class="card">
+  {% if rows.is_empty() %}
+  <div class="empty"><b>No integrations yet.</b><p class="muted">Open a <a href="/services">service</a> and add one from its Integrations tab.</p></div>
+  {% else %}
+  <table class="t">
+    <thead><tr><th>Integration</th><th>Service</th><th>Type</th><th>Key</th><th>Last alert</th></tr></thead>
+    <tbody>
+      {% for i in rows %}
+      <tr>
+        <td class="title"><span class="src"><i class="{{ i.icon.class }}">{{ i.icon.letters }}</i></span> {{ i.name }}</td>
+        <td><a href="/services/{{ i.service_id }}/integrations">{{ i.service }}</a></td>
+        <td>{{ i.kind_label }}</td>
+        <td><code>{{ i.key_hint }}</code></td>
+        <td class="nw">{{ i.last_event }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

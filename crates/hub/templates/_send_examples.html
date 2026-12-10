@@ -1,0 +1,13 @@
+<div class="card pad">
+  <h2>Send an alert to {{ s.name }}</h2>
+  <p class="muted">Only <code>title</code> is required. Sending the same <code>dedup</code> again updates the open alert instead of opening a new incident, and <code>"action": "resolve"</code> closes it. Use the key of one of the integrations above.</p>
+  <h3>curl</h3>
+  <pre class="code">curl {{ base }}/api/v2/alerts \
+  -H "Authorization: Bearer <span class="s">&lt;integration key&gt;</span>" \
+  -d '{"title": "Washer finished but door not opened", "dedup": "washer-door"}'</pre>
+  <p class="hint">Optional: <code>urgency</code> (high, low), <code>priority</code> (P1 to P5), <code>severity</code>, <code>details</code> (any JSON), <code>links</code>, <code>source</code>, <code>action</code> (trigger, acknowledge, resolve). Plain text works too: <code>curl -d "Washer finished" {{ base }}/api/v2/alerts/&lt;key&gt;</code></p>
+  <h3>Grafana</h3>
+  <p class="small">In Grafana, go to <b>Alerting › Contact points</b> and add a <b>PagerDuty</b> contact point. Set <b>Integration Key</b> to the key of a Grafana integration, and under <b>Optional settings</b> set the <b>API URL</b> to <code>{{ base }}/v2/enqueue</code> (or the hub's address on the Docker network). Grafana resolves the incident by itself when the alert clears.</p>
+  <h3>Home Assistant</h3>
+  <p class="small muted">The Lockdown Home Assistant integration (with its <code>lockdown.trigger</code> action) arrives in phase 3. Until then, use a <code>rest_command</code> with the curl above.</p>
+</div>

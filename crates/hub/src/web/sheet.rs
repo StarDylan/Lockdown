@@ -1,200 +1,78 @@
-//! Actions on an alarm (D58, `alarm-lifecycle.md`). Ack and All clear are
-//! one click, with Undo after. The rest (under More) open a short sheet
-//! that says what they'll do first. The alarm's note is edited in place.
+//! Acknowledge, Mark as triggered and Resolve. The buttons post straight
+//! here; `GET` shows a small confirm sheet with room for a note.
 
-use super::alarms::{card, Card};
-use super::{not_found, render, Layout, St, User, WebError, WebResult};
+use super::auth::Layout;
+use super::view::IncidentRow;
+use super::{not_found, render, St, User, WebResult};
 use crate::db;
-use crate::engine::{Action, ActionKind, Actor, ClearReason};
-use crate::time::{clock_time, MINUTE};
-use axum::extract::{Form, Path, State};
-use axum::http::StatusCode;
-use axum::response::{Html, IntoResponse, Redirect, Response};
-use chrono::{Duration, Local, TimeZone};
+use askama::Template;
+use axum::extract::{Path, State};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::Form;
 use serde::Deserialize;
 
-pub const REASONS: [(&str, &str); 5] = [
-    ("fixed", "Fixed"),
-    ("false_alarm", "False alarm"),
-    ("planned_work", "Planned work"),
-    ("duplicate", "Duplicate"),
-    ("other", "Other"),
+/// (URL word, button label, what it does).
+const ACTIONS: [(&str, &str, &str); 3] = [
+    ("acknowledge", "Acknowledge", "Tells everyone you're on it."),
+    ("unacknowledge", "Mark as triggered", "Puts it back to triggered, as if nobody had acknowledged it."),
+    ("resolve", "Resolve", "Closes the incident and all of its alerts. If the problem comes back, a new incident opens."),
 ];
 
-pub fn reasons() -> Vec<(String, String)> {
-    REASONS
+fn find(action: &str) -> WebResult<(&'static str, &'static str, &'static str)> {
+    ACTIONS
         .iter()
-        .map(|(a, b)| (a.to_string(), b.to_string()))
-        .collect()
+        .copied()
+        .find(|a| a.0 == action)
+        .ok_or_else(|| not_found("such action"))
 }
 
-pub(super) fn reason(code: &str) -> Option<ClearReason> {
-    Some(match code {
-        "fixed" => ClearReason::Fixed,
-        "false_alarm" => ClearReason::FalseAlarm,
-        "planned_work" => ClearReason::PlannedWork,
-        "duplicate" => ClearReason::Duplicate,
-        "other" => ClearReason::Other,
-        _ => return None,
-    })
-}
-
-/// The next 8:00 AM, local time.
-fn next_8am(now_ms: i64) -> i64 {
-    let now = Local
-        .timestamp_millis_opt(now_ms)
-        .single()
-        .unwrap_or_else(Local::now);
-    let mut day = now.date_naive();
-    if now.time() >= chrono::NaiveTime::from_hms_opt(8, 0, 0).unwrap() {
-        day += Duration::days(1);
-    }
-    day.and_hms_opt(8, 0, 0)
-        .and_then(|t| t.and_local_timezone(Local).earliest())
-        .map(|t| t.timestamp_millis())
-        .unwrap_or(now_ms + 8 * 60 * MINUTE)
-}
-
-fn snooze_options(now: i64) -> Vec<(String, String)> {
-    vec![
-        (
-            "1h".into(),
-            format!("1 hour (until {})", clock_time(now + 60 * MINUTE)),
-        ),
-        (
-            "4h".into(),
-            format!("4 hours (until {})", clock_time(now + 240 * MINUTE)),
-        ),
-        ("8am".into(), format!("Until {}", clock_time(next_8am(now)))),
-    ]
-}
-
-#[derive(askama::Template)]
+#[derive(Template)]
 #[template(path = "sheet.html")]
-struct SheetPage {
+struct Sheet {
     l: Layout,
-    c: Card,
-    crumb: String,
-    slug: String,
-    label: String,
-    lines: Vec<String>,
-    is_clear: bool,
-    is_snooze: bool,
-    reasons: Vec<(String, String)>,
-    snooze: Vec<(String, String)>,
-    error: Option<String>,
+    i: IncidentRow,
+    action: &'static str,
+    label: &'static str,
+    explain: &'static str,
 }
 
-async fn page(
-    s: &super::AppState,
-    u: &User,
-    id: i64,
-    kind: ActionKind,
-    error: Option<String>,
-) -> WebResult<Html<String>> {
-    let a = db::alarm(&s.engine.db, id)
+pub async fn show(
+    State(s): St,
+    u: User,
+    Path((n, action)): Path<(i64, String)>,
+) -> WebResult<Response> {
+    let (action, label, explain) = find(&action)?;
+    let inc = db::incident(&s.engine.db, n)
         .await?
-        .ok_or_else(|| not_found("That alarm"))?;
-    let lines = s.engine.explain(&a, kind).await?;
-    let c = card(&s.engine, &a, &u.person.id).await?;
-    Ok(render(&SheetPage {
-        l: u.page("alarms", format!("{} · {}", kind.label(), a.title)),
-        c,
-        crumb: kind.label().into(),
-        slug: kind.slug().into(),
-        label: kind.label().into(),
-        lines,
-        is_clear: kind == ActionKind::AllClear,
-        is_snooze: kind == ActionKind::Snooze,
-        reasons: reasons(),
-        snooze: snooze_options(s.engine.clock.now()),
-        error,
+        .ok_or_else(|| not_found(&format!("incident #{n}")))?;
+    let i = IncidentRow::new(&inc, s.engine.now());
+    Ok(render(&Sheet {
+        l: u.layout("incidents", format!("{label} #{n}")),
+        i,
+        action,
+        label,
+        explain,
     }))
 }
 
-fn kind_of(slug: &str) -> WebResult<ActionKind> {
-    ActionKind::from_slug(slug).ok_or_else(|| not_found("That action"))
-}
-
-pub async fn sheet(
-    State(s): St,
-    u: User,
-    Path((id, slug)): Path<(i64, String)>,
-) -> WebResult<Html<String>> {
-    page(&s, &u, id, kind_of(&slug)?, None).await
-}
-
-#[derive(Deserialize)]
-pub struct SheetForm {
+#[derive(Deserialize, Default)]
+pub struct ActForm {
     #[serde(default)]
-    reason: String,
-    #[serde(default)]
-    snooze: String,
+    note: String,
 }
 
 pub async fn act(
     State(s): St,
     u: User,
-    Path((id, slug)): Path<(i64, String)>,
-    Form(f): Form<SheetForm>,
+    Path((n, action)): Path<(i64, String)>,
+    Form(f): Form<ActForm>,
 ) -> WebResult<Response> {
-    let kind = kind_of(&slug)?;
-    let now = s.engine.clock.now();
-    let action = match kind {
-        ActionKind::Ack => Action::Ack,
-        ActionKind::Unack => Action::Unack,
-        ActionKind::Snooze => Action::Snooze {
-            until: match f.snooze.as_str() {
-                "4h" => now + 240 * MINUTE,
-                "8am" => next_8am(now),
-                _ => now + 60 * MINUTE,
-            },
-        },
-        ActionKind::EscalateNow => Action::EscalateNow,
-        // The page's picker always sends one; "Other" if not.
-        ActionKind::AllClear => Action::AllClear {
-            reason: reason(&f.reason).unwrap_or(ClearReason::Other),
-        },
-        ActionKind::Reopen => Action::Reopen,
+    let (action, _, _) = find(&action)?;
+    let by = u.actor();
+    match action {
+        "acknowledge" => s.engine.acknowledge(&[n], &by, &f.note).await?,
+        "unacknowledge" => s.engine.unacknowledge(&[n], &by, &f.note).await?,
+        _ => s.engine.resolve(&[n], &by, &f.note).await?,
     };
-    match s
-        .engine
-        .act(id, action, &Actor::person(&u.person.id, "hub page"))
-        .await
-    {
-        // Ack and All clear come back with Undo.
-        Ok(()) if kind.is_primary() => {
-            Ok(Redirect::to(&format!("/alarms/{id}?done={slug}")).into_response())
-        }
-        Ok(()) => Ok(Redirect::to(&format!("/alarms/{id}")).into_response()),
-        Err(e) => {
-            let p = page(&s, &u, id, kind, Some(format!("{e:#}")))
-                .await
-                .map_err(|_| WebError::Status(StatusCode::BAD_REQUEST, format!("{e:#}")))?;
-            Ok((StatusCode::UNPROCESSABLE_ENTITY, p).into_response())
-        }
-    }
-}
-
-#[derive(Deserialize)]
-pub struct NoteForm {
-    #[serde(default)]
-    note: String,
-}
-
-/// Saves the alarm's one shared note (D57).
-pub async fn note(
-    State(s): St,
-    u: User,
-    Path(id): Path<i64>,
-    Form(f): Form<NoteForm>,
-) -> WebResult<Response> {
-    s.engine
-        .act(
-            id,
-            Action::SetNote { note: f.note },
-            &Actor::person(&u.person.id, "hub page"),
-        )
-        .await?;
-    Ok(Redirect::to(&format!("/alarms/{id}")).into_response())
+    Ok(Redirect::to(&format!("/incidents/{n}")).into_response())
 }
