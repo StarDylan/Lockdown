@@ -6,3 +6,7 @@ include = ["custom_components/**/*.py", "tests/lockdown_ha/**/*.py"]
 [lint]
 select = ["E", "F", "W", "I", "B", "UP", "BLE"]
 ignore = ["B017"]
+
+[lint.isort]
+known-first-party = ["custom_components"]
+known-third-party = ["homeassistant"]

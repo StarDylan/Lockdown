@@ -2,10 +2,10 @@
 
 import asyncio
 
+from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.lockdown.const import DOMAIN
-from homeassistant import config_entries
 
 from .conftest import LONG_TOKEN, SETUP_TOKEN
 
