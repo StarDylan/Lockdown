@@ -18,6 +18,7 @@ mod presence;
 mod service_settings;
 mod services;
 mod sheet;
+mod tokens;
 mod trigger;
 mod view;
 
@@ -146,6 +147,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .merge(crate::ha::router())
         .merge(crate::agents::router())
         .merge(computers::router())
+        .merge(tokens::router())
         .route("/healthz", get(healthz))
         .route("/metrics", get(metrics))
         .route(
@@ -182,7 +184,7 @@ async fn healthz(State(s): St) -> Response {
 }
 
 async fn metrics(State(s): St) -> Response {
-    match crate::metrics::render(&s.engine.db).await {
+    match crate::metrics::render(&s.engine.db, s.agents.connected().len()).await {
         Ok(body) => ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], body).into_response(),
         Err(e) => WebError::from(e).into_response(),
     }

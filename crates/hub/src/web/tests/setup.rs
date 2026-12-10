@@ -124,6 +124,24 @@ async fn health_and_metrics() {
         m.contains("lockdown_incidents_open{status=\"triggered\",urgency=\"high\"} 1"),
         "{m}"
     );
+    assert!(m.contains("lockdown_agents_connected 0"), "{m}");
+    assert!(!m.contains("lockdown_backup"), "{m}");
+    let ran = crate::backup::LastRun {
+        ran_at: 1_765_000_000_000,
+        file: Some("lockdown-2025-12-06.db".into()),
+        error: None,
+    };
+    crate::backup::save(&h.state.engine.db, &ran).await.unwrap();
+    let m = h.get("/metrics", "").await.body;
+    assert!(
+        m.contains("lockdown_backup_last_success_timestamp_seconds 1765000000"),
+        "{m}"
+    );
+    let page = h.get("/integrations", &h.member).await.body;
+    assert!(
+        page.contains("lockdown-2025-12-06.db in /data/backups"),
+        "{page}"
+    );
     let css = h.get("/static/app.css", "").await;
     assert!(css.body.contains("--brand"));
 }

@@ -1,4 +1,4 @@
-"""Lockdown for Home Assistant (docs/v2/homeassistant.md).
+"""Lockdown for Home Assistant (docs/homeassistant.md).
 
 Connects to a Lockdown hub so its people can be notified through Home
 Assistant, automations can trigger, acknowledge and resolve incidents, and

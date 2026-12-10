@@ -18,6 +18,8 @@ struct ListPage {
     l: Layout,
     ha: super::ha::HaCard,
     rows: Vec<IntegrationRow>,
+    /// The last nightly backup, and whether it worked.
+    backup: Option<(String, bool)>,
 }
 
 pub async fn list(State(s): St, u: User) -> WebResult<Response> {
@@ -39,6 +41,9 @@ pub async fn list(State(s): St, u: User) -> WebResult<Response> {
         l: u.layout("integrations", "Integrations"),
         ha: super::ha::card(&s).await?,
         rows,
+        backup: crate::backup::last_run(db)
+            .await?
+            .map(|r| (r.describe(), r.error.is_none())),
     }))
 }
 

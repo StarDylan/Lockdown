@@ -1,5 +1,5 @@
 """A fake Lockdown hub for the integration's tests: it swaps connection
-tokens and speaks the WebSocket protocol in docs/v2/homeassistant.md."""
+tokens and speaks the WebSocket protocol in docs/homeassistant.md."""
 
 from __future__ import annotations
 

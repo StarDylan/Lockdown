@@ -1,4 +1,4 @@
-//! The one connection to the hub (`desktop-agent.md` § Talking to the hub).
+//! The one connection to the hub (`clients.md` § Protocol).
 //!
 //! It runs on its own thread with a single-threaded tokio runtime and
 //! waits on events: the hub pushes, the agent never polls. If the hub is

@@ -1,4 +1,4 @@
-/* Lockdown hub: light mode only (V1). Grown from docs/v2/mockup/style.css. */
+/* Lockdown hub: light mode only (V1). Grown from docs/mockup/style.css. */
 :root {
   --ink: #1b1f24; --ink-2: #4a5360; --ink-3: #6b7480;
   --line: #dfe3e8; --line-2: #eef1f4; --bg: #f6f7f9; --card: #fff;
@@ -269,3 +269,5 @@ table.mapping select { width: auto; }
 details.typed { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
 details.typed summary { cursor: pointer; color: var(--link); }
 .keybox + h2 { margin-top: 20px; }
+.row-form { margin: 18px 0 12px; }
+.code + h2 { margin-top: 20px; }

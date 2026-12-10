@@ -1,49 +1,33 @@
 # Lockdown
 
-A self-hosted home alarm system with severity levels. **Grafana** decides when something is wrong, and so can a **Home Assistant** automation made from a blueprint, or a script. A small **Rust hub** decides who hears about it, tracks acks and escalation, and keeps history. **Home Assistant** sends iPhone pushes and changes the lights. Native **desktop agents** on macOS and Windows show corner cards, hazard popups and a full-screen **CODE RED** takeover. A **Stream Deck plugin** shows alarm status at a glance. Alarms are **E, P-high, P-medium or P-low**; who hears about one, and how, works like PagerDuty: escalation policies, and each person's own notification rules ([`routing.md`](routing.md)).
+A small, self-hosted incident system for a household, in the style of PagerDuty. Anything can send it alerts: Grafana's alert rules, Home Assistant automations, or a curl in a script. It groups them into incidents on **services**, follows each service's **escalation policy**, and tells people the way their own **notification rules** say: a critical push to a phone, a Home Assistant script that turns the lights red, or a banner, popup or full-screen CODE RED takeover on their computer. A Stream Deck key shows the state at a glance. The pages are light mode only and follow PagerDuty's layout.
 
-> Status: **all five phases are built**: the hub and its web page (Phases 1 and 2), the desktop agent (Phase 3), the Stream Deck plugin (Phase 4), and the Home Assistant blueprints, Grafana dashboard and nightly backups (Phase 5). They've been tested against fakes, and still need trying against the real OIDC provider, Grafana, Home Assistant, Mac, Windows PC and Stream Deck (see [`roadmap.md`](roadmap.md)). Agents start with [`../CLAUDE.md`](../CLAUDE.md).
-
-## Documents
+Status: **all five phases are built** ([`roadmap.md`](roadmap.md)). What's left is trying it against the real systems: Dylan's OIDC provider and Grafana, HACS on Home Assistant with a real iPhone, and the desktop agent on the Mac and the Windows PC.
 
 | Doc | What's in it |
 |---|---|
-| [`decisions.md`](decisions.md) | Every decision the owner made, in order, including superseded ones. **Read first.** |
-| [`install.md`](install.md) | Installing everything: the hub (compose, OIDC, Grafana, VictoriaMetrics, Home Assistant, CI), backups, the blueprints and dashboard, the desktop agents and the Stream Deck plugin |
-| [`architecture.md`](architecture.md) | Components, data flow, network, who owns which settings, Grafana and Home Assistant integration |
-| [`routing.md`](routing.md) | Levels, where alarms come from, alarm labels, escalation policies, personal notification rules, safety rules |
-| [`alarm-lifecycle.md`](alarm-lifecycle.md) | Triggered / Acknowledged / Resolved, every action, the note, the timeline |
-| [`hub.md`](hub.md) | The Rust hub: interfaces, environment, hub web page and sign-in, SQLite schema, escalation engine |
-| [`desktop-agent.md`](desktop-agent.md) | Native desktop agent, alert styles, resource budget |
-| [`streamdeck.md`](streamdeck.md) | The Stream Deck plugin: installing it, the status key, troubleshooting, working on it |
-| [`user-stories.md`](user-stories.md) | Fourteen minute-by-minute scenarios plus the scenario catalog |
-| [`roadmap.md`](roadmap.md) | Build phases with acceptance criteria, open questions, things to verify |
-| [`flows.html`](flows.html) | Visual walkthrough with mock-ups and user stories (open in a browser). It predates escalation policies and the new levels (D55–D59); the Markdown docs are correct. |
+| [`decisions.md`](decisions.md) | Every decision, with who made it. **Read first** |
+| [`install.md`](install.md) | Installing the hub, connecting sources, Home Assistant and computers, monitoring and backups |
+| [`architecture.md`](architecture.md) | Components, data flow, who owns what, network, environment, hub layout |
+| [`model.md`](model.md) | Services, integrations, alerts, incidents; urgency and priority; dedup and grouping; states and actions; drills |
+| [`api.md`](api.md) | The trigger API, the Events v2-compatible endpoint, Grafana setup, and the scripts API |
+| [`notifications.md`](notifications.md) | Escalation policies, contact methods, notification rules, presence, timers, maintenance windows |
+| [`homeassistant.md`](homeassistant.md) | The HACS integration: setup, connection, pushes, actions, entities |
+| [`clients.md`](clients.md) | The desktop agent and the Stream Deck plugin |
+| [`ui.md`](ui.md) | Page rules and routes |
+| [`roadmap.md`](roadmap.md) | What was built in each phase, and what's still to try for real |
 
-## Repo layout
+The mockup in [`mockup/`](mockup/) set the look; open its pages in a browser.
 
-```
-Cargo.toml                    # Rust workspace
-crates/protocol/              # shared types: levels, alarm states, agent <-> hub messages
-crates/hub/                   # lockdown-hub: src/, templates/, static/, migrations/, Dockerfile
-crates/agent/                 # desktop agent for macOS and Windows (not built by default)
-streamdeck/                   # Stream Deck plugin (TypeScript)
-compose.sample.yml            # sample compose service for the hub
-homeassistant/blueprints/     # Home Assistant blueprints (alarm from a state or a number, lights by level, hub offline)
-grafana/                      # Grafana dashboard to import
-.woodpecker/                  # CI: hub (test, then build and push the image to zot) and streamdeck
-docs/                         # everything you're reading
-```
-
-## The plan in one picture
+## Repository
 
 ```
- Your data ──▶ Grafana ──webhook──▶ lockdown-hub (Rust, Docker, SQLite) ──▶ Home Assistant ──▶ iPhones, lights
- (HA sensors    rules, levels,       alarm state, acks, escalation,        (MQTT + HA API)
-  via Victoria- silences            people, policies, rules, history
-  Metrics,                                  │
-  servers)                                  ├──WebSocket (LAN / Tailscale)──▶ Desktop agents (macOS, Windows)
-                                            │                                     └─localhost─▶ Stream Deck plugin
-                                            ├──▶ Hub web page: alarms, history, escalation, rules, people
-                                            └──/metrics──▶ VictoriaMetrics ──▶ Grafana (hub heartbeat)
+crates/hub/            # the hub: Rust (axum, sqlx SQLite, askama + htmx), its Dockerfile and migrations
+crates/protocol/       # messages shared by the hub, the desktop agent and the Stream Deck plugin
+crates/agent/          # the desktop agent for macOS and Windows (Rust, Slint); not built by default
+streamdeck/            # the Stream Deck plugin (TypeScript, Elgato's SDK)
+custom_components/     # the Home Assistant integration (Python), installed with HACS (hacs.json)
+tests/lockdown_ha/     # the integration's tests, against a fake hub
+compose.sample.yml     # the hub's compose service: connection details and secrets only
+.woodpecker/           # CI: hub.yaml, streamdeck.yaml, homeassistant.yaml
 ```

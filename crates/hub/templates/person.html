@@ -49,6 +49,11 @@
       <dl class="kv small">{% for r in presence.now %}<dt>{{ r.label }}</dt><dd class="{{ r.class }}">{{ r.value }}</dd>{% endfor %}</dl>
       <p class="muted small">Rules that depend on something unknown run anyway, and the timeline says so. <a href="/people/{{ p.id }}?tab=presence">Set up presence</a></p>
     </div>
+    {% if can_edit %}<div class="card pad">
+      <h3>Scripts</h3>
+      <p class="muted small">Personal API tokens let scripts read and act on incidents as {{ p.name }}.</p>
+      <a class="btn sm" href="/people/{{ p.id }}/tokens">API tokens</a>
+    </div>{% endif %}
     <div class="card pad">
       <h3>On escalation policies</h3>
       {% if policies.is_empty() %}<p class="muted small">None yet.</p>{% else %}

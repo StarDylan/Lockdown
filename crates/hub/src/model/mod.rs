@@ -1,4 +1,4 @@
-//! Urgency, priority, severity and statuses (docs/v2/model.md, V6).
+//! Urgency, priority, severity and statuses (docs/model.md, V6).
 
 use serde::{Deserialize, Serialize};
 

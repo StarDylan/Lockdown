@@ -1,4 +1,4 @@
-# Model and lifecycle (v2)
+# Model and lifecycle
 
 The words follow PagerDuty's, so anyone who has used it already knows them.
 

@@ -1,4 +1,4 @@
-//! Incidents as the agents and the Stream Deck see them (`docs/v2/clients.md`):
+//! Incidents as the agents and the Stream Deck see them (`docs/clients.md`):
 //! an urgency, a priority, a status and the colour they make together.
 
 use serde::{Deserialize, Serialize};

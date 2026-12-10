@@ -36,4 +36,5 @@
   </table>
   {% endif %}
 </div>
+{% if let Some((line, ok)) = backup %}<p class="small {% if ok %}muted{% else %}warn{% endif %}">{% if !ok %}⚠ {% endif %}{{ line }}. The hub backs up its database every night after 3 AM and keeps 14 copies.</p>{% endif %}
 {% endblock %}

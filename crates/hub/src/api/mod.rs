@@ -1,9 +1,11 @@
 //! The trigger API (api.md): Lockdown's own `POST /api/v2/alerts`, and the
 //! Events v2-compatible `POST /v2/enqueue` (V4). Both find the integration
-//! by its key and hand a parsed `Event` to the engine.
+//! by its key and hand a parsed `Event` to the engine. The scripts API
+//! (`scripts`) reads and acts on incidents with personal tokens.
 
 mod events_v2;
 mod native;
+mod scripts;
 
 pub use native::{answer, parse};
 
@@ -23,6 +25,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/v2/alerts", post(native::with_header))
         .route("/api/v2/alerts/{key}", post(native::with_path))
         .route("/v2/enqueue", post(events_v2::enqueue))
+        .merge(scripts::router())
         .layer(DefaultBodyLimit::max(MAX_BODY))
 }
 

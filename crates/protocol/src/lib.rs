@@ -1,5 +1,5 @@
 //! Types shared by the Lockdown hub, the desktop agent and the Stream Deck
-//! plugin (`docs/v2/clients.md`), so none of them can drift apart: the
+//! plugin (`docs/clients.md`), so none of them can drift apart: the
 //! agent's sign-in (D47), its WebSocket messages and the incidents in them.
 
 mod deck;

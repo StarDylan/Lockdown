@@ -8,6 +8,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePo
 use std::path::Path;
 use std::str::FromStr;
 
+mod api_tokens;
 mod assign;
 mod devices;
 mod ha;
@@ -19,6 +20,7 @@ mod policies;
 mod presence;
 mod services;
 
+pub use api_tokens::*;
 pub use assign::*;
 pub use devices::*;
 pub use ha::*;

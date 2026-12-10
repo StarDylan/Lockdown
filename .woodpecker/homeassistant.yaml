@@ -5,7 +5,7 @@
 # nothing to publish.
 when:
   - event: [push, manual]
-    branch: [main, lockdown-v2]
+    branch: main
     path:
       include: [custom_components/**, tests/lockdown_ha/**, hacs.json, ruff.toml, .woodpecker/homeassistant.yaml]
   - event: pull_request

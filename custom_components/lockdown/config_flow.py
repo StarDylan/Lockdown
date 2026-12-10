@@ -1,6 +1,6 @@
 """Setting Lockdown up in Home Assistant's UI: the hub's address and the
 one-time connection token from the hub's Integrations page, swapped for a
-long-lived token (docs/v2/homeassistant.md, "Setup").
+long-lived token (docs/homeassistant.md, "Setup").
 """
 
 from __future__ import annotations

@@ -11,6 +11,7 @@ use tower::ServiceExt;
 
 mod phase2;
 mod phase3;
+mod phase5;
 mod setup;
 
 /// A hub with one service, an admin (Dylan) and a member (Sam).

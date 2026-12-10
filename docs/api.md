@@ -1,4 +1,6 @@
-# Trigger API (v2)
+# API
+
+The hub's JSON API has two halves: the **trigger API**, which sends alerts in with an integration's key, and the **scripts API** (at the end), which reads and acts on incidents with a person's token.
 
 There are two ways to send alerts, and both reach the same code (V4):
 
@@ -129,6 +131,56 @@ Grafana sends `resolve` with the same dedup key when the alert clears, so the in
 
 The HA integration's `lockdown.trigger`, `lockdown.acknowledge` and `lockdown.resolve` actions take the same fields, plus `service` (`homeassistant.md`). They don't need a key: the integration's own long-lived token is enough. The integration's endpoints, `POST /api/v2/ha/connect` and `GET /api/v2/ha/ws`, are described in `homeassistant.md`.
 
-## Scripts API (phase 5)
+## Scripts API
 
-Reading and acting on incidents from scripts (`GET /api/v2/incidents`, `POST /api/v2/incidents/{n}/acknowledge` and so on), with personal tokens made on the person's page. Like v1's D60, it never changes setup.
+Scripts can read incidents and act on them with a **personal API token**. Each person makes their own on **People › (their name) › API tokens** (a token acts as the person who made it, so only they can make one; admins can see and revoke anyone's). A token starts with `ldk_`, is shown once and is stored hashed (V38). Like the pages, the scripts API **never changes setup** (V39). To send alerts in, use an integration's key and the trigger API above.
+
+Send the token as `Authorization: Bearer ldk_…`. A missing or unknown token gets **401**. Errors look like the trigger API's: `{"ok": false, "error": "…", "docs": "…"}`. Times are RFC 3339 in UTC (scripts parse them; people see 12-hour times on the pages).
+
+| Call | Does |
+|---|---|
+| `GET /api/v2/me` | Who the token belongs to: `id`, `name`, `is_admin` |
+| `GET /api/v2/services` | Every service: `id`, `name`, `description`, `escalation_policy` |
+| `GET /api/v2/incidents` | Incidents, newest first. Query: `status` (comma-separated `triggered`, `acknowledged`, `resolved`, or `open`, the default, or `any`), `urgency` (`high`, `low`), `service` (ID), `mine=true` (assigned to the token's person), `limit` (default 25, up to 100) |
+| `GET /api/v2/incidents/{n}` | One incident, with its `alerts` and `timeline` |
+| `POST /api/v2/incidents/{n}/acknowledge` | Acknowledge it |
+| `POST /api/v2/incidents/{n}/unacknowledge` | Mark it as triggered again |
+| `POST /api/v2/incidents/{n}/resolve` | Resolve it and its alerts |
+| `POST /api/v2/incidents/{n}/escalate` | Reach the next layer now |
+| `POST /api/v2/incidents/{n}/snooze` | Snooze an acknowledged incident; `minutes` (1 to 10080) is required |
+| `POST /api/v2/incidents/{n}/notes` | Add `note` to the timeline |
+
+An action's body is optional JSON: `{"note": "On my way"}` adds a note with it, and `snooze` also needs `{"minutes": 60}`. It's done as the token's person and shows on the timeline as theirs. The answer is the incident as it is now, with `"ok": true`. An action that changes nothing (acknowledging an incident that's already acknowledged) is **409**; an unknown incident or action is **404**; a bad body is **400**.
+
+```bash
+curl -H "Authorization: Bearer ldk_…" "http://lockdown.lan:8080/api/v2/incidents?mine=true"
+```
+
+```bash
+curl -X POST -H "Authorization: Bearer ldk_…" -d '{"note": "Door was open"}' \
+  http://lockdown.lan:8080/api/v2/incidents/1041/resolve
+```
+
+An incident looks like this:
+
+```json
+{
+  "number": 1041,
+  "title": "Freezer above -10°C",
+  "status": "acknowledged",
+  "urgency": "high",
+  "priority": "P1",
+  "service": {"id": 1, "name": "Appliances"},
+  "escalation_policy": "Household",
+  "assigned_to": ["Dylan"],
+  "acknowledged_by": "Dylan",
+  "created_at": "2026-12-11T01:31:00Z",
+  "acknowledged_at": "2026-12-11T01:33:00Z",
+  "resolved_at": null,
+  "snoozed_until": null,
+  "merged_into": null,
+  "alert_count": 1,
+  "is_drill": false,
+  "url": "http://lockdown.lan:8080/incidents/1041"
+}
+```

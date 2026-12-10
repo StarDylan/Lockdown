@@ -1,4 +1,4 @@
-# Web UI (v2)
+# Web UI
 
 The UI is **light mode only** and its layout follows PagerDuty's (V1). It's server-rendered with askama, htmx and SSE, in one binary with no JavaScript build step (V11). The look is set by the mockup in `mockup/`, and `crates/hub/static/app.css` grows from `mockup/style.css`.
 
@@ -30,7 +30,8 @@ The UI is **light mode only** and its layout follows PagerDuty's (V1). It's serv
 | `/people`, `/people/{id}` | List; a person's rules by urgency, contact methods, "right now" presence, policies they're on; tabs for Incidents, **Presence** (an HA entity and its "yes" states for home, awake and in a meeting, with the current state) and Notifications (their deliveries). A person edits their own rules and presence; admins can edit anyone's | 2 (Presence tab in 3) |
 | `/people/{id}/rules/new`, `/people/{id}/rules/{rule}`, `/people/{id}/methods/new` | Rule form (urgency, delay, a contact method or "every phone"/"every desktop", style, repeat, conditions) and contact-method form: a phone, notify service or script picked from what HA found, or typed in; desktops come only from pairing | 2 (picking from HA in 3) |
 | `/people/{id}/pair`, `/devices/link` | Pair a computer: how to start from the agent, and the person's computers with whether they're online and in use; the page the agent opens to confirm pairing (admins pick whose computer it is) | 4 |
-| `/integrations` | A **Home Assistant** card (Connected, Not connected or Not set up; versions; what HA found; admins get **Connect Home Assistant** or **New connection token**, and **Disconnect**), then every integration across services | 1 (HA connection in 3) |
+| `/people/{id}/tokens` | API tokens for the scripts API: make one (only for yourself), shown once with curl examples; the list with when each was last used; Revoke. Admins can see and revoke anyone's | 5 |
+| `/integrations` | A **Home Assistant** card (Connected, Not connected or Not set up; versions; what HA found; admins get **Connect Home Assistant** or **New connection token**, and **Disconnect**), then every integration across services, and the last nightly backup at the bottom | 1 (HA connection in 3, backups in 5) |
 | `/integrations/home-assistant/connect` (POST) | The one-time connection token, with the HACS and HA setup steps | 3 |
 | `/maintenance`, `/maintenance/new` | Current and planned windows, each with **End** (or **Delete** if it hasn't started); plan a window for some services with a start and end | 2 |
 | `/sign-in`, `/auth/callback`, `/sign-out` | OIDC (D46) | 1 |

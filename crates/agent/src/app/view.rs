@@ -1,4 +1,4 @@
-//! What goes on screen for which incident (`docs/v2/clients.md`). The hub's
+//! What goes on screen for which incident (`docs/clients.md`). The hub's
 //! `notify` picks the style (the person's notification rule did); these
 //! pure functions decide what stays, so they're tested without windows.
 

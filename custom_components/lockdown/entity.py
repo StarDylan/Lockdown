@@ -1,5 +1,5 @@
 """What every Lockdown entity shares: the Lockdown device, and updating
-from the hub's latest snapshot (docs/v2/homeassistant.md, "Entities")."""
+from the hub's latest snapshot (docs/homeassistant.md, "Entities")."""
 
 from __future__ import annotations
 

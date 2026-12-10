@@ -1,4 +1,4 @@
-"""The one WebSocket to the Lockdown hub (docs/v2/homeassistant.md,
+"""The one WebSocket to the Lockdown hub (docs/homeassistant.md,
 "Connection"). Home Assistant always starts it and reconnects with backoff.
 """
 

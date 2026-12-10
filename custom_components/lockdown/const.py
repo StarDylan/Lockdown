@@ -1,4 +1,4 @@
-"""Constants for the Lockdown integration (docs/v2/homeassistant.md)."""
+"""Constants for the Lockdown integration (docs/homeassistant.md)."""
 
 DOMAIN = "lockdown"
 VERSION = "0.3.0"

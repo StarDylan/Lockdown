@@ -1,9 +1,9 @@
-# Sample compose service for lockdown-hub (v2). Copy it into your compose
+# Sample compose service for lockdown-hub (docs/install.md). Copy it into your compose
 # file and change the names, network and addresses to match yours.
 #
 # Only connection details and secrets belong here. Services, integrations,
 # escalation and notification rules are set up on the hub's pages;
-# sources like Grafana point at the hub (docs/v2/api.md).
+# sources like Grafana point at the hub (docs/api.md).
 
 services:
   lockdown-hub:
@@ -28,6 +28,7 @@ services:
 
       # RUST_LOG: lockdown_hub=debug
     volumes:
+      # The database, and nightly backups in /data/backups (keep 14).
       - lockdown-data:/data
     ports:
       # One port, for the pages, the trigger API and the desktop agents.

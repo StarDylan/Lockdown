@@ -1,4 +1,4 @@
-//! Stream Deck plugin <-> local agent (D30, D35).
+//! Stream Deck plugin <-> local agent (D35, D56).
 
 use crate::{AgentIncident, Colour, IncidentStatus};
 use serde::{Deserialize, Serialize};

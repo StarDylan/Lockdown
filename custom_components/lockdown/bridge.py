@@ -1,6 +1,6 @@
 """What the hub asks of Home Assistant, and what Home Assistant tells the
 hub: the catalog, deliveries, presence states, phone buttons, and the
-snapshot the entities show (docs/v2/homeassistant.md).
+snapshot the entities show (docs/homeassistant.md).
 """
 
 from __future__ import annotations

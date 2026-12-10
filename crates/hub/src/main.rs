@@ -1,8 +1,9 @@
 //! lockdown-hub: a self-hosted, PagerDuty-style incident system
-//! (docs/v2/architecture.md).
+//! (docs/architecture.md).
 
 mod agents;
 mod api;
+mod backup;
 mod db;
 mod engine;
 mod ha;
@@ -83,6 +84,11 @@ async fn serve(cfg: Config) -> Result<()> {
         Engine::new(pool, Arc::new(time::SystemClock), &cfg.public_url)
             .with_outside(outside.clone(), outside),
     );
+    tokio::spawn(backup::run(
+        engine.db.clone(),
+        Arc::new(time::SystemClock),
+        cfg.data_dir.clone(),
+    ));
     tokio::spawn(engine::run_timers(engine.clone()));
     tokio::spawn(ha::follow(engine.clone(), ha.clone()));
     tokio::spawn(agents::follow(engine.clone(), agents.clone()));

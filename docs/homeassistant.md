@@ -1,11 +1,11 @@
-# Home Assistant integration (v2)
+# Home Assistant integration
 
 A custom integration, `lockdown`, installed with HACS (V9). It replaces v1's blueprints, MQTT topics and the hub's long-lived HA token (V10). The code is in `custom_components/lockdown/`, the hub's side in `crates/hub/src/ha/`.
 
 ## Setup (all in GUIs)
 
 1. On the hub, **Integrations › Home Assistant › Connect Home Assistant** shows a one-time **connection token** (`ldha_setup_…`), valid for an hour. Only admins can do this. If HA is already connected, the button says **New connection token**, and using the new token replaces the old connection.
-2. Install **Lockdown** from HACS: **⋮ › Custom repositories**, add `https://github.com/StarDylan/Lockdown` with the type *Integration*, download it and restart HA. The integration lives at `custom_components/lockdown/` in the repository root, with `hacs.json`, because HACS looks there. Until v2 reaches `main`, pick the `lockdown-v2` branch as the version to download.
+2. Install **Lockdown** from HACS: **⋮ › Custom repositories**, add `https://github.com/StarDylan/Lockdown` with the type *Integration*, download it and restart HA. The integration lives at `custom_components/lockdown/` in the repository root, with `hacs.json`, because HACS looks there.
 3. In HA, **Settings › Devices & services › Add integration › Lockdown**. Enter the hub's address, e.g. `http://lockdown-hub:8080`, and paste the token. The integration calls `POST /api/v2/ha/connect` with `{"token": "…"}`, gets back a long-lived token (`ldha_…`), and stores that in HA's config entry. The hub keeps only its SHA-256 (V20).
 4. The hub page shows **Connected**, with HA's version, the integration's version, and how many phones, other notify services, scripts and presence entities HA reported.
 

@@ -1,4 +1,4 @@
-# Escalation and notifications (v2)
+# Escalation and notifications
 
 Two questions, as in PagerDuty:
 
