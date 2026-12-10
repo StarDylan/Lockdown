@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dylan · People · Lockdown</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="nav">
+  <a class="logo" href="incidents.html"><span class="logo-mark">L</span>Lockdown</a>
+  <a class="item" href="incidents.html">Incidents</a>
+  <a class="item" href="service.html">Services</a>
+  <a class="item" href="#">Escalation Policies</a>
+  <a class="item on" href="person.html">People</a>
+  <a class="item" href="#">Integrations</a>
+  <a class="item" href="#">Maintenance</a>
+  <span class="spacer"></span>
+  <input class="search" placeholder="Search incidents, services…">
+  <span class="avatar dy" style="margin-left:12px">DY</span>
+</nav>
+
+<main class="page">
+  <div class="small muted" style="margin-bottom:8px"><a href="#">People</a> › Dylan</div>
+  <div class="head">
+    <span class="avatar dy" style="width:44px;height:44px;font-size:16px">DY</span>
+    <div><h1>Dylan</h1><div class="muted small">Admin · Home Assistant person: <code>person.dylan</code></div></div>
+    <span class="spacer"></span>
+    <button class="btn">Send me a test notification</button>
+  </div>
+
+  <div class="tabs"><a class="on" href="#">Contact methods &amp; rules</a><a href="#">Presence</a><a href="#">Incidents</a></div>
+
+  <div class="grid2">
+    <div class="stack">
+      <div class="card pad">
+        <div class="head" style="margin-bottom:10px"><h2 style="margin:0">High-urgency notification rules</h2><span class="spacer"></span><button class="btn sm">+ Add rule</button></div>
+        <div class="rule"><span class="when">Immediately</span>
+          <span class="grow"><b>Mac · CODE RED takeover</b> <span class="cond">at the computer</span></span><button class="btn sm">Edit</button></div>
+        <div class="rule"><span class="when">Immediately</span>
+          <span class="grow"><b>Script: Flash kitchen lights red</b> <span class="cond">home</span></span><button class="btn sm">Edit</button></div>
+        <div class="rule"><span class="when">After 2 minutes</span>
+          <span class="grow"><b>iPhone · critical push</b> <span class="muted small">(skipped if acked on the Mac)</span></span><button class="btn sm">Edit</button></div>
+        <div class="rule"><span class="when">After 5 minutes</span>
+          <span class="grow"><b>iPhone · critical push</b> <span class="muted small">repeat every 5 minutes until acked</span></span><button class="btn sm">Edit</button></div>
+      </div>
+
+      <div class="card pad">
+        <div class="head" style="margin-bottom:10px"><h2 style="margin:0">Low-urgency notification rules</h2><span class="spacer"></span><button class="btn sm">+ Add rule</button></div>
+        <div class="rule"><span class="when">Immediately</span>
+          <span class="grow"><b>Mac · banner</b> <span class="cond">at the computer</span></span><button class="btn sm">Edit</button></div>
+        <div class="rule"><span class="when">Immediately</span>
+          <span class="grow"><b>iPhone · quiet push</b> <span class="cond">not at a computer</span> <span class="cond">awake</span></span><button class="btn sm">Edit</button></div>
+      </div>
+
+      <div class="card">
+        <div class="bulk"><b>Contact methods</b><span style="flex:1"></span><button class="btn sm">+ Add from Home Assistant</button><button class="btn sm">+ Pair a computer</button></div>
+        <table class="t">
+          <thead><tr><th>Name</th><th>Kind</th><th>Comes from</th><th>Styles</th><th>Last used</th></tr></thead>
+          <tbody>
+            <tr><td><b>iPhone</b></td><td>Push</td>
+              <td><span class="src"><i class="ha">HA</i><code>notify.mobile_app_dylans_iphone</code></span></td>
+              <td>critical · time-sensitive · quiet</td><td>9:37 PM today</td></tr>
+            <tr><td><b>Mac</b></td><td>Desktop agent</td>
+              <td>Dylan's MacBook Pro · <span style="color:var(--green)">● online, in use</span></td>
+              <td>CODE RED takeover · popup · banner</td><td>9:32 PM today</td></tr>
+            <tr><td><b>Windows PC</b></td><td>Desktop agent</td>
+              <td>Office PC · <span class="muted">● online, idle 2 h</span></td>
+              <td>CODE RED takeover · popup · banner</td><td>Dec 8, 10:12 AM</td></tr>
+            <tr><td><b>Script: Flash kitchen lights red</b></td><td>HA script</td>
+              <td><span class="src"><i class="ha">HA</i><code>script.flash_kitchen_red</code></span></td>
+              <td>runs with incident title, urgency and link</td><td>9:32 PM today</td></tr>
+            <tr><td><b>Living room TV</b></td><td>Notify</td>
+              <td><span class="src"><i class="ha">HA</i><code>notify.living_room_tv</code></span></td>
+              <td>message</td><td class="muted">Never</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card pad">
+        <h3>Right now</h3>
+        <dl class="kv">
+          <dt>Home</dt><dd><span style="color:var(--green)">●</span> Yes <span class="muted small">person.dylan</span></dd>
+          <dt>Awake</dt><dd><span style="color:var(--green)">●</span> Yes <span class="muted small">input_boolean.dylan_awake</span></dd>
+          <dt>In a meeting</dt><dd><span class="muted">●</span> No <span class="muted small">calendar.work</span></dd>
+          <dt>At a computer</dt><dd><span style="color:var(--green)">●</span> Mac <span class="muted small">from the agent</span></dd>
+        </dl>
+        <p class="small muted" style="margin:10px 0 0">Each condition can be any Home Assistant entity and the states that count as "yes". Set them on the Presence tab.</p>
+      </div>
+      <div class="card pad">
+        <h3>On escalation policies</h3>
+        <dl class="kv">
+          <dt><a href="#">Appliances</a></dt><dd>Layer 1</dd>
+          <dt><a href="#">Home Safety</a></dt><dd>Layer 1 (everyone)</dd>
+          <dt><a href="#">Homelab</a></dt><dd>Layer 1</dd>
+        </dl>
+      </div>
+      <div class="card pad">
+        <h3>Home Assistant</h3>
+        <p class="small" style="margin:0">Connected through the <b>Lockdown</b> integration. It found 6 notify services and 14 scripts. <a href="#">Refresh</a></p>
+      </div>
+    </div>
+  </div>
+
+  <p class="mock-note">Mockup (V12). Contact methods from Home Assistant (V9a) are picked from what the integration finds, so you never type a service name. Conditions (V9d) are read from HA live. Desktop agents are contact methods with three styles (V7).</p>
+</main>
+</body>
+</html>

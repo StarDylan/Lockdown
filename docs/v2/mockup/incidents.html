@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Incidents · Lockdown</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="nav">
+  <a class="logo" href="incidents.html"><span class="logo-mark">L</span>Lockdown</a>
+  <a class="item on" href="incidents.html">Incidents</a>
+  <a class="item" href="service.html">Services</a>
+  <a class="item" href="#">Escalation Policies</a>
+  <a class="item" href="person.html">People</a>
+  <a class="item" href="#">Integrations</a>
+  <a class="item" href="#">Maintenance</a>
+  <span class="spacer"></span>
+  <input class="search" placeholder="Search incidents, services…">
+  <span class="avatar dy" style="margin-left:12px">DY</span>
+</nav>
+
+<main class="page">
+  <div class="head">
+    <h1>Incidents</h1>
+    <span class="toggle"><i></i>Live</span>
+    <span class="spacer"></span>
+    <a class="btn" href="#">Start a drill</a>
+    <a class="btn primary" href="#">+ New Incident</a>
+  </div>
+
+  <div class="tiles">
+    <div class="tile red"><div class="n">3</div><div class="l">Triggered</div></div>
+    <div class="tile amber"><div class="n">2</div><div class="l">Acknowledged</div></div>
+    <div class="tile"><div class="n">2</div><div class="l">Assigned to me and open</div></div>
+    <div class="tile green"><div class="n">14</div><div class="l">Resolved in the last 7 days</div></div>
+  </div>
+
+  <div class="filters">
+    <span class="seg"><a href="#">Assigned to me</a><a class="on" href="#">All</a></span>
+    <span class="seg"><a class="on" href="#">Open</a><a href="#">Triggered</a><a href="#">Acknowledged</a><a href="#">Resolved</a><a href="#">Any status</a></span>
+    <span class="seg"><a class="on" href="#">Any urgency</a><a href="#">High</a><a href="#">Low</a></span>
+    <span style="flex-basis:100%"></span>
+    <span class="chip"><b>Created</b> in the last 24 hours <span class="x">×</span></span>
+    <span class="chip"><b>Service</b> is any <span class="x">×</span></span>
+    <span class="chip">Sorted by <b>Created ↓</b></span>
+  </div>
+
+  <div class="card">
+    <div class="bulk">
+      <span class="count">2 selected</span>
+      <button class="btn sm">✓ Acknowledge</button>
+      <button class="btn sm">✓✓ Resolve</button>
+      <button class="btn sm">Reassign</button>
+      <button class="btn sm">Snooze ▾</button>
+      <button class="btn sm">Merge</button>
+      <span style="flex:1"></span>
+      <span class="muted small">Showing 7 of 7 · Updated 9:42 PM</span>
+    </div>
+    <table class="t">
+      <thead>
+        <tr>
+          <th style="width:30px"><input type="checkbox"></th>
+          <th>#</th><th>Status</th><th>Priority</th><th>Urgency</th><th>Title</th>
+          <th>Service</th><th>Created</th><th>Alerts</th><th>Assigned to</th><th>Last note</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="sel">
+          <td><input type="checkbox" checked></td>
+          <td class="muted">#1042</td>
+          <td><span class="badge triggered">Triggered</span></td>
+          <td><span class="prio p1">P1</span></td>
+          <td><span class="urg high">High</span></td>
+          <td class="title"><a href="incident.html">Smoke detected in the garage</a>
+            <div class="sub"><span class="src"><i class="ha">HA</i>Home Assistant · binary_sensor.garage_smoke</span></div></td>
+          <td class="nw"><a href="service.html">Home Safety</a></td>
+          <td class="nw">Dec 10, 9:41 PM<div class="sub">1 min ago</div></td>
+          <td>1</td>
+          <td><span class="avatar sm hh">HH</span> <a href="#">Household</a></td>
+          <td class="muted">—</td>
+        </tr>
+        <tr class="sel">
+          <td><input type="checkbox" checked></td>
+          <td class="muted">#1041</td>
+          <td><span class="badge triggered">Triggered</span></td>
+          <td><span class="prio p2">P2</span></td>
+          <td><span class="urg high">High</span></td>
+          <td class="title"><a href="incident.html">Kitchen freezer above -10 °F for 15 minutes</a>
+            <div class="sub"><span class="src"><i class="gf">G</i>Grafana · Freezer temperature</span></div></td>
+          <td class="nw"><a href="service.html">Appliances</a></td>
+          <td class="nw">Dec 10, 9:28 PM<div class="sub">14 min ago</div></td>
+          <td>3</td>
+          <td><span class="avatar sm dy">DY</span> <a href="#">Dylan</a></td>
+          <td class="muted">—</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td class="muted">#1040</td>
+          <td><span class="badge triggered">Triggered</span></td>
+          <td><span class="prio p4">P4</span></td>
+          <td><span class="urg low">Low</span></td>
+          <td class="title"><a href="incident.html">Office printer is out of paper</a>
+            <div class="sub"><span class="src"><i class="api">API</i>API · printer-watch script</span></div></td>
+          <td class="nw"><a href="service.html">Office</a></td>
+          <td class="nw">Dec 10, 8:55 PM<div class="sub">47 min ago</div></td>
+          <td>1</td>
+          <td><span class="avatar sm sa">SA</span> <a href="#">Sam</a></td>
+          <td class="muted">—</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td class="muted">#1039</td>
+          <td><span class="badge acked">Acknowledged</span></td>
+          <td><span class="prio p3">P3</span></td>
+          <td><span class="urg high">High</span></td>
+          <td class="title"><a href="incident.html">Water leak under the upstairs sink</a>
+            <div class="sub"><span class="src"><i class="ha">HA</i>Home Assistant · binary_sensor.bath_leak</span></div></td>
+          <td class="nw"><a href="service.html">Home Safety</a></td>
+          <td class="nw">Dec 10, 7:12 PM<div class="sub">2 h ago</div></td>
+          <td>2</td>
+          <td><span class="avatar sm dy">DY</span> <a href="#">Dylan</a></td>
+          <td>Towels down, plumber booked for 8:00 AM</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td class="muted">#1038</td>
+          <td><span class="badge acked">Acknowledged</span></td>
+          <td><span class="prio p5">P5</span></td>
+          <td><span class="urg low">Low</span></td>
+          <td class="title"><a href="incident.html">NAS volume 1 is 85% full</a>
+            <div class="sub"><span class="src"><i class="pd">EV</i>Events v2 · Uptime Kuma</span></div></td>
+          <td class="nw"><a href="service.html">Homelab</a></td>
+          <td class="nw">Dec 10, 2:03 PM<div class="sub">8 h ago</div></td>
+          <td>1</td>
+          <td><span class="avatar sm dy">DY</span> <a href="#">Dylan</a></td>
+          <td>Will clear old backups this weekend</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td class="muted">#1037</td>
+          <td><span class="badge triggered">Triggered</span> <span class="badge drill">Drill</span></td>
+          <td><span class="prio p1">P1</span></td>
+          <td><span class="urg high">High</span></td>
+          <td class="title"><a href="incident.html">DRILL: Carbon monoxide in the basement</a>
+            <div class="sub">Started by Dylan from the Incidents page</div></td>
+          <td class="nw"><a href="service.html">Home Safety</a></td>
+          <td class="nw">Dec 10, 1:30 PM<div class="sub">8 h ago</div></td>
+          <td>1</td>
+          <td><span class="avatar sm sa">SA</span> <a href="#">Sam</a></td>
+          <td class="muted">—</td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td class="muted">#1036</td>
+          <td><span class="badge resolved">Resolved</span></td>
+          <td><span class="prio p3">P3</span></td>
+          <td><span class="urg low">Low</span></td>
+          <td class="title"><a href="incident.html">Front door left unlocked after 11:00 PM</a>
+            <div class="sub"><span class="src"><i class="ha">HA</i>Home Assistant · lock.front_door</span></div></td>
+          <td class="nw"><a href="service.html">Home Safety</a></td>
+          <td class="nw">Dec 9, 11:04 PM<div class="sub">23 h ago</div></td>
+          <td>1</td>
+          <td><span class="avatar sm sa">SA</span> <a href="#">Sam</a></td>
+          <td>Locked from the app</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="mock-note">Mockup (V12): static HTML showing the look only. Live updates come over SSE, every action is an htmx request, and bulk actions apply to the ticked rows. Each source icon shows where an incident came from: Grafana, Home Assistant, the native API or the Events v2-compatible endpoint.</p>
+</main>
+</body>
+</html>
