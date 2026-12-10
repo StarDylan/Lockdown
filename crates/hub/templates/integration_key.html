@@ -2,17 +2,28 @@
 {% block content %}
 <div class="crumbs"><a href="/services">Services</a> › <a href="/services/{{ i.service_id }}/integrations">{{ i.service }}</a> › {{ i.name }}</div>
 <div class="card pad sheet wide">
+  {% if let Some(key) = key %}
   <h1>{% if rotated %}New key for {{ i.name }}{% else %}{{ i.name }} is ready{% endif %}</h1>
   <p class="callout">Copy the key now. <b>Lockdown shows it only once</b>; it keeps only a fingerprint. If you lose it, make a new one.{% if rotated %} The old key has stopped working.{% endif %}</p>
   <label for="key">Integration key</label>
   <div class="keybox"><input id="key" value="{{ key }}" readonly data-select><button class="btn" type="button" data-copy="#key">Copy</button></div>
+  {% else %}
+  <h1>{{ i.name }} setup guide</h1>
+  <dl class="kv">
+    <dt>Service</dt><dd><a href="/services/{{ i.service_id }}/integrations">{{ i.service }}</a></dd>
+    <dt>Type</dt><dd>{{ i.kind_label }}</dd>
+    <dt>Key</dt><dd><code>{{ i.key_hint }}</code> <span class="muted small">(the whole key was shown once, when it was made)</span></dd>
+    <dt>Last alert</dt><dd>{{ i.last_event }}</dd>
+  </dl>
+  {% endif %}
 
+  {% let shown = key.as_deref().unwrap_or("<integration key>") %}
   {% if kind == "grafana" %}
   <h2>Set up Grafana</h2>
   <ol class="steps">
     <li>In Grafana, open <b>Alerting › Contact points</b> and choose <b>+ Add contact point</b>.</li>
     <li>Name it <b>Lockdown {{ i.service }}</b> and pick the <b>PagerDuty</b> integration.</li>
-    <li>Paste the key above into <b>Integration Key</b>.</li>
+    <li>Paste the integration key into <b>Integration Key</b>.</li>
     <li>Under <b>Optional PagerDuty settings</b>, set <b>API URL</b> to <code>{{ base }}/v2/enqueue</code>. If Grafana runs on the same Docker network, the hub's container address works too, e.g. <code>http://lockdown-hub:8080/v2/enqueue</code>.</li>
     <li>Optionally set <b>Severity</b> to <code>{{ "{{" }} .CommonLabels.severity {{ "}}" }}</code>, so each rule's <code>severity</code> label sets the urgency.</li>
     <li>Choose <b>Test</b>. A test incident opens here, then use it in a notification policy.</li>
@@ -20,14 +31,21 @@
   {% else %}
   <h2>Send a test alert</h2>
   <pre class="code">curl {{ base }}/api/v2/alerts \
-  -H "Authorization: Bearer {{ key }}" \
+  -H "Authorization: Bearer {{ shown }}" \
   -d '{"title": "Test alert from {{ i.name }}", "dedup": "test", "urgency": "low"}'</pre>
   <p class="hint">Then resolve it:</p>
-  <pre class="code">curl {{ base }}/api/v2/alerts/{{ key }} -d '{"action": "resolve", "dedup": "test"}'</pre>
+  <pre class="code">curl {{ base }}/api/v2/alerts/{{ shown }} -d '{"action": "resolve", "dedup": "test"}'</pre>
   {% if kind == "events_v2" %}
   <p class="hint">Anything that speaks PagerDuty Events v2 can use <code>{{ base }}/v2/enqueue</code> with this key as its <code>routing_key</code>.</p>
   {% endif %}
   {% endif %}
-  <div class="row"><a class="btn primary" href="/services/{{ i.service_id }}/integrations">Done</a></div>
+  <div class="row">
+    <a class="btn primary" href="/services/{{ i.service_id }}/integrations">Done</a>
+    {% if l.is_admin %}
+    <span class="spacer"></span>
+    <form method="post" action="/integrations/{{ i.id }}/rotate" class="inline" hx-confirm="Make a new key for {{ i.name }}? The old key stops working at once."><button class="btn">New key</button></form>
+    <form method="post" action="/integrations/{{ i.id }}/delete" class="inline" hx-confirm="Delete {{ i.name }}? Its key stops working at once."><button class="btn danger">Delete</button></form>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

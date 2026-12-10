@@ -21,8 +21,9 @@ The UI is **light mode only** and its layout follows PagerDuty's (V1). It's serv
 | `/incidents/{n}/{action}` | A small confirm sheet with a note box, for people without JavaScript or for bulk actions; htmx shows it as a modal | 1 |
 | `/services` | Table: name, status (triggered or OK), open incidents, policy, integrations | 1 |
 | `/services/new`, `/services/{id}/settings` | Name, description, default urgency, grouping window (and in phase 2, policy, severity mapping, trigger delay, ack timeout, auto-resolve) | 1 |
-| `/services/{id}` | Tabs: **Activity** (recent incidents and suppressed alerts), **Integrations** (keys, plus copy-paste examples for curl, HA and Grafana, with the URL and key filled in), **Settings** | 1 |
-| `/services/{id}/integrations/new` | Pick a kind (Lockdown API, Grafana, Events v2, Home Assistant); the key is shown once, with its setup steps | 1 |
+| `/services/{id}` | Header buttons **Send a test alert** (opens a low-urgency incident) and **+ Add integration**. Tabs: **Activity** (recent incidents and suppressed alerts), **Integrations** (each row has a **Setup guide** button, plus copy-paste examples for curl and Grafana), **Settings**, **Incidents**. The sidebar is read-only: a settings summary with an **Edit settings** button, and the severity mapping. No forms in the sidebar | 1 |
+| `/services/{id}/integrations/new` | A card per kind (Grafana, Lockdown API, Events v2, Home Assistant), each with an **Add** button; the key is shown once, with its setup steps | 1 (Home Assistant in 3) |
+| `/integrations/{id}` | Setup guide: service, type, key hint, last alert and the steps, with the key left as a placeholder; admins get **New key** and **Delete** | 1 |
 | `/escalation-policies`, `/escalation-policies/{id}` | Layers editor: targets, delay, repeat; warnings | 2 |
 | `/people`, `/people/{id}` | Rules by urgency, contact methods, "right now" presence, policies they're on; tabs for Presence and Incidents | 2 |
 | `/integrations` | Every integration across services, plus the Home Assistant connection | 1 (HA connection in 3) |

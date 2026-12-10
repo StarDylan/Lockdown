@@ -94,6 +94,7 @@ input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--brand); ma
 
 /* Definition list */
 dl.kv { display: grid; grid-template-columns: 130px 1fr; gap: 9px 12px; margin: 0; }
+dl.kv + h3 { margin-top: 22px; }
 dl.kv dt { color: var(--ink-3); }
 dl.kv dd { margin: 0; }
 
@@ -203,3 +204,12 @@ a.tile:hover { text-decoration: none; box-shadow: 0 2px 8px rgba(20,30,40,.08); 
   table.t td.note { max-width: none; }
   .row { flex-direction: column; }
 }
+.kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.kind { display: flex; flex-direction: column; margin: 0; }
+.kind p { flex: 1; }
+.kind .btn { align-self: flex-start; }
+.kind-head { display: flex; align-items: center; gap: 8px; }
+.kind-head h2 { margin: 0; }
+.kind.soon { opacity: .7; }
+.side-action { margin: 12px 0 0; }
+.row .spacer { flex: 1; }

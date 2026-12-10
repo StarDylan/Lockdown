@@ -127,3 +127,48 @@ async fn health_and_metrics() {
     let css = h.get("/static/app.css", "").await;
     assert!(css.body.contains("--brand"));
 }
+
+#[tokio::test]
+async fn adding_an_integration_starts_from_buttons() {
+    let h = hub().await;
+    let new = format!("/services/{}/integrations/new", h.service.id);
+    assert_eq!(h.get(&new, &h.member).await.status, StatusCode::FORBIDDEN);
+    let page = h.get(&new, &h.admin).await;
+    assert!(page.body.contains("Add Grafana") && page.body.contains("Add Lockdown API"));
+    let tab = h
+        .get(
+            &format!("/services/{}/integrations", h.service.id),
+            &h.admin,
+        )
+        .await;
+    assert!(tab.body.contains("+ Add integration") && !tab.body.contains("<select id=\"kind\""));
+}
+
+#[tokio::test]
+async fn the_setup_guide_never_shows_the_whole_key() {
+    let h = hub().await;
+    let (id, key) =
+        db::create_integration(&h.state.engine.db, h.service.id, "Washer script", "api", 0)
+            .await
+            .unwrap();
+    let r = h.get(&format!("/integrations/{id}"), &h.member).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert!(r.body.contains("Washer script setup guide") && r.body.contains(&key[..7]));
+    assert!(!r.body.contains(&key));
+    assert!(r.body.contains("Bearer &#60;integration key&#62;"));
+    assert!(
+        !r.body.contains("New key"),
+        "only admins see New key and Delete"
+    );
+}
+
+#[tokio::test]
+async fn anyone_can_send_a_test_alert() {
+    let h = hub().await;
+    let r = h
+        .post(&format!("/services/{}/test", h.service.id), &h.member, "")
+        .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER);
+    let page = h.get(&r.location, &h.member).await;
+    assert!(page.body.contains("Test alert from Sam") && page.body.contains("Low urgency"));
+}

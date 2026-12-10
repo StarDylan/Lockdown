@@ -239,3 +239,19 @@ pub async fn save(
     .await?;
     Ok(Redirect::to(&format!("/services/{id}/settings")).into_response())
 }
+
+/// Send a test alert: opens a low-urgency incident on the service, so
+/// everyone can see what one looks like.
+pub async fn test_alert(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
+    let svc = db::service(&s.engine.db, id)
+        .await?
+        .ok_or_else(|| not_found("such service"))?;
+    let m = crate::engine::Manual {
+        title: format!("Test alert from {}", u.person.name),
+        urgency: Urgency::Low,
+        priority: None,
+        drill: false,
+    };
+    let n = s.engine.open_manual(&svc, &u.actor(), m).await?;
+    Ok(Redirect::to(&format!("/incidents/{n}")).into_response())
+}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/services">Services</a> › <a href="/services/{{ service_id }}/integrations">{{ service }}</a> › Add an integration</div>
+<div class="head"><h1>Add an integration to {{ service }}</h1></div>
+<p class="muted lede">Pick where alerts will come from. Each integration gets its own key, shown once on the next page with its setup steps.</p>
+<div class="kinds">
+  <form method="post" action="/services/{{ service_id }}/integrations" class="card pad kind">
+    <input type="hidden" name="kind" value="grafana"><input type="hidden" name="name" value="">
+    <div class="kind-head"><span class="src"><i class="gf">G</i></span><h2>Grafana</h2></div>
+    <p class="muted">Grafana's built-in PagerDuty contact point, pointed at Lockdown. Alerts resolve by themselves when they clear.</p>
+    <button class="btn primary">Add Grafana</button>
+  </form>
+  <form method="post" action="/services/{{ service_id }}/integrations" class="card pad kind">
+    <input type="hidden" name="kind" value="api"><input type="hidden" name="name" value="">
+    <div class="kind-head"><span class="src"><i class="api">API</i></span><h2>Lockdown API</h2></div>
+    <p class="muted">For curl, scripts and Home Assistant's <code>rest_command</code>. Only a title is required.</p>
+    <button class="btn primary">Add Lockdown API</button>
+  </form>
+  <form method="post" action="/services/{{ service_id }}/integrations" class="card pad kind">
+    <input type="hidden" name="kind" value="events_v2"><input type="hidden" name="name" value="">
+    <div class="kind-head"><span class="src"><i class="pd">EV</i></span><h2>Events v2 compatible</h2></div>
+    <p class="muted">Anything that can send to PagerDuty, like Uptime Kuma or Alertmanager, with its URL pointed at Lockdown.</p>
+    <button class="btn primary">Add Events v2</button>
+  </form>
+  <div class="card pad kind soon">
+    <div class="kind-head"><span class="src"><i class="ha">HA</i></span><h2>Home Assistant</h2></div>
+    <p class="muted">The Lockdown integration for Home Assistant, with a <code>lockdown.trigger</code> action. Coming in phase 3; use the Lockdown API with a <code>rest_command</code> until then.</p>
+    <button class="btn" disabled>Coming soon</button>
+  </div>
+</div>
+<p class="hint">Each integration is named after its type; to tell two apart, look at their keys' first characters.</p>
+<p><a class="btn" href="/services/{{ service_id }}/integrations">Cancel</a></p>
+{% endblock %}

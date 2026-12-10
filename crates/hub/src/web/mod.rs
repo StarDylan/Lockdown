@@ -60,7 +60,13 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/services/{id}/settings",
             get(services::settings).post(services::save),
         )
+        .route(
+            "/services/{id}/integrations/new",
+            get(integrations::new_form),
+        )
+        .route("/services/{id}/test", post(services::test_alert))
         .route("/integrations", get(integrations::list))
+        .route("/integrations/{id}", get(integrations::guide))
         .route("/integrations/{id}/rotate", post(integrations::rotate))
         .route("/integrations/{id}/delete", post(integrations::delete))
         .route("/events", get(events))

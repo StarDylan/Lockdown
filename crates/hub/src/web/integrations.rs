@@ -40,13 +40,14 @@ pub async fn list(State(s): St, u: User) -> WebResult<Response> {
     }))
 }
 
-/// The one page that ever shows a whole key.
+/// An integration's setup guide. Right after it's made or given a new key,
+/// this is the one page that ever shows the whole key (V20).
 #[derive(Template)]
 #[template(path = "integration_key.html")]
 struct KeyPage {
     l: Layout,
     i: IntegrationRow,
-    key: String,
+    key: Option<String>,
     kind: String,
     base: String,
     rotated: bool,
@@ -100,14 +101,14 @@ pub async fn create(
         &serde_json::json!({ "created": name, "service": svc.name, "kind": kind }),
     )
     .await?;
-    key_page(&s, &u, id, key, false).await
+    key_page(&s, &u, id, Some(key), false).await
 }
 
 async fn key_page(
     s: &super::AppState,
     u: &User,
     id: i64,
-    key: String,
+    key: Option<String>,
     rotated: bool,
 ) -> WebResult<Response> {
     let db = &s.engine.db;
@@ -118,7 +119,7 @@ async fn key_page(
         .await?
         .ok_or_else(|| not_found("such service"))?;
     Ok(render(&KeyPage {
-        l: u.layout("services", format!("{} key", i.name)),
+        l: u.layout("services", format!("{} setup guide", i.name)),
         kind: i.kind.clone(),
         i: IntegrationRow::new(&i, &svc.name),
         key,
@@ -143,7 +144,7 @@ pub async fn rotate(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Res
         &serde_json::json!({ "rotated": true }),
     )
     .await?;
-    key_page(&s, &u, id, key, true).await
+    key_page(&s, &u, id, Some(key), true).await
 }
 
 pub async fn delete(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
@@ -163,4 +164,30 @@ pub async fn delete(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Res
     )
     .await?;
     Ok(Redirect::to(&format!("/services/{}/integrations", i.service_id)).into_response())
+}
+
+/// The setup guide, any time later. The key shows only as its hint.
+pub async fn guide(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
+    key_page(&s, &u, id, None, false).await
+}
+
+/// Choosing a type for a new integration: one button per type.
+#[derive(Template)]
+#[template(path = "integration_new.html")]
+struct NewPage {
+    l: Layout,
+    service_id: i64,
+    service: String,
+}
+
+pub async fn new_form(State(s): St, u: User, Path(service): Path<i64>) -> WebResult<Response> {
+    u.require_admin()?;
+    let svc = db::service(&s.engine.db, service)
+        .await?
+        .ok_or_else(|| not_found("such service"))?;
+    Ok(render(&NewPage {
+        l: u.layout("services", format!("Add an integration to {}", svc.name)),
+        service_id: svc.id,
+        service: svc.name,
+    }))
 }
