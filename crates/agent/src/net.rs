@@ -70,10 +70,9 @@ enum End {
 
 #[derive(Default)]
 struct Sticky {
-    /// The latest presence and alarms showing, resent after reconnecting
-    /// (the hub starts every connection at "online, not in use").
+    /// The latest presence, resent after reconnecting (the hub starts
+    /// every connection at "online, not in use").
     presence: Option<AgentMessage>,
-    showing: Option<AgentMessage>,
 }
 
 async fn run(
@@ -163,11 +162,10 @@ async fn wait(
 }
 
 fn keep(sticky: &mut Sticky, m: &AgentMessage) {
-    match m {
-        AgentMessage::Presence { .. } => sticky.presence = Some(m.clone()),
-        AgentMessage::Showing { .. } => sticky.showing = Some(m.clone()),
-        // An ack can't wait: the agent only offers it while online.
-        _ => {}
+    // Acks and resolves can't wait: the agent only offers them while
+    // online. A `shown` from offline is moot: the delivery has failed.
+    if let AgentMessage::Presence { .. } = m {
+        sticky.presence = Some(m.clone());
     }
 }
 
@@ -221,7 +219,6 @@ async fn session(
         has_stream_deck: has_deck.load(Ordering::Relaxed) > 0,
     }];
     first.extend(sticky.presence.clone());
-    first.extend(sticky.showing.clone());
     for m in first {
         if let Err(e) = send(&mut out, &m).await {
             return End::Lost(e);

@@ -1,12 +1,14 @@
 //! lockdown-hub: a self-hosted, PagerDuty-style incident system
 //! (docs/v2/architecture.md).
 
+mod agents;
 mod api;
 mod db;
 mod engine;
 mod ha;
 mod metrics;
 mod model;
+mod outside;
 mod time;
 mod web;
 
@@ -70,12 +72,20 @@ async fn serve(cfg: Config) -> Result<()> {
         .with_context(|| format!("creating {}", cfg.data_dir.display()))?;
     let pool = db::open(&cfg.data_dir.join("lockdown.db")).await?;
     let ha = Arc::new(ha::HaHub::new(pool.clone()));
+    let agents = Arc::new(agents::AgentHub::new(pool.clone()));
+    agents.load().await?;
+    let outside = Arc::new(outside::Outside {
+        ha: ha.clone(),
+        ha_presence: ha.clone(),
+        agents: agents.clone(),
+    });
     let engine = Arc::new(
         Engine::new(pool, Arc::new(time::SystemClock), &cfg.public_url)
-            .with_outside(ha.clone(), ha.clone()),
+            .with_outside(outside.clone(), outside),
     );
     tokio::spawn(engine::run_timers(engine.clone()));
     tokio::spawn(ha::follow(engine.clone(), ha.clone()));
+    tokio::spawn(agents::follow(engine.clone(), agents.clone()));
     let oidc = match cfg.oidc {
         Some(c) => Some(web::Oidc::new(c, &cfg.public_url)?),
         None => {
@@ -88,6 +98,7 @@ async fn serve(cfg: Config) -> Result<()> {
     let state = Arc::new(web::AppState {
         engine,
         ha,
+        agents,
         oidc,
         logins: Default::default(),
     });

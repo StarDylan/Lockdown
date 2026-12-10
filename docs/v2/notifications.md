@@ -28,7 +28,7 @@ A **contact method** belongs to one person.
 
 | Kind | Comes from | Styles or options |
 |---|---|---|
-| **Desktop** | A paired desktop agent (`clients.md`) | **banner** (corner card), **popup** (hazard-striped window), **takeover** (full-screen CODE RED on every monitor). Each plays a sound unless the rule says not to |
+| **Desktop** | A paired desktop agent (`clients.md`) | **banner** (corner card), **popup** (hazard-striped window), **takeover** (full-screen CODE RED on every monitor, with the siren). The agent confirms each one once it's on screen |
 | **Push** | A Home Assistant `notify.mobile_app_*` service | **critical** (sounds through silent mode and Focus), **time-sensitive**, **quiet** (passive). Has Acknowledge and Open buttons. Cleared by tag when the incident resolves |
 | **Notify** | Any other HA `notify.*` service (a TV, Alexa, a Matrix room…) | message only |
 | **Script** | A Home Assistant `script.*` | run with the fields `incident`, `number`, `title`, `urgency`, `priority`, `service`, `url`, `drill` and `event` (`triggered`, `acknowledged` or `resolved`), so one script can flash the lights red and later put them back |
@@ -53,7 +53,7 @@ New people get these defaults:
 
 ### Presence
 
-Each person's presence is set on their page's **Presence** tab. For each signal (home, awake, in a meeting), pick a Home Assistant entity and the states that count as "yes" (as in v1's D45). Left empty, "yes" is `home` for person and device tracker entities and `on` for the rest (`homeassistant.md`, "Presence"). **At a computer** comes from the desktop agents: an agent online and in use. A signal that isn't set up counts as unknown, and a rule that depends on an unknown signal runs anyway, and the timeline says so.
+Each person's presence is set on their page's **Presence** tab. For each signal (home, awake, in a meeting), pick a Home Assistant entity and the states that count as "yes" (as in v1's D45). Left empty, "yes" is `home` for person and device tracker entities and `on` for the rest (`homeassistant.md`, "Presence"). **At a computer** comes from the desktop agents: yes if any of the person's paired computers is online and in use (input in the last 5 minutes, screen unlocked), no if none is, and unknown if they have no paired computer. A signal that isn't set up counts as unknown, and a rule that depends on an unknown signal runs anyway, and the timeline says so.
 
 ## Notifications going out
 

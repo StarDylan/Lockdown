@@ -192,6 +192,7 @@ fn notice(event: NoticeEvent, style: &str) -> Notice {
         urgency: Urgency::Low,
         priority: None,
         drill: false,
+        created_at: 0,
         url: "http://hub.test/incidents/1041".into(),
         person: "Dylan".into(),
         style: style.into(),

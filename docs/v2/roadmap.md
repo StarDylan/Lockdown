@@ -56,15 +56,21 @@ Notes from building it:
 - HACS downloads the default branch, so until v2 reaches `main`, pick the `lockdown-v2` branch when downloading.
 - The trigger page's Home Assistant example is now a `lockdown.trigger` action rather than a `rest_command`.
 
-## Phase 4: desktop agent and Stream Deck  ← next
-- Protocol v2 (`clients.md`): `Urgency` and `Priority` replace `Level`.
-- The hub's agent WebSocket and pairing.
-- The agent adapted: styles per delivery, close, resolve, and the tray list of incidents.
-- The Stream Deck status message and fixture updated on both sides.
+## Phase 4: desktop agent and Stream Deck  ✓ built
+- [x] Protocol v2 (`clients.md`): `Urgency`, `Priority` and `Colour` replace `Level`; `notify`, `close`, `shown`, `resolve`.
+- [x] The hub's agent WebSocket (`/ws/agent`) and pairing (`/devices/link`, `/devices/token`, People › person › Pair a computer).
+- [x] The agent adapted: styles per delivery, close, resolve, the tray list of incidents and Open in browser.
+- [x] The Stream Deck status message and fixture updated on both sides.
 
-**Done when** a high-urgency incident takes over the Mac's screen through Dylan's rule, and acknowledging it there stops his iPhone push rule. This is checked by hand on the Mac and the PC (D43).
+**Done when** a high-urgency incident takes over the Mac's screen through Dylan's rule, and acknowledging it there stops his iPhone push rule. This is checked by hand on the Mac and the PC (D43). The hub's side is tested (`agents/tests/mod.rs`): with Dylan's iPhone rule after 5 minutes, a P1 incident sends his paired Mac a takeover, the Mac's `shown` records it as sent, its `ack` acknowledges as Dylan and closes the alert, and 6 minutes later the iPhone rule hasn't fired. The agent builds and passes clippy for macOS and Windows and its tests on Linux; **still to do by hand: pair the Mac and the PC and watch the takeover, the frame and the tray**.
 
-## Phase 5: finish
+Notes from building it:
+- Presence never queries the database: the agent hub keeps the paired computers in memory, because rules read presence inside the engine's transaction (V35).
+- A delivery to a computer counts as sent only once the agent says `shown` (V34).
+- An alert closes when the incident is acknowledged by anyone, not only by this computer's person (V36).
+- The siren plays only with a takeover; banners and popups are silent (V37).
+
+## Phase 5: finish  ← next
 - The scripts API: personal tokens, and reading and acting on incidents.
 - `install.md` for v2, the compose sample, backups, and `/metrics` for VictoriaMetrics.
 - Remove the v1 docs and `homeassistant/` blueprints from the branch. Rewrite `docs/README.md` and `CLAUDE.md` fully.

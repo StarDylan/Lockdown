@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/people">People</a> › <a href="/people/{{ p.id }}">{{ p.name }}</a> › Pair a computer</div>
+<div class="card pad sheet wide">
+  <h1>Pair a computer</h1>
+  <p>Pairing is started from the computer, by the Lockdown agent for macOS or Windows.</p>
+  <ol class="steps">
+    <li>Install the Lockdown agent on the computer and open it. Its settings open the first time.</li>
+    <li>For the hub's address, use <code>{{ base }}</code>.</li>
+    <li>Press <b>Sign in</b>. The browser opens this hub: sign in if it asks, check the name, {% if l.is_admin %}pick <b>{{ p.name }}</b> as whose computer it is, {% endif %}and press <b>Pair this computer</b>.</li>
+  </ol>
+  <p>The computer then shows up below and as a <b>Desktop</b> contact method on {{ p.name }}'s page. New people's default rules already send to every desktop: a takeover for high urgency and a banner for low.</p>
+  <h2>{{ p.name }}'s computers</h2>
+  {% if computers.is_empty() %}<p class="muted">None paired yet.</p>{% else %}
+  <table class="t">
+    <thead><tr><th>Name</th><th>Status</th><th>About</th></tr></thead>
+    <tbody>{% for c in computers %}
+      <tr><td class="title">{{ c.d.name }}</td><td class="nw"><span class="conn{% if c.online %} connected{% endif %}">{{ c.status }}</span></td><td class="small muted">{{ c.about }}</td></tr>
+    {% endfor %}</tbody>
+  </table>{% endif %}
+  <p><a class="btn" href="/people/{{ p.id }}">Done</a></p>
+</div>
+{% endblock %}

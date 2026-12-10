@@ -2,6 +2,7 @@
 //! `/healthz` and `/metrics`.
 
 mod auth;
+mod computers;
 mod examples;
 mod ha;
 mod incident;
@@ -37,6 +38,7 @@ use std::sync::Arc;
 pub struct AppState {
     pub engine: Arc<Engine>,
     pub ha: Arc<crate::ha::HaHub>,
+    pub agents: Arc<crate::agents::AgentHub>,
     pub oidc: Option<Oidc>,
     pub logins: Pending,
 }
@@ -142,6 +144,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .merge(pages)
         .merge(crate::api::router())
         .merge(crate::ha::router())
+        .merge(crate::agents::router())
+        .merge(computers::router())
         .route("/healthz", get(healthz))
         .route("/metrics", get(metrics))
         .route(

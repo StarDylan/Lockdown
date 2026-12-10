@@ -1,4 +1,4 @@
-//! lockdown-agent: the desktop agent for macOS and Windows (Phase 3).
+//! lockdown-agent: the desktop agent for macOS and Windows (`docs/v2/clients.md`).
 //!
 //! Threads: the UI (Slint's event loop, the tray and every window), `hub`
 //! (the one WebSocket to the hub), `signals` (idle and lock, every 30 s)

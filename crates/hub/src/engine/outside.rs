@@ -1,7 +1,7 @@
 //! What the engine needs from the world: a way to send notifications and a
-//! way to read people's presence. Phase 2 has no real senders yet: desktops
-//! arrive in phase 4 and Home Assistant in phase 3, so until then every
-//! delivery is "not connected" and every signal is unknown.
+//! way to read people's presence. The hub wires in Home Assistant and the
+//! desktop agents (`crate::outside`); until then every delivery is "not
+//! connected" and every signal is unknown.
 
 use crate::db::ContactMethod;
 use crate::model::{MethodKind, Priority, Signal, Urgency};
@@ -27,6 +27,8 @@ pub struct Notice {
     pub urgency: Urgency,
     pub priority: Option<Priority>,
     pub drill: bool,
+    /// When the incident was created, Unix milliseconds.
+    pub created_at: i64,
     pub url: String,
     pub person: String,
     pub style: String,
@@ -60,7 +62,7 @@ pub trait Presence: Send + Sync {
     fn signal<'a>(&'a self, person: i64, signal: Signal) -> BoxFuture<'a, Option<bool>>;
 }
 
-/// Phase 2's stand-in: nothing is connected yet.
+/// The stand-in until something is connected.
 pub struct Unconnected;
 
 impl Notifier for Unconnected {

@@ -1,4 +1,4 @@
-// The one key, Status (D56). Pressing it opens the most severe alarm's
+// The one key, Status (D56). Pressing it opens the worst open incident's
 // sheet on this computer, through the agent; acknowledging happens there.
 
 import {
@@ -60,7 +60,7 @@ export class StatusAction extends SingletonAction {
 	override onKeyDown(ev: KeyDownEvent): void {
 		if (!ev.action.isKey()) return;
 		const s = this.board.status;
-		if (s && s.alarms.length === 0) {
+		if (s && s.triggered + s.acknowledged === 0) {
 			void ev.action.showOk();
 		} else if (!s || !this.board.link.send({ type: "open_list" })) {
 			// The agent isn't there: say so on the key and try to reach it now.

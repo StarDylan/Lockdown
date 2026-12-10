@@ -1,6 +1,6 @@
 //! Deliveries through Home Assistant and presence from its entities
-//! (homeassistant.md, "Notifications sent through HA"). Desktops are the
-//! agents' job (phase 4), so they're still "not connected".
+//! (homeassistant.md, "Notifications sent through HA"). Desktops and "at a
+//! computer" are the agents' job (`crate::outside` sends them there).
 
 use super::{CallError, HaHub};
 use crate::db::{self, ContactMethod};
@@ -85,7 +85,7 @@ impl Notifier for HaHub {
     fn send<'a>(&'a self, m: &'a ContactMethod, n: &'a Notice) -> BoxFuture<'a, Sent> {
         Box::pin(async move {
             if m.kind() == MethodKind::Desktop {
-                return Sent::NotConnected("the desktop agent isn't connected".into());
+                return Sent::NotConnected("desktops are reached through their agent".into());
             }
             let Some((service, data)) = call_for(m, n) else {
                 return Sent::Delivered("Nothing to send".into());
@@ -107,7 +107,7 @@ impl Notifier for HaHub {
 impl Presence for HaHub {
     fn signal<'a>(&'a self, person: i64, s: Signal) -> BoxFuture<'a, Option<bool>> {
         Box::pin(async move {
-            // At a computer comes from the desktop agents (phase 4).
+            // At a computer comes from the desktop agents.
             if s == Signal::AtComputer {
                 return None;
             }

@@ -110,7 +110,7 @@ pub(crate) async fn act(h: &Hub, ha: &FakeHa, id: u64, data: Value) -> Out {
     .await
 }
 
-async fn timeline(h: &Hub, n: i64) -> Vec<String> {
+pub(crate) async fn timeline(h: &Hub, n: i64) -> Vec<String> {
     db::timeline(&h.state.engine.db, n)
         .await
         .unwrap()
@@ -280,7 +280,7 @@ async fn presence_comes_from_the_watched_entities() {
     assert_eq!(
         e.presence.signal(dylan, Signal::AtComputer).await,
         None,
-        "phase 4"
+        "no computer is paired"
     );
 
     ha.drop_connection();

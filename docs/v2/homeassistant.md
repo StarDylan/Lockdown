@@ -93,7 +93,7 @@ Lights can work two ways:
 
 ## Presence
 
-Each person's **Presence** tab on the hub picks an entity for **home**, **awake** and **in a meeting**, from the entities HA reported (or typed), and the states that count as yes. Left empty, those default to `home` for `person` and `device_tracker` entities, and `on` for the rest. A state of `unknown` or `unavailable`, an entity HA hasn't reported, or HA being disconnected all make the signal unknown, so rules that depend on it run anyway and the timeline says so. **At a computer** comes from the desktop agents (phase 4).
+Each person's **Presence** tab on the hub picks an entity for **home**, **awake** and **in a meeting**, from the entities HA reported (or typed), and the states that count as yes. Left empty, those default to `home` for `person` and `device_tracker` entities, and `on` for the rest. A state of `unknown` or `unavailable`, an entity HA hasn't reported, or HA being disconnected all make the signal unknown, so rules that depend on it run anyway and the timeline says so. **At a computer** comes from the desktop agents (`clients.md`).
 
 ## Testing
 

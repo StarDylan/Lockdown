@@ -139,5 +139,5 @@ async fn presence_is_set_on_each_persons_page() {
         "{}",
         r.body
     );
-    assert!(r.body.contains("From the desktop agents (phase 4)"));
+    assert!(r.body.contains("Unknown: no computer is paired"));
 }

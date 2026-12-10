@@ -2871,6 +2871,7 @@ dependencies = [
  "chrono",
  "futures-util",
  "hex",
+ "lockdown-protocol",
  "rand 0.8.8",
  "reqwest",
  "serde",

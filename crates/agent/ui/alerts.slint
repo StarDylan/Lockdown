@@ -1,6 +1,6 @@
-// The alerts: a toast (P-low, P-medium) and the hazard popup (P-high). The CODE RED
-// takeover (E) is in takeover.slint. Each is its own window, created when
-// an alert arrives and destroyed when it's acked or resolved.
+// The alerts a notification rule can pick: a banner (Toast) and the hazard
+// popup. The CODE RED takeover is in takeover.slint. Each is its own window,
+// created when an alert arrives and destroyed when it's closed.
 import { Palette, Btn, Link, HazardTape, Field } from "parts.slint";
 
 // "DRILL" stamp, solid yellow like the hub page's.
@@ -18,12 +18,12 @@ component DrillStamp inherits Rectangle {
     }
 }
 
-// A card in the corner for P-low and P-medium. It stays until this person
-// acknowledges the alarm or it resolves: no close button, no timeout.
+// A banner in the corner. It stays until the incident is acknowledged or
+// resolved: no close button, no timeout.
 export component Toast inherits Window {
     in property <string> heading;
     in property <string> detail;
-    in property <int> level;
+    in property <int> colour;
     in property <string> code;
     in property <bool> drill;
     in property <string> error;
@@ -44,7 +44,7 @@ export component Toast inherits Window {
     Rectangle {
         x: 0;
         width: 6px;
-        background: Palette.level[root.level];
+        background: Palette.colour[root.colour];
     }
     VerticalLayout {
         padding: 12px;
@@ -57,10 +57,10 @@ export component Toast inherits Window {
                 height: badge.preferred-height + 4px;
                 border-radius: 8px;
                 border-width: 1.5px;
-                border-color: Palette.level[root.level];
+                border-color: Palette.colour[root.colour];
                 badge := Text {
                     text: root.code;
-                    color: Palette.level[root.level];
+                    color: Palette.colour[root.colour];
                     font-size: 11px;
                     font-weight: 800;
                 }
@@ -111,15 +111,18 @@ export component Popup inherits Window {
     in property <string> heading;
     in property <string> detail;
     in property <string> level-name;
+    in property <int> colour: 2;
     in property <bool> drill;
     in property <string> error;
     callback ack();
+    callback resolve();
+    callback open-hub();
     callback hide-it();
     title: "Lockdown";
     no-frame: true;
     always-on-top: true;
     width: 480px;
-    height: 250px;
+    height: 260px;
     background: Palette.paper;
     VerticalLayout {
         HazardTape { height: 22px; }
@@ -130,7 +133,7 @@ export component Popup inherits Window {
                 spacing: 8px;
                 Text {
                     text: root.level-name;
-                    color: Palette.amber;
+                    color: Palette.colour[root.colour];
                     font-size: 12px;
                     font-weight: 800;
                     letter-spacing: 1.5px;
@@ -166,7 +169,17 @@ export component Popup inherits Window {
                     size: 16px;
                     clicked => { root.ack(); }
                 }
+                Btn {
+                    text: "Resolve";
+                    size: 16px;
+                    clicked => { root.resolve(); }
+                }
                 Rectangle { }
+                Link {
+                    text: "Open in browser";
+                    vertical-alignment: center;
+                    clicked => { root.open-hub(); }
+                }
                 Link {
                     text: "Hide";
                     vertical-alignment: center;

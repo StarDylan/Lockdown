@@ -1,7 +1,9 @@
 //! The agent's state, on the UI thread. Messages from the hub, the tray,
 //! the Stream Deck and the windows all land here; `render` then makes the
-//! windows on screen match (creating and destroying them as needed).
+//! windows on screen match (creating and destroying them as needed), and
+//! confirms each delivery with `shown` once its alert is up.
 
+mod act;
 mod alerts;
 mod frame;
 mod monitor;
@@ -14,9 +16,10 @@ use crate::deck::Deck;
 use crate::net::{self, Cmd, Event, Status};
 use crate::settings::Settings;
 use crate::tray::{self, MenuCmd, Tray};
-use lockdown_protocol::{AgentAlarm, AgentMessage, DeckCommand, DeckMessage, HubMessage};
+use lockdown_protocol::{AgentIncident, AgentMessage, DeckCommand, DeckMessage, HubMessage};
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use view::Alerted;
 
 pub struct App {
     pub settings: Settings,
@@ -26,15 +29,18 @@ pub struct App {
     status: Status,
     /// This computer's name and its person, from the hub's Welcome.
     me: Option<(String, String)>,
-    /// Every active alarm, most severe first.
-    alarms: Vec<AgentAlarm>,
-    /// Alarms the hub has sent an alert for (a popup or takeover stays
-    /// for these until this person acks or they resolve).
-    alerted: HashSet<i64>,
+    /// Every open incident, worst first.
+    incidents: Vec<AgentIncident>,
+    /// The alerts the hub sent here, by incident, until they're closed.
+    alerted: HashMap<i64, Alerted>,
+    /// Incidents shown here as a takeover and since closed: the frame and
+    /// bar stay for them until they resolve (D31).
+    framed: HashSet<i64>,
+    /// Deliveries to confirm with `shown` once they're on screen.
+    unconfirmed: Vec<u64>,
     alerts: alerts::Alerts,
     frame: frame::Frame,
     sheets: sheets::Sheets,
-    sent_showing: Option<Vec<i64>>,
     /// The device token, read from the keychain once at start.
     token: Option<String>,
     /// The monitors at the last render, for placing sheets.
@@ -72,12 +78,13 @@ impl App {
             tray: None,
             status: Status::NotSignedIn,
             me: None,
-            alarms: vec![],
-            alerted: HashSet::new(),
+            incidents: vec![],
+            alerted: HashMap::new(),
+            framed: HashSet::new(),
+            unconfirmed: vec![],
             alerts: Default::default(),
             frame: Default::default(),
             sheets: Default::default(),
-            sent_showing: None,
             token: None,
             mons: vec![],
         }
@@ -116,21 +123,40 @@ impl App {
                 person_name,
                 ..
             }) => self.me = Some((device_name, person_name)),
-            Event::Hub(HubMessage::Snapshot { mut alarms }) => {
-                alarms.sort_by_key(|a| (std::cmp::Reverse(a.level), a.fired_at));
-                let live: HashSet<i64> = alarms.iter().map(|a| a.id).collect();
-                self.alerted.retain(|id| live.contains(id));
-                self.alarms = alarms;
+            Event::Hub(HubMessage::Snapshot { mut incidents }) => {
+                incidents.sort_by_key(|i| i.rank());
+                self.alerted
+                    .retain(|n, _| view::alert_stays(*n, &incidents));
+                self.framed
+                    .retain(|n| incidents.iter().any(|i| i.number == *n));
+                self.incidents = incidents;
             }
-            Event::Hub(HubMessage::Alert { alarm }) => {
-                self.alerted.insert(alarm.id);
-                self.alerts.alert(&alarm);
-                if let Some(a) = self.alarms.iter_mut().find(|a| a.id == alarm.id) {
-                    *a = alarm;
-                } else {
-                    self.alarms.push(alarm);
+            Event::Hub(HubMessage::Notify {
+                incident,
+                style,
+                sound,
+                delivery,
+            }) => {
+                let n = incident.number;
+                self.alerts.alert(n);
+                self.unconfirmed.push(delivery);
+                // A second rule for the same incident: the stronger style wins.
+                let style = self.alerted.get(&n).map_or(style, |a| a.style.max(style));
+                let sound = sound || self.alerted.get(&n).is_some_and(|a| a.sound);
+                if !self.incidents.iter().any(|i| i.number == n) {
+                    self.incidents.push(incident.clone());
+                    self.incidents.sort_by_key(|i| i.rank());
                 }
+                self.alerted.insert(
+                    n,
+                    Alerted {
+                        incident,
+                        style,
+                        sound,
+                    },
+                );
             }
+            Event::Hub(HubMessage::Close { incident }) => self.close(incident),
             // net answers pings itself; nothing on screen changes.
             Event::Hub(HubMessage::Ping) => return,
         }
@@ -140,7 +166,7 @@ impl App {
     pub fn menu(&mut self, c: MenuCmd) {
         match c {
             MenuCmd::Sheet(id) => self.open_sheet(id),
-            MenuCmd::HubPage => self.open_hub("/"),
+            MenuCmd::HubPage => self.open_hub("/incidents"),
             MenuCmd::Settings => self.open_settings(),
             MenuCmd::Quit => {
                 self.frame.close();
@@ -151,51 +177,28 @@ impl App {
         }
     }
 
-    /// The Stream Deck's status key: the sheet for the most severe alarm
+    /// The Stream Deck's status key: the sheet for the worst open incident
     /// (the list is sorted that way).
     pub fn on_deck(&mut self, c: DeckCommand) {
         match c {
             DeckCommand::OpenList => {
-                if let Some(id) = self.alarms.first().map(|a| a.id) {
-                    self.open_sheet(id);
+                if let Some(n) = self.incidents.first().map(|i| i.number) {
+                    self.open_sheet(n);
                 }
             }
         }
         self.changed();
     }
 
-    pub fn alarm(&self, id: i64) -> Option<&AgentAlarm> {
-        self.alarms.iter().find(|a| a.id == id)
-    }
-
-    /// A window of this logical size, centered on the main monitor.
-    pub fn centered(&self, w: f64, h: f64) -> Option<crate::ui::Place> {
-        let m = self.mons.iter().find(|m| m.primary).or(self.mons.first())?;
-        let (w, h) = (m.px(w), m.px(h));
-        Some(m.place([m.x + (m.w - w) / 2, m.y + (m.h - h) / 3, w, h]))
+    pub fn incident(&self, n: i64) -> Option<&AgentIncident> {
+        self.incidents.iter().find(|i| i.number == n)
     }
 
     pub fn online(&self) -> bool {
         self.status == Status::Online
     }
 
-    /// Sends an ack. Offline, it can't be sent, so the alert stays and
-    /// says why.
-    pub fn ack(&mut self, id: i64) -> Result<(), String> {
-        if !self.online() {
-            return Err("Not connected to the hub, so this can't be acknowledged yet. Lockdown keeps trying.".into());
-        }
-        let _ = self.net.send(Cmd::Send(AgentMessage::Ack { alarm_id: id }));
-        // Show it straight away; the hub's next list confirms it.
-        if let Some(a) = self.alarms.iter_mut().find(|a| a.id == id) {
-            a.acked_by_me = true;
-            a.my_ack_at = Some(crate::fmt::now_ms());
-        }
-        self.changed();
-        Ok(())
-    }
-
-    /// Opens a hub page path (`/`, `/alarms/7`) in the browser.
+    /// Opens a hub page path (`/incidents`, `/incidents/1041`) in the browser.
     pub fn open_hub(&self, path: &str) {
         let hub = self.settings.hub_url.trim_end_matches('/');
         if !hub.is_empty() {
@@ -223,17 +226,15 @@ impl App {
             t.update(&tray::Model {
                 status: status.clone(),
                 online: self.status == Status::Online,
-                alarms: &self.alarms,
+                incidents: &self.incidents,
             });
         }
-        self.deck.publish(DeckMessage::Status {
-            online: self.online(),
-            alarms: self.alarms.clone(),
-        });
+        self.deck
+            .publish(DeckMessage::status(self.online(), &self.incidents));
         let signed_in = self.status != Status::SignInAgain
             && self.settings.device_id.is_some()
             && self.token.is_some();
-        self.sheets.refresh(&self.alarms, &status, signed_in);
+        self.sheets.refresh(&self.incidents, &status, signed_in);
         // Windows need the monitors, which winit hands out only inside
         // the event loop.
         let _ = slint::winit_030::invoke_from_active_event_loop(|el| {
@@ -258,18 +259,13 @@ impl App {
             return;
         }
         self.mons = mons.to_vec();
-        self.alerts
-            .render(&self.alarms, &self.alerted, &self.settings, mons);
-        self.frame.render(&self.alarms, &self.settings, mons);
-        let mut showing = self.alerts.showing();
-        showing.extend(self.frame.showing());
-        showing.sort_unstable();
-        showing.dedup();
-        if self.sent_showing.as_ref() != Some(&showing) {
-            let _ = self.net.send(Cmd::Send(AgentMessage::Showing {
-                alarm_ids: showing.clone(),
-            }));
-            self.sent_showing = Some(showing);
+        self.alerts.render(&self.incidents, &self.alerted, mons);
+        let (colour, framed) = view::framed(&self.incidents, &self.framed);
+        let framed: Vec<AgentIncident> = framed.into_iter().cloned().collect();
+        self.frame.render(colour, &framed, mons);
+        // Everything asked for is on screen now.
+        for delivery in self.unconfirmed.drain(..) {
+            let _ = self.net.send(Cmd::Send(AgentMessage::Shown { delivery }));
         }
     }
 }

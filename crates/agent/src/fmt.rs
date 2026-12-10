@@ -1,7 +1,7 @@
 //! Times as people see them: 12-hour AM/PM everywhere (D32).
 
 use chrono::{Local, TimeZone};
-use lockdown_protocol::AgentAlarm;
+use lockdown_protocol::AgentIncident;
 
 pub fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
@@ -26,9 +26,9 @@ pub fn duration(from_ms: i64, now_ms: i64) -> String {
     }
 }
 
-/// "P-high · 5:31 PM".
-pub fn detail(a: &AgentAlarm) -> String {
-    format!("{} · {}", a.level, clock(a.fired_at))
+/// "P1 · Appliances · #1041 · 5:31 PM".
+pub fn detail(i: &AgentIncident) -> String {
+    format!("{} · {}", i.heading(), clock(i.created_at))
 }
 
 #[cfg(test)]

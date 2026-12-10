@@ -1,6 +1,7 @@
 //! Adding and deleting contact methods (notifications.md). Phones, notify
-//! services and scripts are picked from what Home Assistant reported; they
-//! can still be typed in, and so are desktops until the agents pair (phase 4).
+//! services and scripts are picked from what Home Assistant reported, or
+//! typed in. Desktops come from pairing a computer (`computers.rs`), and
+//! deleting one unpairs it.
 
 use super::auth::Layout;
 use super::people::load;
@@ -17,9 +18,17 @@ use axum::response::{IntoResponse, Redirect, Response};
 struct MethodPage {
     l: Layout,
     p: Person,
-    kinds: [MethodKind; 4],
+    kinds: Vec<MethodKind>,
     catalog: Catalog,
     error: Option<String>,
+}
+
+/// What can be typed in: everything but desktops, which are paired.
+fn typed_kinds() -> Vec<MethodKind> {
+    MethodKind::ALL
+        .into_iter()
+        .filter(|k| *k != MethodKind::Desktop)
+        .collect()
 }
 
 pub async fn method_form(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
@@ -27,7 +36,7 @@ pub async fn method_form(State(s): St, u: User, Path(id): Path<i64>) -> WebResul
     Ok(render(&MethodPage {
         l: u.layout("people", format!("Add a contact method for {}", p.name)),
         p,
-        kinds: MethodKind::ALL,
+        kinds: typed_kinds(),
         catalog: db::ha_link(&s.engine.db).await?.catalog,
         error: None,
     }))
@@ -56,7 +65,10 @@ pub async fn method_create(
     let error = match kind {
         None => Some("Pick a kind."),
         Some(_) if name.is_empty() => Some("Give it a name, like iPhone or Mac."),
-        Some(k) if k != MethodKind::Desktop && address.is_empty() => {
+        Some(MethodKind::Desktop) => {
+            Some("Desktops are added by pairing the computer's Lockdown agent.")
+        }
+        Some(_) if address.is_empty() => {
             Some("Give the Home Assistant service or script, like notify.mobile_app_dylans_iphone.")
         }
         _ => None,
@@ -65,7 +77,7 @@ pub async fn method_create(
         return Ok(render(&MethodPage {
             l: u.layout("people", format!("Add a contact method for {}", p.name)),
             p,
-            kinds: MethodKind::ALL,
+            kinds: typed_kinds(),
             catalog,
             error: error.map(String::from),
         }));
@@ -81,8 +93,11 @@ pub async fn method_delete(
 ) -> WebResult<Response> {
     load(&s, &u, id, true).await?;
     let m = db::contact_method(&s.engine.db, mid).await?;
-    if m.is_none_or(|m| m.person_id != id) {
+    let Some(m) = m.filter(|m| m.person_id == id) else {
         return Err(not_found("such contact method"));
+    };
+    if m.kind() == MethodKind::Desktop {
+        super::computers::unpair(&s, &u, &m.address).await?;
     }
     db::delete_contact_method(&s.engine.db, mid).await?;
     Ok(Redirect::to(&format!("/people/{id}")).into_response())

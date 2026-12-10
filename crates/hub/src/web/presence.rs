@@ -1,6 +1,6 @@
 //! A person's presence (notifications.md, "Presence"): which Home Assistant
 //! entity says they're home, awake or in a meeting, and what it says now.
-//! At a computer comes from the desktop agents (phase 4).
+//! At a computer comes from the desktop agents.
 
 use super::people::load;
 use super::{form_values, St, User, WebResult};
@@ -73,7 +73,11 @@ pub async fn presence(s: &super::AppState, person: i64) -> anyhow::Result<Presen
     }
     now.push(NowRow {
         label: Signal::AtComputer.phrase(true),
-        value: "From the desktop agents (phase 4)".into(),
+        value: match s.agents.at_computer(person) {
+            None => "Unknown: no computer is paired".into(),
+            Some(true) => "Yes (a paired computer is in use)".into(),
+            Some(false) => "No (no paired computer is in use)".into(),
+        },
         class: "muted",
     });
     let entities = db::ha_link(db).await?.catalog.entities;

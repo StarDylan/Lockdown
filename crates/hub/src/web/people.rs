@@ -6,7 +6,7 @@ use super::auth::Layout;
 use super::view::IncidentRow;
 use super::{not_found, render, St, User, WebError, WebResult};
 use crate::db::{self, ContactMethod, IncidentFilter, Person, Rule};
-use crate::model::{Status, Urgency};
+use crate::model::{MethodKind, Status, Urgency};
 use crate::time::{ago, date_time};
 use askama::Template;
 use axum::extract::{Path, Query, State};
@@ -66,6 +66,8 @@ pub async fn list(State(s): St, u: User) -> WebResult<Response> {
 struct MethodRow {
     m: ContactMethod,
     kind_label: &'static str,
+    /// A desktop's connection: "Online · in use", and whether it's online.
+    computer: Option<(String, bool)>,
     styles: String,
     last_used: String,
 }
@@ -115,10 +117,18 @@ pub async fn page(
         Some("presence") => "presence",
         _ => "rules",
     };
+    let devices = db::devices(db, Some(id)).await?;
     let methods = db::contact_methods(db, id)
         .await?
         .into_iter()
         .map(|m| MethodRow {
+            computer: devices
+                .iter()
+                .find(|d| m.kind() == MethodKind::Desktop && d.id == m.address)
+                .map(|d| {
+                    let r = super::computers::computer_row(&s, d.clone());
+                    (r.status, r.online)
+                }),
             kind_label: m.kind().label(),
             styles: m
                 .kind()

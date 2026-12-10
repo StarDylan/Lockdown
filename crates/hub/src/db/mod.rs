@@ -9,6 +9,7 @@ use std::path::Path;
 use std::str::FromStr;
 
 mod assign;
+mod devices;
 mod ha;
 mod incidents;
 mod maintenance;
@@ -19,6 +20,7 @@ mod presence;
 mod services;
 
 pub use assign::*;
+pub use devices::*;
 pub use ha::*;
 pub use incidents::*;
 pub use maintenance::*;

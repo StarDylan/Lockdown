@@ -12,6 +12,7 @@ name = "lockdown-hub"
 path = "src/main.rs"
 
 [dependencies]
+lockdown-protocol = { path = "../protocol" }
 serde.workspace = true
 serde_json.workspace = true
 chrono.workspace = true

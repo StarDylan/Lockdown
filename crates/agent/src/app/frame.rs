@@ -1,14 +1,14 @@
-//! After an ack, until the alarm resolves: a frame around every monitor
-//! that ignores clicks, and a slim top bar (D31; amber for P-high, P10).
+//! After a takeover closes, until the incident resolves: a frame around
+//! every monitor that ignores clicks, and a slim top bar (D31), in the
+//! incident's colour.
 //! On Windows the bar is an AppBar; on macOS it floats under the menu bar
 //! and can collapse to a small pill.
 
-use super::view::{self, Frame as Color};
+use super::view;
 use super::{with_app, Monitor};
 use crate::platform::{self, Kind};
-use crate::settings::Settings;
 use crate::ui::{self, Bar, Edge, Shown};
-use lockdown_protocol::AgentAlarm;
+use lockdown_protocol::{AgentIncident, Colour as Color};
 use slint::Color as SColor;
 use slint::ComponentHandle;
 use std::time::Duration;
@@ -52,17 +52,11 @@ pub struct Frame {
 }
 
 fn rgb(c: Color) -> SColor {
-    match c {
-        Color::Amber => SColor::from_rgb_u8(0xc4, 0x52, 0x0c),
-        _ => SColor::from_rgb_u8(0xd4, 0x11, 0x1e),
-    }
+    let [r, g, b] = crate::icon::color(c);
+    SColor::from_rgb_u8(r, g, b)
 }
 
 impl Frame {
-    pub fn showing(&self) -> Vec<i64> {
-        self.ids.clone()
-    }
-
     pub fn top(&self) -> Option<i64> {
         self.ids.first().copied()
     }
@@ -85,12 +79,12 @@ impl Frame {
         self.ids.clear();
     }
 
-    pub fn render(&mut self, alarms: &[AgentAlarm], s: &Settings, mons: &[Monitor]) {
-        let (color, list) = view::framed(alarms, s);
-        if color == Color::None {
+    pub fn render(&mut self, color: Option<Color>, list: &[AgentIncident], mons: &[Monitor]) {
+        let Some(color) = color else {
             self.close();
             return;
-        }
+        };
+        let list: Vec<&AgentIncident> = list.iter().collect();
         let key = (color, self.pill, mons.to_vec());
         if self.key.as_ref() != Some(&key) {
             self.close();
@@ -114,7 +108,7 @@ impl Frame {
                     .collect();
             }
         }
-        self.ids = list.iter().map(|a| a.id).collect();
+        self.ids = list.iter().map(|i| i.number).collect();
         let text = if self.pill {
             view::pill_text(&list)
         } else {

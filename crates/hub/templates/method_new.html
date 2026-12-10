@@ -4,6 +4,7 @@
 <div class="card pad sheet">
   <h1>Add a contact method</h1>
   {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
+  <p class="callout">A computer becomes a Desktop contact method when its Lockdown agent is paired: <a href="/people/{{ p.id }}/pair">Pair a computer</a>.</p>
   {% if !catalog.notify.is_empty() || !catalog.scripts.is_empty() %}
   <form method="post" action="/people/{{ p.id }}/methods/new">
     <h2>From Home Assistant</h2>
@@ -18,9 +19,9 @@
     <div class="row"><button class="btn primary">Add contact method</button><a class="btn" href="/people/{{ p.id }}">Cancel</a></div>
   </form>
   <details class="typed">
-    <summary>Or type one in, or add a desktop</summary>
+    <summary>Or type one in</summary>
   {% else %}
-  <p class="muted">Once <a href="/integrations#home-assistant">Home Assistant is connected</a>, phones, notify services and scripts are picked from what it finds. Desktops appear when an agent is paired (phase 4). Until then, type them in.</p>
+  <p class="muted">Once <a href="/integrations#home-assistant">Home Assistant is connected</a>, phones, notify services and scripts are picked from what it finds. Until then, type them in.</p>
   {% endif %}
   <form method="post" action="/people/{{ p.id }}/methods/new">
     <label>Kind</label>
@@ -29,7 +30,7 @@
     </div>
     <label for="name">Name</label>
     <input id="name" name="name" maxlength="80" placeholder="iPhone">
-    <label for="address">Home Assistant service or script <span class="muted">(not needed for a desktop)</span></label>
+    <label for="address">Home Assistant service or script </label>
     <input id="address" name="address" maxlength="200" placeholder="notify.mobile_app_dylans_iphone">
     <div class="row"><button class="btn primary">Add contact method</button><a class="btn" href="/people/{{ p.id }}">Cancel</a></div>
   </form>

@@ -46,6 +46,7 @@ impl Engine {
             urgency: i.urgency(),
             priority: i.priority(),
             drill: i.is_drill,
+            created_at: i.created_at,
             url: self.incident_url(i.number),
             person: person.into(),
             style: style.into(),

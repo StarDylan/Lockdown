@@ -14,7 +14,7 @@
           <td class="nw small">{% if r.state.is_empty() %}<span class="muted">—</span>{% else %}<code>{{ r.state }}</code>{% endif %}</td>
         </tr>
         {% endfor %}
-        <tr><td class="nw"><b>at a computer</b></td><td colspan="3" class="muted small">From the desktop agents: online and in use (phase 4).</td></tr>
+        <tr><td class="nw"><b>at a computer</b></td><td colspan="3" class="muted small">From the desktop agents: a paired computer that's online and in use (input in the last 5 minutes, screen unlocked).</td></tr>
       </tbody>
     </table>
     <datalist id="ha-entities">{% for e in presence.entities %}<option value="{{ e.id }}">{{ e.label() }}</option>{% endfor %}</datalist>

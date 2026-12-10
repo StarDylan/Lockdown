@@ -16,6 +16,7 @@ mod setup;
 /// A hub with one service, an admin (Dylan) and a member (Sam).
 pub(crate) struct Hub {
     pub state: Arc<AppState>,
+    pub clock: Arc<FakeClock>,
     pub service: db::Service,
     pub admin: String,
     pub member: String,
@@ -25,8 +26,15 @@ pub(crate) async fn hub() -> Hub {
     let pool = db::memory().await.unwrap();
     let clock = Arc::new(FakeClock::new(1_765_000_000_000));
     let ha = Arc::new(crate::ha::HaHub::new(pool.clone()));
+    let agents = Arc::new(crate::agents::AgentHub::new(pool.clone()));
+    let outside = Arc::new(crate::outside::Outside {
+        ha: ha.clone(),
+        ha_presence: ha.clone(),
+        agents: agents.clone(),
+    });
     let engine = Arc::new(
-        Engine::new(pool.clone(), clock, "http://hub.test").with_outside(ha.clone(), ha.clone()),
+        Engine::new(pool.clone(), clock.clone(), "http://hub.test")
+            .with_outside(outside.clone(), outside),
     );
     let fields = db::ServiceFields {
         description: "Fridge and freezer".into(),
@@ -44,11 +52,13 @@ pub(crate) async fn hub() -> Hub {
     let state = Arc::new(AppState {
         engine,
         ha,
+        agents,
         oidc: None,
         logins: Default::default(),
     });
     Hub {
         state,
+        clock,
         service,
         member: tokens.pop().unwrap(),
         admin: tokens.pop().unwrap(),

@@ -1,73 +1,19 @@
-//! Types shared by the Lockdown hub and the desktop agent.
-//!
-//! Levels and alarm states are defined here so every component agrees on
-//! them. The agent's sign-in (D47) and its WebSocket messages are here
-//! too, so the hub and the agent can't drift apart.
+//! Types shared by the Lockdown hub, the desktop agent and the Stream Deck
+//! plugin (`docs/v2/clients.md`), so none of them can drift apart: the
+//! agent's sign-in (D47), its WebSocket messages and the incidents in them.
 
 mod deck;
-mod level;
+mod incident;
 
 pub use deck::*;
-pub use level::{Level, UnknownLevel};
+pub use incident::*;
 use serde::{Deserialize, Serialize};
-use std::str::FromStr;
 
-/// PagerDuty-style alarm state (`alarm-lifecycle.md`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AlarmState {
-    Triggered,
-    Acknowledged,
-    Resolved,
-}
-
-impl AlarmState {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            AlarmState::Triggered => "triggered",
-            AlarmState::Acknowledged => "acknowledged",
-            AlarmState::Resolved => "resolved",
-        }
-    }
-}
-
-impl FromStr for AlarmState {
-    type Err = String;
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "triggered" => Ok(AlarmState::Triggered),
-            "acknowledged" => Ok(AlarmState::Acknowledged),
-            "resolved" => Ok(AlarmState::Resolved),
-            other => Err(format!("unknown alarm state {other:?}")),
-        }
-    }
-}
-
-/// What a computer reports about its user (`desktop-agent.md`).
+/// What a computer reports about its user (D48).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentPresence {
     /// Input in the last 5 minutes and the screen unlocked.
     pub in_use: bool,
-}
-
-/// One alarm as the agent shows it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct AgentAlarm {
-    pub id: i64,
-    pub title: String,
-    pub level: Level,
-    pub state: AlarmState,
-    pub is_drill: bool,
-    /// Whether this computer's person has acked.
-    pub acked_by_me: bool,
-    /// When they acked (Unix milliseconds), for "acked by you 5:31 PM".
-    #[serde(default)]
-    pub my_ack_at: Option<i64>,
-    /// Held quiet by `depends` while its parent is active.
-    #[serde(default)]
-    pub held: bool,
-    /// Unix milliseconds.
-    pub fired_at: i64,
 }
 
 /// Hub → agent, over `GET /ws/agent`.
@@ -80,15 +26,24 @@ pub enum HubMessage {
         device_name: String,
         person_name: String,
     },
-    /// Every active alarm (D25: everyone sees every alarm). Sent on
-    /// connect and again whenever the list changes; an alarm missing from
-    /// it has resolved.
+    /// Every open incident, worst first. Sent on connect and whenever the
+    /// list changes; an incident missing from it has resolved.
     Snapshot {
-        alarms: Vec<AgentAlarm>,
+        incidents: Vec<AgentIncident>,
     },
-    /// Show an alert for this alarm (toast, popup or takeover by level).
-    Alert {
-        alarm: AgentAlarm,
+    /// A notification rule sent an alert to this computer. `delivery`
+    /// is answered with `shown` once it's on screen.
+    Notify {
+        incident: AgentIncident,
+        style: Style,
+        /// The siren, with a takeover.
+        sound: bool,
+        delivery: u64,
+    },
+    /// The incident was acknowledged or resolved: close its alert. A
+    /// takeover becomes the red frame and bar while the incident is open.
+    Close {
+        incident: i64,
     },
     Ping,
 }
@@ -108,12 +63,15 @@ pub enum AgentMessage {
     Presence {
         presence: AgentPresence,
     },
-    /// The alarms on screen right now (toast, popup, takeover or bar).
-    Showing {
-        alarm_ids: Vec<i64>,
+    /// The alert for this delivery is on screen.
+    Shown {
+        delivery: u64,
     },
     Ack {
-        alarm_id: i64,
+        incident: i64,
+    },
+    Resolve {
+        incident: i64,
     },
     Pong,
 }
@@ -153,34 +111,36 @@ mod tests {
 
     #[test]
     fn messages_are_tagged_json() {
-        let m = AgentMessage::Ack { alarm_id: 7 };
+        let m = AgentMessage::Ack { incident: 7 };
         assert_eq!(
             serde_json::to_string(&m).unwrap(),
-            r#"{"type":"ack","alarm_id":7}"#
+            r#"{"type":"ack","incident":7}"#
         );
-        // An older agent still sends a note; it's ignored.
-        let old: AgentMessage =
-            serde_json::from_str(r#"{"type":"ack","alarm_id":7,"note":"hi"}"#).unwrap();
-        assert_eq!(old, m);
-        let h: AgentMessage =
-            serde_json::from_str(r#"{"type":"showing","alarm_ids":[3,4]}"#).unwrap();
-        assert_eq!(
-            h,
-            AgentMessage::Showing {
-                alarm_ids: vec![3, 4]
-            }
-        );
+        let r: AgentMessage = serde_json::from_str(r#"{"type":"resolve","incident":7}"#).unwrap();
+        assert_eq!(r, AgentMessage::Resolve { incident: 7 });
+        let s: AgentMessage = serde_json::from_str(r#"{"type":"shown","delivery":3}"#).unwrap();
+        assert_eq!(s, AgentMessage::Shown { delivery: 3 });
     }
 
     #[test]
-    fn older_alarms_without_ack_time_still_parse() {
-        let a: AgentAlarm = serde_json::from_str(
-            r#"{"id":1,"title":"Smoke","level":"emergency","state":"triggered","is_drill":false,"acked_by_me":false,"fired_at":0}"#,
+    fn notify_carries_the_incident_and_style() {
+        let n: HubMessage = serde_json::from_str(
+            r#"{"type":"notify","style":"takeover","sound":true,"delivery":9,
+                "incident":{"number":1041,"title":"Freezer warm","service":"Appliances",
+                "status":"triggered","urgency":"high","priority":"P1","created_at":0}}"#,
         )
         .unwrap();
-        assert_eq!(a.my_ack_at, None);
-        assert_eq!(a.level, Level::Emergency);
-        let d: DeckCommand = serde_json::from_str(r#"{"type":"open_list"}"#).unwrap();
-        assert_eq!(d, DeckCommand::OpenList);
+        let HubMessage::Notify {
+            incident, style, ..
+        } = n
+        else {
+            panic!("{n:?}")
+        };
+        assert_eq!(style, Style::Takeover);
+        assert_eq!(incident.colour(), Colour::Red);
+        assert_eq!(incident.heading(), "P1 · Appliances · #1041");
+        assert!(!incident.acked_by_me && !incident.drill);
+        let c: HubMessage = serde_json::from_str(r#"{"type":"close","incident":1041}"#).unwrap();
+        assert_eq!(c, HubMessage::Close { incident: 1041 });
     }
 }

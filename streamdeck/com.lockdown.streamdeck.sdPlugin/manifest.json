@@ -4,7 +4,7 @@
   "Name": "Lockdown",
   "Version": "0.1.0.0",
   "Author": "Dylan",
-  "Description": "Lockdown on your Stream Deck: one status key that shows whether all is clear, and opens the most severe alarm when pressed. Talks only to the Lockdown desktop agent on this computer.",
+  "Description": "Lockdown on your Stream Deck: one status key that shows whether all is clear, and opens the worst open incident when pressed. Talks only to the Lockdown desktop agent on this computer.",
   "Icon": "imgs/plugin/icon",
   "Category": "Lockdown",
   "CategoryIcon": "imgs/plugin/category",
@@ -30,7 +30,7 @@
     {
       "UUID": "com.lockdown.streamdeck.status",
       "Name": "Status",
-      "Tooltip": "Green when all is clear, amber while alarms are active, flashing red while an E or P-high alarm needs you. Press to open the most severe alarm.",
+      "Tooltip": "Green when all is clear, otherwise the worst incident's colour (red, orange or blue), flashing while a high-urgency incident is triggered. Press to open the worst incident.",
       "Icon": "imgs/actions/status",
       "Controllers": [
         "Keypad"
