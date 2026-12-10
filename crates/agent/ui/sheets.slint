@@ -1,25 +1,27 @@
-// Ordinary windows: the confirmation sheet and settings.
+// Ordinary windows: the incident sheet and settings.
 import { Palette, Btn, Link, Field, Toggle } from "parts.slint";
 
 export component Sheet inherits Window {
     in property <string> heading;
     in property <string> detail;
-    in property <int> level;
+    in property <int> colour;
     in property <string> level-name;
     in property <bool> acked;
+    in property <bool> acked-by-me;
     in property <string> error;
     callback confirm();
+    callback resolve();
     callback cancel();
     callback open-hub();
-    title: "Acknowledge · Lockdown";
+    title: "Incident · Lockdown";
     always-on-top: true;
-    width: 440px;
-    height: 260px;
+    width: 460px;
+    height: 270px;
     background: Palette.paper;
     Rectangle {
         y: 0;
         height: 8px;
-        background: Palette.level[root.level];
+        background: Palette.colour[root.colour];
     }
     VerticalLayout {
         padding: 22px;
@@ -27,7 +29,7 @@ export component Sheet inherits Window {
         spacing: 10px;
         Text {
             text: root.level-name;
-            color: Palette.level[root.level];
+            color: Palette.colour[root.colour];
             font-size: 12px;
             font-weight: 800;
             letter-spacing: 1.5px;
@@ -45,7 +47,8 @@ export component Sheet inherits Window {
             font-size: 13px;
         }
         if root.acked: Text {
-            text: "You've acknowledged this. It stays on screen until it's resolved.";
+            text: root.acked-by-me ? "You've acknowledged this. It stays in the list until it's resolved."
+                : "Someone has acknowledged this. It stays in the list until it's resolved.";
             color: Palette.ink;
             font-size: 14px;
             wrap: word-wrap;
@@ -67,12 +70,17 @@ export component Sheet inherits Window {
                 clicked => { root.confirm(); }
             }
             Btn {
-                text: root.acked ? "Close" : "Cancel";
+                text: "Resolve";
+                size: 16px;
+                clicked => { root.resolve(); }
+            }
+            Btn {
+                text: "Close";
                 clicked => { root.cancel(); }
             }
             Rectangle { }
             Link {
-                text: "More on the hub page";
+                text: "Open in browser";
                 vertical-alignment: center;
                 clicked => { root.open-hub(); }
             }
@@ -85,9 +93,6 @@ export component SettingsWindow inherits Window {
     in property <string> status;
     in property <bool> signed-in;
     in property <bool> busy;
-    in-out property <bool> toast-p3;
-    in-out property <bool> toast-p2;
-    in-out property <bool> frame-p1;
     in-out property <bool> start-at-sign-in;
     callback sign-in(string);
     callback sign-out();
@@ -95,7 +100,7 @@ export component SettingsWindow inherits Window {
     callback close-it();
     title: "Lockdown settings";
     width: 460px;
-    height: 440px;
+    height: 360px;
     background: Palette.paper;
     VerticalLayout {
         padding: 22px;
@@ -132,30 +137,18 @@ export component SettingsWindow inherits Window {
         }
         Rectangle { height: 8px; }
         Text {
-            text: "ALERTS";
+            text: "THIS COMPUTER";
             color: Palette.muted;
             font-size: 11px;
             font-weight: 800;
             letter-spacing: 1.5px;
         }
         Toggle {
-            text: "Card in the corner for P-low";
-            checked <=> root.toast-p3;
-        }
-        Toggle {
-            text: "Card in the corner for P-medium";
-            checked <=> root.toast-p2;
-        }
-        Toggle {
-            text: "Amber frame and bar after acking P-high";
-            checked <=> root.frame-p1;
-        }
-        Toggle {
             text: "Start Lockdown when I sign in to this computer";
             checked <=> root.start-at-sign-in;
         }
         Text {
-            text: "P-high always pops up and E is always CODE RED. Cards stay until you acknowledge them.";
+            text: "Whether an incident shows here as a banner, a popup or a takeover is set by your notification rules on the hub page.";
             color: Palette.muted;
             font-size: 12px;
             wrap: word-wrap;

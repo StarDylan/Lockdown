@@ -1,0 +1,152 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Lockdown",
+        "description": "On the Lockdown hub, an admin opens Integrations › Home Assistant › Connect Home Assistant, which shows a one-time connection token.",
+        "data": {
+          "url": "Hub address",
+          "token": "Connection token"
+        },
+        "data_description": {
+          "url": "For example http://lockdown-hub:8080 on the same Docker network, or the hub's LAN address.",
+          "token": "Works once, for an hour."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnect to Lockdown",
+        "description": "The hub at {url} no longer accepts this Home Assistant. Make a new connection token on the hub's Integrations page and paste it here.",
+        "data": {
+          "token": "Connection token"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Couldn't reach a Lockdown hub at that address.",
+      "invalid_token": "The hub refused that token: it's wrong, already used or more than an hour old."
+    },
+    "abort": {
+      "already_configured": "Lockdown is already set up.",
+      "single_instance_allowed": "Lockdown is already set up.",
+      "reauth_successful": "Reconnected to Lockdown."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "open_incidents": {
+        "name": "Open incidents"
+      },
+      "highest_urgency": {
+        "name": "Highest urgency",
+        "state": {
+          "none": "None",
+          "low": "Low",
+          "high": "High"
+        }
+      }
+    },
+    "binary_sensor": {
+      "high_urgency_triggered": {
+        "name": "High urgency triggered"
+      },
+      "connected": {
+        "name": "Connected"
+      }
+    },
+    "event": {
+      "incident": {
+        "name": "Incident",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "triggered": "Triggered",
+              "acknowledged": "Acknowledged",
+              "escalated": "Escalated",
+              "resolved": "Resolved"
+            }
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "trigger": {
+      "name": "Trigger",
+      "description": "Opens an incident in Lockdown, or adds to the open one with the same dedup key.",
+      "fields": {
+        "service": {
+          "name": "Service",
+          "description": "The Lockdown service's name or ID."
+        },
+        "title": {
+          "name": "Title",
+          "description": "What's wrong, in a few words."
+        },
+        "dedup": {
+          "name": "Dedup key",
+          "description": "Sending the same key again updates the open alert instead of opening another incident."
+        },
+        "urgency": {
+          "name": "Urgency",
+          "description": "High or low. Left out, it comes from the severity or the service."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "P1 to P5. Left out, it comes from the severity."
+        },
+        "severity": {
+          "name": "Severity",
+          "description": "critical, error, warning or info; the service maps it to urgency and priority."
+        },
+        "details": {
+          "name": "Details",
+          "description": "Anything else worth seeing on the incident page."
+        },
+        "links": {
+          "name": "Links",
+          "description": "URLs, or objects with href and text."
+        },
+        "source": {
+          "name": "Source",
+          "description": "What noticed it. Left out, the automation's name is used."
+        }
+      }
+    },
+    "acknowledge": {
+      "name": "Acknowledge",
+      "description": "Acknowledges an incident: by service and dedup key, or by number.",
+      "fields": {
+        "service": {
+          "name": "Service",
+          "description": "The Lockdown service's name or ID, with dedup."
+        },
+        "dedup": {
+          "name": "Dedup key",
+          "description": "The alert's dedup key, as sent when it was triggered."
+        },
+        "incident": {
+          "name": "Incident",
+          "description": "The incident's number, instead of service and dedup."
+        }
+      }
+    },
+    "resolve": {
+      "name": "Resolve",
+      "description": "Resolves an incident: by service and dedup key, or by number.",
+      "fields": {
+        "service": {
+          "name": "Service",
+          "description": "The Lockdown service's name or ID, with dedup."
+        },
+        "dedup": {
+          "name": "Dedup key",
+          "description": "The alert's dedup key, as sent when it was triggered."
+        },
+        "incident": {
+          "name": "Incident",
+          "description": "The incident's number, instead of service and dedup."
+        }
+      }
+    }
+  }
+}

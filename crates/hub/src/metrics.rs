@@ -1,41 +1,46 @@
-//! `/metrics` in the Prometheus text format, for VictoriaMetrics to scrape:
-//! the hub heartbeat and alarm counts. Presence isn't here: it comes from
-//! Home Assistant, and what the desktop agents report is published to HA
-//! over MQTT (D48).
+//! `/metrics` in the Prometheus text format (V17): the heartbeat and open
+//! incidents by status and urgency, connected computers, and when the last
+//! backup worked.
 
-use crate::db;
-use crate::engine::Engine;
 use anyhow::Result;
-use lockdown_protocol::Level;
+use sqlx::SqlitePool;
 use std::fmt::Write;
 
-fn gauge(out: &mut String, name: &str, help: &str) {
-    let _ = writeln!(out, "# HELP {name} {help}\n# TYPE {name} gauge");
-}
-
-pub async fn render(engine: &Engine) -> Result<String> {
-    let mut out = String::new();
-    gauge(&mut out, "lockdown_hub_up", "1 while the hub is running.");
-    out.push_str("lockdown_hub_up 1\n");
-
-    let active = db::active_alarms(&engine.db).await?;
-    gauge(
-        &mut out,
-        "lockdown_alarms_active",
-        "Active alarms by level and state.",
+pub async fn render(pool: &SqlitePool, agents_online: usize) -> Result<String> {
+    let rows: Vec<(String, String, i64)> = sqlx::query_as(
+        "SELECT status, urgency, COUNT(*) FROM incidents WHERE status != 'resolved' GROUP BY status, urgency",
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut out = String::from(
+        "# HELP lockdown_hub_up 1 while the hub is running.\n# TYPE lockdown_hub_up gauge\nlockdown_hub_up 1\n\
+         # HELP lockdown_incidents_open Open incidents by status and urgency.\n# TYPE lockdown_incidents_open gauge\n",
     );
-    for level in Level::ALL {
-        for state in ["triggered", "acknowledged"] {
-            let n = active
+    for status in ["triggered", "acknowledged"] {
+        for urgency in ["high", "low"] {
+            let n = rows
                 .iter()
-                .filter(|a| a.level == i64::from(level.number()) && a.state == state)
-                .count();
+                .find(|r| r.0 == status && r.1 == urgency)
+                .map(|r| r.2)
+                .unwrap_or(0);
             let _ = writeln!(
                 out,
-                "lockdown_alarms_active{{level=\"{}\",state=\"{state}\"}} {n}",
-                level.label()
+                "lockdown_incidents_open{{status=\"{status}\",urgency=\"{urgency}\"}} {n}"
             );
         }
+    }
+    let _ = writeln!(
+        out,
+        "# HELP lockdown_agents_connected Desktop agents connected now.\n# TYPE lockdown_agents_connected gauge\nlockdown_agents_connected {agents_online}"
+    );
+    if let Some(at) = crate::backup::last_success(pool).await? {
+        let _ = writeln!(
+            out,
+            "# HELP lockdown_backup_last_success_timestamp_seconds When the last nightly backup was written.\n\
+             # TYPE lockdown_backup_last_success_timestamp_seconds gauge\n\
+             lockdown_backup_last_success_timestamp_seconds {}",
+            at / 1000
+        );
     }
     Ok(out)
 }

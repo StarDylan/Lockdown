@@ -1,25 +1,50 @@
 {% extends "base.html" %}
-{% import "_macros.html" as m %}
 {% block content %}
-{% include "_hero.html" %}
-<section class="card sheet">
-  <h2>{{ label }}</h2>
-  <ul class="explain">{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>
-  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
-  <form method="post" action="/alarms/{{ c.id }}/{{ slug }}" class="stack" data-sheet>
-    {% if is_clear %}
-    <label>Reason <select name="reason">{% for (code, name) in reasons %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></label>
-    {% endif %}
-    {% if is_snooze %}
-    <fieldset><legend>Snooze for</legend>
-      {% for (code, name) in snooze %}<label class="choice"><input type="radio" name="snooze" value="{{ code }}"{% if loop.first %} checked{% endif %}> {{ name }}</label>{% endfor %}
-    </fieldset>
-    {% endif %}
-    <div class="actions">
-      <button class="{% if slug == "ack" || slug == "all-clear" %}go{% else %}primary{% endif %}" autofocus>{{ label }}</button>
-      <a class="button" href="/alarms/{{ c.id }}" data-cancel>Cancel</a>
-    </div>
-    <p class="muted small">Enter confirms, Esc cancels.</p>
-  </form>
-</section>
+<div class="crumbs"><a href="/incidents">Incidents</a> › {% if rows.len() == 1 %}<a href="/incidents/{{ rows[0].number }}">#{{ rows[0].number }}</a>{% else %}{{ rows.len() }} incidents{% endif %} › {{ label }}</div>
+<form method="post" action="{{ post_to }}" class="card pad sheet">
+  <h1>{{ l.title }}</h1>
+  <input type="hidden" name="back" value="{{ back }}">
+  {% for r in rows %}
+  <p class="sheet-title">{% if rows.len() > 1 %}<input type="hidden" name="n" value="{{ r.number }}">{% endif %}<span class="badge {{ r.status }}">{{ r.status_label }}</span> <span class="muted">#{{ r.number }}</span> {{ r.title }}</p>
+  {% endfor %}
+  <p class="muted">{{ explain }}</p>
+
+  {% if action == "reassign" %}
+  <label for="to">Assign to</label>
+  <select id="to" name="to" required>
+    <option value="">Pick a person or a policy…</option>
+    <optgroup label="People">{% for p in people %}<option value="person:{{ p.id }}">{{ p.name }}</option>{% endfor %}</optgroup>
+    {% if !policies.is_empty() %}<optgroup label="Escalation policies (from layer 1)">{% for p in policies %}<option value="policy:{{ p.id }}">{{ p.name }}</option>{% endfor %}</optgroup>{% endif %}
+  </select>
+  {% else if action == "snooze" %}
+  <fieldset class="choices">
+    <legend>Trigger again after</legend>
+    {% for (m, label) in snoozes %}
+    <label class="choice"><input type="radio" name="minutes" value="{{ m }}"{% if loop.first %} checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+    <label class="choice">Custom: <input type="number" name="hours" min="0.1" max="168" step="0.1" class="short" aria-label="Hours"> hours</label>
+  </fieldset>
+  {% else if action == "merge" %}
+  {% if rows.len() > 1 %}
+  <fieldset class="choices">
+    <legend>Keep this incident; the others are merged into it</legend>
+    {% for r in rows %}<label class="choice"><input type="radio" name="into" value="{{ r.number }}"{% if loop.first %} checked{% endif %}> #{{ r.number }} {{ r.title }}</label>{% endfor %}
+  </fieldset>
+  {% else if others.is_empty() %}
+  <p class="warn">There are no other open incidents to merge into this one.</p>
+  {% else %}
+  <fieldset class="choices">
+    <legend>Merge these into #{{ rows[0].number }}</legend>
+    {% for o in others %}<label class="choice"><input type="checkbox" name="with" value="{{ o.number }}"> <span class="muted">#{{ o.number }}</span> {{ o.title }} <span class="muted small">· {{ o.service }} · {{ o.created_ago }}</span></label>{% endfor %}
+  </fieldset>
+  {% endif %}
+  {% endif %}
+
+  <label for="note">Note <span class="muted">(optional, shown in the timeline)</span></label>
+  <textarea id="note" name="note" rows="3" maxlength="2000"></textarea>
+  <div class="row">
+    <button class="btn primary">{{ label }}</button>
+    <a class="btn" href="{{ back }}">Cancel</a>
+  </div>
+</form>
 {% endblock %}

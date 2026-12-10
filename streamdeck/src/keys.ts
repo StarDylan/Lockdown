@@ -1,13 +1,12 @@
 // The status key's images, drawn as 144×144 SVG (sharp on every Stream
 // Deck model).
-// Colours match the hub page's dark theme; red means CODE RED.
+// Colours are the incidents' colours (clients.md): red, orange, blue.
 
 import type { StatusView } from "./model.ts";
 
 const GREEN = "#3fb950";
 const GREY = "#6e6e6e";
-const AMBER = "#f0a020";
-const RED = "#e01e1e";
+const TONES = { red: "#e01e1e", orange: "#f07a1a", blue: "#3d8bfd" } as const;
 const FONT = `font-family="Helvetica Neue, Helvetica, Arial, sans-serif"`;
 
 export function escapeXml(s: string): string {
@@ -40,8 +39,9 @@ function tape(color: string): string {
 }
 
 /**
- * The status key. `lit` is the flash phase: red keys alternate between
- * a solid red face and a black one while something waits for this person.
+ * The status key. `lit` is the flash phase: while a high-urgency incident
+ * is triggered the key alternates between a solid face in its colour and a
+ * black one, with hazard tape along the top.
  */
 export function statusKey(v: StatusView, lit = true): string {
 	switch (v.tone) {
@@ -62,19 +62,19 @@ export function statusKey(v: StatusView, lit = true): string {
 					`<path d="M54 61 L67 74 L91 48" fill="none" stroke="#000" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>` +
 					text(72, 128, 17, GREEN, v.label),
 			);
-		case "amber":
+		default: {
+			const c = TONES[v.tone];
+			if (!v.flashing) {
+				return svg(
+					`<circle cx="72" cy="60" r="36" fill="none" stroke="${c}" stroke-width="8"/>` +
+						text(72, 76, 44, c, String(v.count)) +
+						text(72, 128, 18, c, v.label),
+				);
+			}
+			const fg = lit ? "#000" : c;
 			return svg(
-				`<circle cx="72" cy="60" r="36" fill="none" stroke="${AMBER}" stroke-width="8"/>` +
-					text(72, 76, 44, AMBER, String(v.count)) +
-					text(72, 128, 18, AMBER, v.label),
-			);
-		case "red": {
-			const fg = lit ? "#000" : RED;
-			return svg(
-				tape(RED) +
-					text(72, 86, 60, fg, String(v.count), 800) +
-					text(72, 128, 17, fg, v.label, 800),
-				lit ? RED : "#000",
+				tape(c) + text(72, 86, 60, fg, String(v.count), 800) + text(72, 128, 17, fg, v.label, 800),
+				lit ? c : "#000",
 			);
 		}
 	}

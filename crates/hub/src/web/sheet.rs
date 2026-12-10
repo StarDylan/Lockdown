@@ -1,200 +1,238 @@
-//! Actions on an alarm (D58, `alarm-lifecycle.md`). Ack and All clear are
-//! one click, with Undo after. The rest (under More) open a short sheet
-//! that says what they'll do first. The alarm's note is edited in place.
+//! The actions on incidents, for one or many (model.md): Acknowledge, Mark
+//! as triggered, Resolve, Reassign, Escalate, Snooze and Merge. Buttons
+//! post straight here; `GET` shows a small sheet with the action's options
+//! and room for a note.
 
-use super::alarms::{card, Card};
-use super::{not_found, render, Layout, St, User, WebError, WebResult};
-use crate::db;
-use crate::engine::{Action, ActionKind, Actor, ClearReason};
-use crate::time::{clock_time, MINUTE};
-use axum::extract::{Form, Path, State};
-use axum::http::StatusCode;
-use axum::response::{Html, IntoResponse, Redirect, Response};
-use chrono::{Duration, Local, TimeZone};
-use serde::Deserialize;
+use super::auth::Layout;
+use super::view::IncidentRow;
+use super::{bad_request, form_values, not_found, render, St, User, WebResult};
+use crate::db::{self, IncidentFilter, Person, Policy};
+use crate::engine::AssignTo;
+use crate::model::Status;
+use askama::Template;
+use axum::body::Bytes;
+use axum::extract::{Path, RawQuery, State};
+use axum::response::{IntoResponse, Redirect, Response};
 
-pub const REASONS: [(&str, &str); 5] = [
-    ("fixed", "Fixed"),
-    ("false_alarm", "False alarm"),
-    ("planned_work", "Planned work"),
-    ("duplicate", "Duplicate"),
-    ("other", "Other"),
+/// (URL word, button label, what it does).
+const ACTIONS: [(&str, &str, &str); 7] = [
+    ("acknowledge", "Acknowledge", "Tells everyone you're on it. Escalation and notifications stop, and you become the only assignee."),
+    ("unacknowledge", "Mark as triggered", "Puts it back to triggered. Everyone assigned is notified again from their first rule."),
+    ("resolve", "Resolve", "Closes the incident and all of its alerts. If the problem comes back, a new incident opens."),
+    ("reassign", "Reassign", "Replaces whoever is assigned. The incident is triggered again and the new assignees are notified."),
+    ("escalate", "Escalate", "Reaches the next layer of the escalation policy now, without waiting."),
+    ("snooze", "Snooze", "Leaves it acknowledged for a while, then triggers it again and notifies the assignees."),
+    ("merge", "Merge", "Moves every alert into one incident and resolves the others as merged into it."),
 ];
 
-pub fn reasons() -> Vec<(String, String)> {
-    REASONS
+/// Snooze choices: (minutes, label).
+const SNOOZES: [(i64, &str); 5] = [
+    (60, "1 hour"),
+    (240, "4 hours"),
+    (480, "8 hours"),
+    (1440, "24 hours"),
+    (0, "Custom…"),
+];
+
+fn find(action: &str) -> WebResult<(&'static str, &'static str, &'static str)> {
+    ACTIONS
         .iter()
-        .map(|(a, b)| (a.to_string(), b.to_string()))
-        .collect()
+        .copied()
+        .find(|a| a.0 == action)
+        .ok_or_else(|| not_found("such action"))
 }
 
-pub(super) fn reason(code: &str) -> Option<ClearReason> {
-    Some(match code {
-        "fixed" => ClearReason::Fixed,
-        "false_alarm" => ClearReason::FalseAlarm,
-        "planned_work" => ClearReason::PlannedWork,
-        "duplicate" => ClearReason::Duplicate,
-        "other" => ClearReason::Other,
-        _ => return None,
-    })
-}
-
-/// The next 8:00 AM, local time.
-fn next_8am(now_ms: i64) -> i64 {
-    let now = Local
-        .timestamp_millis_opt(now_ms)
-        .single()
-        .unwrap_or_else(Local::now);
-    let mut day = now.date_naive();
-    if now.time() >= chrono::NaiveTime::from_hms_opt(8, 0, 0).unwrap() {
-        day += Duration::days(1);
-    }
-    day.and_hms_opt(8, 0, 0)
-        .and_then(|t| t.and_local_timezone(Local).earliest())
-        .map(|t| t.timestamp_millis())
-        .unwrap_or(now_ms + 8 * 60 * MINUTE)
-}
-
-fn snooze_options(now: i64) -> Vec<(String, String)> {
-    vec![
-        (
-            "1h".into(),
-            format!("1 hour (until {})", clock_time(now + 60 * MINUTE)),
-        ),
-        (
-            "4h".into(),
-            format!("4 hours (until {})", clock_time(now + 240 * MINUTE)),
-        ),
-        ("8am".into(), format!("Until {}", clock_time(next_8am(now)))),
-    ]
-}
-
-#[derive(askama::Template)]
+#[derive(Template)]
 #[template(path = "sheet.html")]
-struct SheetPage {
+struct Sheet {
     l: Layout,
-    c: Card,
-    crumb: String,
-    slug: String,
-    label: String,
-    lines: Vec<String>,
-    is_clear: bool,
-    is_snooze: bool,
-    reasons: Vec<(String, String)>,
-    snooze: Vec<(String, String)>,
-    error: Option<String>,
+    rows: Vec<IncidentRow>,
+    action: &'static str,
+    label: &'static str,
+    explain: &'static str,
+    post_to: String,
+    back: String,
+    people: Vec<Person>,
+    policies: Vec<Policy>,
+    /// Other open incidents, for merging into this one.
+    others: Vec<IncidentRow>,
+    snoozes: [(i64, &'static str); 5],
 }
 
-async fn page(
-    s: &super::AppState,
-    u: &User,
-    id: i64,
-    kind: ActionKind,
-    error: Option<String>,
-) -> WebResult<Html<String>> {
-    let a = db::alarm(&s.engine.db, id)
-        .await?
-        .ok_or_else(|| not_found("That alarm"))?;
-    let lines = s.engine.explain(&a, kind).await?;
-    let c = card(&s.engine, &a, &u.person.id).await?;
-    Ok(render(&SheetPage {
-        l: u.page("alarms", format!("{} · {}", kind.label(), a.title)),
-        c,
-        crumb: kind.label().into(),
-        slug: kind.slug().into(),
-        label: kind.label().into(),
-        lines,
-        is_clear: kind == ActionKind::AllClear,
-        is_snooze: kind == ActionKind::Snooze,
-        reasons: reasons(),
-        snooze: snooze_options(s.engine.clock.now()),
-        error,
-    }))
-}
-
-fn kind_of(slug: &str) -> WebResult<ActionKind> {
-    ActionKind::from_slug(slug).ok_or_else(|| not_found("That action"))
-}
-
-pub async fn sheet(
+/// The sheet for one incident: `/incidents/{n}/{action}`.
+pub async fn show(
     State(s): St,
     u: User,
-    Path((id, slug)): Path<(i64, String)>,
-) -> WebResult<Html<String>> {
-    page(&s, &u, id, kind_of(&slug)?, None).await
+    Path((n, action)): Path<(i64, String)>,
+) -> WebResult<Response> {
+    let back = format!("/incidents/{n}");
+    sheet(&s, u, &action, &[n], format!("{back}/{action}"), back).await
 }
 
-#[derive(Deserialize)]
-pub struct SheetForm {
-    #[serde(default)]
-    reason: String,
-    #[serde(default)]
-    snooze: String,
+/// The sheet for the ticked incidents: `/incidents/act/{action}?n=1&n=2`.
+pub async fn show_many(
+    State(s): St,
+    u: User,
+    Path(action): Path<String>,
+    RawQuery(q): RawQuery,
+) -> WebResult<Response> {
+    let q = q.unwrap_or_default();
+    let ns = numbers(q.as_bytes(), "n");
+    let back = back_to(q.as_bytes());
+    sheet(
+        &s,
+        u,
+        &action,
+        &ns,
+        format!("/incidents/act/{action}"),
+        back,
+    )
+    .await
+}
+
+async fn sheet(
+    s: &super::AppState,
+    u: User,
+    action: &str,
+    ns: &[i64],
+    post_to: String,
+    back: String,
+) -> WebResult<Response> {
+    let (action, label, explain) = find(action)?;
+    let db = &s.engine.db;
+    let now = s.engine.now();
+    let mut rows = vec![];
+    for &n in ns {
+        if let Some(i) = db::incident(db, n).await? {
+            rows.push(IncidentRow::new(&i, now));
+        }
+    }
+    if rows.is_empty() {
+        return Err(bad_request("Pick at least one incident."));
+    }
+    let others = if action == "merge" && rows.len() == 1 {
+        let open = IncidentFilter {
+            statuses: vec![Status::Triggered, Status::Acknowledged],
+            limit: 50,
+            ..IncidentFilter::default()
+        };
+        db::incidents(db, &open)
+            .await?
+            .iter()
+            .filter(|i| i.number != rows[0].number)
+            .map(|i| IncidentRow::new(i, now))
+            .collect()
+    } else {
+        vec![]
+    };
+    let title = match rows.as_slice() {
+        [one] => format!("{label} #{}", one.number),
+        many => format!("{label} {} incidents", many.len()),
+    };
+    Ok(render(&Sheet {
+        l: u.layout("incidents", title),
+        rows,
+        action,
+        label,
+        explain,
+        post_to,
+        back,
+        people: db::people(db).await?,
+        policies: db::policies(db).await?,
+        others,
+        snoozes: SNOOZES,
+    }))
 }
 
 pub async fn act(
     State(s): St,
     u: User,
-    Path((id, slug)): Path<(i64, String)>,
-    Form(f): Form<SheetForm>,
+    Path((n, action)): Path<(i64, String)>,
+    body: Bytes,
 ) -> WebResult<Response> {
-    let kind = kind_of(&slug)?;
-    let now = s.engine.clock.now();
-    let action = match kind {
-        ActionKind::Ack => Action::Ack,
-        ActionKind::Unack => Action::Unack,
-        ActionKind::Snooze => Action::Snooze {
-            until: match f.snooze.as_str() {
-                "4h" => now + 240 * MINUTE,
-                "8am" => next_8am(now),
-                _ => now + 60 * MINUTE,
-            },
-        },
-        ActionKind::EscalateNow => Action::EscalateNow,
-        // The page's picker always sends one; "Other" if not.
-        ActionKind::AllClear => Action::AllClear {
-            reason: reason(&f.reason).unwrap_or(ClearReason::Other),
-        },
-        ActionKind::Reopen => Action::Reopen,
-    };
-    match s
-        .engine
-        .act(id, action, &Actor::person(&u.person.id, "hub page"))
-        .await
-    {
-        // Ack and All clear come back with Undo.
-        Ok(()) if kind.is_primary() => {
-            Ok(Redirect::to(&format!("/alarms/{id}?done={slug}")).into_response())
-        }
-        Ok(()) => Ok(Redirect::to(&format!("/alarms/{id}")).into_response()),
-        Err(e) => {
-            let p = page(&s, &u, id, kind, Some(format!("{e:#}")))
-                .await
-                .map_err(|_| WebError::Status(StatusCode::BAD_REQUEST, format!("{e:#}")))?;
-            Ok((StatusCode::UNPROCESSABLE_ENTITY, p).into_response())
-        }
-    }
+    let mut ns = vec![n];
+    ns.extend(numbers(&body, "with"));
+    run(&s, &u, &action, &ns, &body).await?;
+    Ok(Redirect::to(&format!("/incidents/{n}")).into_response())
 }
 
-#[derive(Deserialize)]
-pub struct NoteForm {
-    #[serde(default)]
-    note: String,
-}
-
-/// Saves the alarm's one shared note (D57).
-pub async fn note(
+pub async fn act_many(
     State(s): St,
     u: User,
-    Path(id): Path<i64>,
-    Form(f): Form<NoteForm>,
+    Path(action): Path<String>,
+    body: Bytes,
 ) -> WebResult<Response> {
-    s.engine
-        .act(
-            id,
-            Action::SetNote { note: f.note },
-            &Actor::person(&u.person.id, "hub page"),
-        )
-        .await?;
-    Ok(Redirect::to(&format!("/alarms/{id}")).into_response())
+    let mut ns = numbers(&body, "n");
+    // For a merge, the incident that's kept goes first.
+    if let Some(into) = numbers(&body, "into").first() {
+        ns.retain(|n| n != into);
+        ns.insert(0, *into);
+    }
+    run(&s, &u, &action, &ns, &body).await?;
+    let back = back_to(&body);
+    let to = match (action.as_str(), ns.first()) {
+        ("merge", Some(n)) => format!("/incidents/{n}"),
+        _ => back,
+    };
+    Ok(Redirect::to(&to).into_response())
+}
+
+async fn run(
+    s: &super::AppState,
+    u: &User,
+    action: &str,
+    ns: &[i64],
+    body: &[u8],
+) -> WebResult<()> {
+    let (action, label, _) = find(action)?;
+    let by = u.actor();
+    let one = |name: &str| form_values(body, name).pop().unwrap_or_default();
+    let note = one("note");
+    let e = &s.engine;
+    let r = match action {
+        "acknowledge" => e.acknowledge(ns, &by, &note).await,
+        "unacknowledge" => e.unacknowledge(ns, &by, &note).await,
+        "resolve" => e.resolve(ns, &by, &note).await,
+        "escalate" => e.escalate(ns, &by, &note).await,
+        "merge" if ns.len() < 2 => {
+            return Err(bad_request("Pick at least one other incident to merge."))
+        }
+        "merge" => e.merge(ns, &by, &note).await,
+        "reassign" => {
+            let to = match one("to").split_once(':') {
+                Some(("person", id)) => id.parse().ok().map(AssignTo::Person),
+                Some(("policy", id)) => id.parse().ok().map(AssignTo::Policy),
+                _ => None,
+            }
+            .ok_or_else(|| bad_request("Pick a person or an escalation policy."))?;
+            e.reassign(ns, &by, to, &note).await
+        }
+        _ => {
+            let minutes = match one("minutes").parse::<i64>().unwrap_or(0) {
+                0 => one("hours")
+                    .trim()
+                    .parse::<f64>()
+                    .map(|h| (h * 60.0).round() as i64)
+                    .unwrap_or(0),
+                m => m,
+            };
+            e.snooze(ns, &by, minutes, &note).await
+        }
+    };
+    r.map_err(|e| bad_request(format!("Couldn't {}: {e}.", label.to_lowercase())))?;
+    Ok(())
+}
+
+fn numbers(body: &[u8], name: &str) -> Vec<i64> {
+    form_values(body, name)
+        .iter()
+        .filter_map(|n| n.parse().ok())
+        .collect()
+}
+
+fn back_to(body: &[u8]) -> String {
+    form_values(body, "back")
+        .pop()
+        .filter(|b| b.starts_with("/incidents"))
+        .unwrap_or_else(|| "/incidents".into())
 }

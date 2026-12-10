@@ -36,7 +36,7 @@ function until(check: () => boolean, what: string, ms = 10_000): Promise<void> {
 
 const svgOf = (m: Msg) => decodeURIComponent((m.payload?.image ?? "").replace(/^data:image\/svg\+xml;charset=utf8,/, ""));
 
-test("the built plugin draws the status key from the agent's status and opens the alarm", async () => {
+test("the built plugin draws the status key from the agent's status and opens the incident", async () => {
 	const home = mkdtempSync(join(tmpdir(), "lockdown-plugin-"));
 	mkdirSync(join(home, "lockdown"));
 
@@ -88,11 +88,11 @@ test("the built plugin draws the status key from the agent's status and opens th
 		appear("status", "s1", 0);
 
 		const last = (ctx: string) => sent.filter((m) => m.event === "setImage" && m.context === ctx).at(-1);
-		// Smoke (E) waits for this person: the key flashes red, both phases drawn.
+		// A red incident is triggered: the key flashes, both phases drawn.
 		await until(() => new Set(sent.filter((m) => m.context === "s1").map((m) => m.payload?.image)).size >= 2, "flashing");
 		assert.match(svgOf(last("s1")!), /ACK NEEDED/);
 
-		// Pressing it opens the most severe alarm in the agent.
+		// Pressing it opens the worst incident in the agent.
 		deck!.send(JSON.stringify({ action: `${UUID}.status`, event: "keyDown", context: "s1", device: "dev1", payload: { coordinates: { column: 0, row: 0 }, isInMultiAction: false, settings: {}, state: 0 } }));
 		await until(() => commands.length === 1, "press");
 		assert.deepEqual(commands[0], { type: "open_list" });

@@ -6,34 +6,13 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     /// e.g. `http://lockdown.example.ts.net:8080` (LAN or Tailscale name).
     pub hub_url: String,
-    /// Set once this computer is linked (D47).
+    /// Set once this computer is paired (D47).
     pub device_id: Option<String>,
-    /// A card in the corner for P-low alarms. (`toast_level2` before D55.)
-    #[serde(alias = "toast_level2")]
-    pub toast_p3: bool,
-    /// A card in the corner for P-medium alarms. (`toast_level3` before D55.)
-    #[serde(alias = "toast_level3")]
-    pub toast_p2: bool,
-    /// The amber frame and bar after acking a P-high (P10).
-    #[serde(alias = "frame_level4")]
-    pub frame_p1: bool,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Settings {
-            hub_url: String::new(),
-            device_id: None,
-            toast_p3: true,
-            toast_p2: true,
-            frame_p1: true,
-        }
-    }
 }
 
 /// `~/Library/Application Support/Lockdown`, `%APPDATA%\Lockdown`, or
@@ -110,13 +89,12 @@ mod tests {
     }
 
     #[test]
-    fn old_settings_files_keep_new_defaults() {
-        let s: Settings = serde_json::from_str(r#"{"hub_url":"http://hub"}"#).unwrap();
-        assert!(s.toast_p3 && s.frame_p1);
-        assert_eq!(s.hub_url, "http://hub");
-        // Settings saved before the levels changed keep their choices.
+    fn older_settings_files_still_load() {
+        // v1's alert toggles are gone: the hub's rules pick the style now.
         let s: Settings =
-            serde_json::from_str(r#"{"toast_level2":false,"frame_level4":false}"#).unwrap();
-        assert!(!s.toast_p3 && s.toast_p2 && !s.frame_p1);
+            serde_json::from_str(r#"{"hub_url":"http://hub","toast_p3":false,"frame_p1":true}"#)
+                .unwrap();
+        assert_eq!(s.hub_url, "http://hub");
+        assert_eq!(s.device_id, None);
     }
 }

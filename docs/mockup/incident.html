@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>#1041 Kitchen freezer above -10 °F · Lockdown</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="nav">
+  <a class="logo" href="incidents.html"><span class="logo-mark">L</span>Lockdown</a>
+  <a class="item on" href="incidents.html">Incidents</a>
+  <a class="item" href="service.html">Services</a>
+  <a class="item" href="#">Escalation Policies</a>
+  <a class="item" href="person.html">People</a>
+  <a class="item" href="#">Integrations</a>
+  <a class="item" href="#">Maintenance</a>
+  <span class="spacer"></span>
+  <input class="search" placeholder="Search incidents, services…">
+  <span class="avatar dy" style="margin-left:12px">DY</span>
+</nav>
+
+<main class="page">
+  <div class="small muted" style="margin-bottom:8px"><a href="incidents.html">Incidents</a> › #1041</div>
+  <div class="head" style="align-items:flex-start">
+    <div>
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+        <span class="badge triggered">Triggered</span>
+        <span class="prio p2">P2</span>
+        <span class="urg high">High urgency</span>
+      </div>
+      <h1>Kitchen freezer above -10 °F for 15 minutes</h1>
+      <div class="muted small" style="margin-top:4px">#1041 · <a href="service.html">Appliances</a> · opened Dec 10, 9:28 PM by <span class="src"><i class="gf">G</i>Grafana</span></div>
+    </div>
+    <span class="spacer"></span>
+    <button class="btn primary">✓ Acknowledge</button>
+    <button class="btn">✓✓ Resolve</button>
+    <button class="btn">Reassign</button>
+    <button class="btn">Escalate</button>
+    <button class="btn">Snooze ▾</button>
+    <button class="btn">More ▾</button>
+  </div>
+
+  <div class="grid2">
+    <div class="stack">
+      <div class="card pad">
+        <h2>Alerts <span class="pill">3</span></h2>
+        <table class="t">
+          <thead><tr><th>Status</th><th>Summary</th><th>Source</th><th>Dedup key</th><th>Received</th></tr></thead>
+          <tbody>
+            <tr><td><span class="badge triggered">Triggered</span></td>
+              <td>Freezer temperature is 2.1 °F (threshold -10 °F)<div class="sub">sensor.kitchen_freezer_temp</div></td>
+              <td><span class="src"><i class="gf">G</i>Grafana</span></td>
+              <td><code>grafana:freezer-temp</code></td><td>9:28 PM</td></tr>
+            <tr><td><span class="badge triggered">Triggered</span></td>
+              <td>Freezer door open for 4 minutes<div class="sub">binary_sensor.freezer_door</div></td>
+              <td><span class="src"><i class="ha">HA</i>Home Assistant</span></td>
+              <td><code>ha:freezer-door</code></td><td>9:31 PM</td></tr>
+            <tr><td><span class="badge resolved">Resolved</span></td>
+              <td>Freezer smart plug drawing 0 W<div class="sub">sensor.freezer_plug_power</div></td>
+              <td><span class="src"><i class="gf">G</i>Grafana</span></td>
+              <td><code>grafana:freezer-power</code></td><td>9:24 PM</td></tr>
+          </tbody>
+        </table>
+        <p class="small muted" style="margin:10px 0 0">The alerts were grouped into this incident by the Appliances service's grouping rule: same service, within 10 minutes.</p>
+      </div>
+
+      <div class="card pad">
+        <h2>Timeline</h2>
+        <div style="display:flex;gap:8px;margin-bottom:14px">
+          <input class="search" style="flex:1;background-image:none;padding-left:10px" placeholder="Add a note…">
+          <button class="btn">Add note</button>
+        </div>
+        <ul class="tl">
+          <li><time>9:42 PM</time><span class="dot red"></span>
+            <div class="what"><b>Escalated</b> to layer 2 of <a href="#">Appliances escalation</a>: Sam
+              <div class="detail">Nobody acknowledged within 10 minutes of reaching layer 1.</div></div></li>
+          <li><time>9:42 PM</time><span class="dot blue"></span>
+            <div class="what">Notified <b>Sam</b> by <b>iPhone critical push</b> (Home Assistant · notify.mobile_app_sams_iphone)
+              <div class="detail">Delivered. Rule: high urgency, immediately.</div></div></li>
+          <li><time>9:37 PM</time><span class="dot blue"></span>
+            <div class="what">Notified <b>Dylan</b> by <b>iPhone critical push</b> (Home Assistant · notify.mobile_app_dylans_iphone)
+              <div class="detail">Delivered. Rule: high urgency, 5 minutes after the first notification.</div></div></li>
+          <li><time>9:32 PM</time><span class="dot blue"></span>
+            <div class="what">Notified <b>Dylan</b> by <b>Script: Flash kitchen lights red</b> (Home Assistant · script.flash_kitchen_red)
+              <div class="detail">Ran. Rule: high urgency, when Dylan is home.</div></div></li>
+          <li><time>9:32 PM</time><span class="dot blue"></span>
+            <div class="what">Notified <b>Dylan</b> by <b>Mac · popup</b>
+              <div class="detail">Shown on Dylan's MacBook Pro. Rule: high urgency, immediately, when at the computer.</div></div></li>
+          <li><time>9:32 PM</time><span class="dot red"></span>
+            <div class="what"><b>Assigned</b> to Dylan by layer 1 of <a href="#">Appliances escalation</a></div></li>
+          <li><time>9:31 PM</time><span class="dot amber"></span>
+            <div class="what">Alert <b>Freezer door open for 4 minutes</b> added from Home Assistant</div></li>
+          <li><time>9:28 PM</time><span class="dot red"></span>
+            <div class="what"><b>Triggered</b> through the <b>Grafana</b> integration on Appliances
+              <div class="detail">Severity <code>critical</code> → high urgency, P2. Notifications held for 4 minutes by the service's trigger delay.</div></div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card pad">
+        <h3>Details</h3>
+        <dl class="kv">
+          <dt>Service</dt><dd><a href="service.html">Appliances</a></dd>
+          <dt>Escalation</dt><dd><a href="#">Appliances escalation</a><div class="small muted">On layer 2 of 3</div></dd>
+          <dt>Assigned to</dt><dd><span class="avatar sm dy">DY</span> Dylan<br><span class="avatar sm sa" style="margin-top:4px">SA</span> Sam</dd>
+          <dt>Urgency</dt><dd><span class="urg high">High</span> <a class="small" href="#">Change</a></dd>
+          <dt>Priority</dt><dd><span class="prio p2">P2</span> <a class="small" href="#">Change</a></dd>
+          <dt>Created</dt><dd>Dec 10, 9:28 PM</dd>
+          <dt>Dedup key</dt><dd><code>grafana:freezer-temp</code></dd>
+          <dt>Next step</dt><dd>Layer 3 (Everyone) at 9:52 PM</dd>
+        </dl>
+      </div>
+
+      <div class="card pad">
+        <h3>Who's been told</h3>
+        <table class="t">
+          <tbody>
+            <tr><td class="nw"><span class="avatar sm dy">DY</span> Dylan</td><td>Mac popup, lights, iPhone</td><td class="muted">Not acked</td></tr>
+            <tr><td class="nw"><span class="avatar sm sa">SA</span> Sam</td><td>iPhone</td><td class="muted">Not acked</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card pad">
+        <h3>Source data</h3>
+        <dl class="kv small">
+          <dt>alertname</dt><dd>Freezer temperature</dd>
+          <dt>value</dt><dd>2.1 °F</dd>
+          <dt>Grafana</dt><dd><a href="#">View rule ↗</a> · <a href="#">Panel ↗</a></dd>
+          <dt>Runbook</dt><dd><a href="#">Freezer warm checklist ↗</a></dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <p class="mock-note">Mockup (V12). Acknowledge, Resolve, Reassign, Escalate and Snooze each open a small confirm sheet with an optional note. Every contact method, including Home Assistant notify services and scripts (V9) and desktop styles (V7), is listed in the timeline with the rule that fired it.</p>
+</main>
+</body>
+</html>

@@ -1,16 +1,32 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="page-head">
-  <h1>Escalation</h1>
-  {% if l.is_admin %}<a class="button primary" href="/escalation/new">New policy</a>{% endif %}
+<div class="head">
+  <h1>Escalation Policies</h1>
+  <span class="spacer"></span>
+  {% if l.is_admin %}<a class="btn primary" href="/escalation-policies/new">+ New Escalation Policy</a>{% endif %}
 </div>
-<p class="lead muted">An escalation policy says <strong>who</strong> an alarm goes to. Layer 1 is reached right away; if nobody has acknowledged when its wait is up, the next layer is reached too. <strong>How</strong> each person is told is up to them, on <a href="/rules">My rules</a>. A Grafana rule picks a policy with its <code>policy</code> label; without one it uses Household.</p>
-<ul class="plist">
-  {% for r in rows %}
-  <li>
-    <a href="/escalation/{{ r.slug }}"><strong>{{ r.name }}</strong></a> <code class="muted">policy={{ r.slug }}</code>
-    <span class="muted small">{{ r.summary }}</span>
-  </li>
-  {% endfor %}
-</ul>
+<p class="muted lede">A policy says who is assigned to a service's incidents, layer by layer. If nobody acknowledges within a layer's time, the next layer's people are added.</p>
+<div class="card">
+  {% if rows.is_empty() %}
+  <div class="empty">
+    <b>No escalation policies yet.</b>
+    <p class="muted">Without one, a service's incidents are assigned to nobody and only show on the Incidents page.</p>
+    {% if l.is_admin %}<p><a class="btn primary" href="/escalation-policies/new">Create the first policy</a></p>{% endif %}
+  </div>
+  {% else %}
+  <table class="t">
+    <thead><tr><th>Name</th><th>Layers</th><th>Repeats</th><th>Services</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="title"><a href="/escalation-policies/{{ r.p.id }}">{{ r.p.name }}</a>{% if !r.p.description.is_empty() %}<div class="sub">{{ r.p.description }}</div>{% endif %}</td>
+        <td class="small">{% for l in r.layers %}<div>{{ loop.index }}. {{ l.targets() }} <span class="muted">· {{ l.delay_min }} min</span></div>{% endfor %}</td>
+        <td>{% if r.p.repeat_count == 0 %}<span class="muted">No</span>{% else %}{{ r.p.repeat_count }}×{% endif %}</td>
+        <td class="small">{% for (id, name) in r.services %}<a href="/services/{{ id }}">{{ name }}</a>{% if !loop.last %}, {% endif %}{% else %}<span class="muted">None</span>{% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
 {% endblock %}

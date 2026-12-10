@@ -1,14 +1,14 @@
-//! Toasts (P-low and P-medium), hazard popups (P-high) and the CODE RED takeover (E)
-//! on every monitor, with its sound. Each stays until this person
-//! acknowledges it or the alarm resolves.
+//! The three alert styles a notification rule can pick (V7): banners in
+//! the corner, hazard popups, and the CODE RED takeover on every monitor
+//! with its siren. Each stays until the incident is acknowledged (by
+//! anyone) or resolved.
 
-use super::view::{self, Alert};
+use super::view::{self, Alerted};
 use super::{with_app, Monitor};
 use crate::platform::{self, Kind};
-use crate::settings::Settings;
 use crate::ui::{Popup, Shown, Takeover, Toast};
 use crate::{fmt, ui};
-use lockdown_protocol::{AgentAlarm, Level};
+use lockdown_protocol::{AgentIncident, Style};
 use slint::ComponentHandle;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -21,7 +21,7 @@ const MAX_TOASTS: usize = 4;
 pub struct Alerts {
     toasts: Vec<(i64, Shown<Toast>)>,
     popups: Vec<(i64, Shown<Popup>)>,
-    /// Popups the person hid; the alarm stays in the tray list.
+    /// Popups the person hid; the incident stays in the tray list.
     hidden: HashSet<i64>,
     takeover: Option<(i64, Vec<Monitor>, Vec<Shown<Takeover>>)>,
     errors: HashMap<i64, String>,
@@ -31,10 +31,10 @@ pub struct Alerts {
 }
 
 impl Alerts {
-    /// The hub asked for an alert for this alarm. A repeat brings a
-    /// hidden popup back.
-    pub fn alert(&mut self, a: &AgentAlarm) {
-        self.hidden.remove(&a.id);
+    /// The hub sent an alert for this incident. A repeat brings a hidden
+    /// popup back.
+    pub fn alert(&mut self, n: i64) {
+        self.hidden.remove(&n);
     }
 
     pub fn set_error(&mut self, id: i64, e: String) {
@@ -43,13 +43,6 @@ impl Alerts {
 
     pub fn hide_popup(&mut self, id: i64) {
         self.hidden.insert(id);
-    }
-
-    pub fn showing(&self) -> Vec<i64> {
-        let mut v: Vec<i64> = self.toasts.iter().map(|t| t.0).collect();
-        v.extend(self.popups.iter().map(|p| p.0));
-        v.extend(self.takeover.as_ref().map(|t| t.0));
-        v
     }
 
     /// Windows: CODE RED back over the taskbar, and the keyboard back to
@@ -75,77 +68,67 @@ impl Alerts {
 
     pub fn render(
         &mut self,
-        alarms: &[AgentAlarm],
-        alerted: &HashSet<i64>,
-        s: &Settings,
+        list: &[AgentIncident],
+        alerted: &HashMap<i64, Alerted>,
         mons: &[Monitor],
     ) {
-        let find = |id: i64| alarms.iter().find(|a| a.id == id);
-        self.errors.retain(|id, _| view::alert_stays(find(*id)));
-        self.hidden.retain(|id| find(*id).is_some());
+        self.errors.retain(|n, _| alerted.contains_key(n));
+        self.hidden.retain(|n| alerted.contains_key(n));
         let primary = mons.iter().find(|m| m.primary).unwrap_or(&mons[0]);
 
-        // Toasts: P-low and P-medium alarms alerted here, until this person acks
-        // or it resolves. There's no close button and no timeout.
-        let want: Vec<&AgentAlarm> = alarms
-            .iter()
-            .filter(|a| alerted.contains(&a.id) && view::alert_for(a, s) == Alert::Toast)
+        // Banners, stacked in the corner. No close button and no timeout.
+        let want: Vec<&AgentIncident> = view::with_style(alerted, Style::Banner)
+            .into_iter()
+            .map(|a| view::current(a, list))
             .collect();
         let shown = want.len().min(MAX_TOASTS);
-        for (i, a) in want.iter().take(shown).enumerate() {
+        for (i, inc) in want.iter().take(shown).enumerate() {
             let more = if i + 1 == shown {
                 want.len() - shown
             } else {
                 0
             };
-            if !self.toasts.iter().any(|(id, _)| *id == a.id) {
-                self.toasts.push((a.id, Shown(toast(a))));
+            if !self.toasts.iter().any(|(n, _)| *n == inc.number) {
+                self.toasts.push((inc.number, Shown(toast(inc))));
             }
-            let (_, t) = self.toasts.iter().find(|(id, _)| *id == a.id).unwrap();
+            let (_, t) = self.toasts.iter().find(|(n, _)| *n == inc.number).unwrap();
             t.set_more(more as i32);
-            t.set_error(self.errors.get(&a.id).cloned().unwrap_or_default().into());
+            let e = self.errors.get(&inc.number).cloned().unwrap_or_default();
+            t.set_error(e.into());
             place_toast(t, primary, i);
         }
         self.toasts
-            .retain(|(id, _)| want.iter().take(shown).any(|a| a.id == *id));
+            .retain(|(n, _)| want.iter().take(shown).any(|i| i.number == *n));
 
-        // Popups: P-high alarms alerted here, until acked or resolved.
-        let want: Vec<&AgentAlarm> = alarms
-            .iter()
-            .filter(|a| a.level == Level::High && alerted.contains(&a.id))
-            .filter(|a| view::alert_stays(Some(a)) && !self.hidden.contains(&a.id))
+        // Popups, until closed or hidden.
+        let want: Vec<&AgentIncident> = view::with_style(alerted, Style::Popup)
+            .into_iter()
+            .map(|a| view::current(a, list))
+            .filter(|i| !self.hidden.contains(&i.number))
             .collect();
         self.popups
-            .retain(|(id, _)| want.iter().any(|a| a.id == *id));
-        for (i, a) in want.iter().enumerate() {
-            if !self.popups.iter().any(|(id, _)| *id == a.id) {
-                let p = popup(a);
-                let (w, h) = (primary.px(480.0), primary.px(250.0));
-                let off = primary.px(24.0 * i as f64);
+            .retain(|(n, _)| want.iter().any(|i| i.number == *n));
+        for (k, inc) in want.iter().enumerate() {
+            if !self.popups.iter().any(|(n, _)| *n == inc.number) {
+                let p = popup(inc);
+                let (w, h) = (primary.px(480.0), primary.px(260.0));
+                let off = primary.px(24.0 * k as f64);
                 let at = [
                     primary.x + (primary.w - w) / 2 + off,
                     primary.y + (primary.h - h) / 3 + off,
                 ];
                 ui::show(&p, Kind::Alert, Some(primary.place([at[0], at[1], w, h])));
-                self.popups.push((a.id, Shown(p)));
+                self.popups.push((inc.number, Shown(p)));
             }
         }
-        for (id, p) in &self.popups {
-            p.set_error(self.errors.get(id).cloned().unwrap_or_default().into());
+        for (n, p) in &self.popups {
+            p.set_error(self.errors.get(n).cloned().unwrap_or_default().into());
         }
 
-        // CODE RED: the oldest E alarm this person hasn't acked, on
-        // every monitor, until they ack it or it resolves. (An `alert` for
-        // a held one still shows it: the hub decided to send it.)
-        let want = alarms
-            .iter()
-            .filter(|a| {
-                view::takes_over(a)
-                    || (a.level == Level::Emergency
-                        && alerted.contains(&a.id)
-                        && view::alert_stays(Some(a)))
-            })
-            .min_by_key(|a| a.fired_at);
+        // The takeover: the worst one, on every monitor, until it's closed.
+        let want = view::with_style(alerted, Style::Takeover)
+            .into_iter()
+            .next();
         match want {
             None => {
                 if self.takeover.take().is_some() {
@@ -154,21 +137,26 @@ impl Alerts {
                 self.raise = None;
             }
             Some(a) => {
+                let inc = view::current(a, list);
                 let fresh = self
                     .takeover
                     .as_ref()
-                    .is_none_or(|(id, m, _)| *id != a.id || m != mons);
+                    .is_none_or(|(n, m, _)| *n != inc.number || m != mons);
                 if fresh {
                     let focus = focus_index(mons);
                     self.takeover = Some((
-                        a.id,
+                        inc.number,
                         mons.to_vec(),
                         mons.iter()
                             .enumerate()
-                            .map(|(i, m)| Shown(takeover(a, m, i == focus)))
+                            .map(|(i, m)| Shown(takeover(inc, m, i == focus)))
                             .collect(),
                     ));
-                    crate::sound::start();
+                    if a.sound {
+                        crate::sound::start();
+                    } else {
+                        crate::sound::stop();
+                    }
                 }
                 if cfg!(windows) && self.raise.is_none() {
                     let t = slint::Timer::default();
@@ -177,7 +165,7 @@ impl Alerts {
                     });
                     self.raise = Some(t);
                 }
-                let e = self.errors.get(&a.id).cloned().unwrap_or_default();
+                let e = self.errors.get(&inc.number).cloned().unwrap_or_default();
                 for w in self.takeover.iter().flat_map(|t| &t.2) {
                     w.set_error(e.clone().into());
                 }
@@ -186,23 +174,34 @@ impl Alerts {
     }
 }
 
-fn toast(a: &AgentAlarm) -> Toast {
+/// Runs an ack or resolve from an alert; offline, the alert says why.
+fn act(n: i64, resolve: bool) {
+    with_app(move |app| {
+        if let Err(e) = app.act(n, resolve) {
+            app.alerts.set_error(n, e);
+            app.changed();
+        }
+    })
+}
+
+/// "P1", or the urgency when there's no priority.
+fn code(i: &AgentIncident) -> String {
+    match i.priority {
+        Some(p) => p.to_string(),
+        None => i.urgency.as_str().to_uppercase(),
+    }
+}
+
+fn toast(i: &AgentIncident) -> Toast {
     let win = Toast::new().expect("toast window");
-    win.set_heading(a.title.clone().into());
-    win.set_detail(fmt::detail(a).into());
-    win.set_level(a.level.number() as i32);
-    win.set_code(a.level.code().into());
-    win.set_drill(a.is_drill);
-    let id = a.id;
-    win.on_ack(move || {
-        with_app(move |app| {
-            if let Err(e) = app.ack(id) {
-                app.alerts.set_error(id, e);
-                app.changed();
-            }
-        })
-    });
-    win.on_open(move || with_app(move |app| app.open_sheet(id)));
+    win.set_heading(i.title.clone().into());
+    win.set_detail(fmt::detail(i).into());
+    win.set_colour(i.colour() as i32);
+    win.set_code(code(i).into());
+    win.set_drill(i.drill);
+    let n = i.number;
+    win.on_ack(move || act(n, false));
+    win.on_open(move || with_app(move |app| app.open_sheet(n)));
     win
 }
 
@@ -225,24 +224,20 @@ fn place_toast(win: &Toast, m: &Monitor, i: usize) {
     }
 }
 
-fn popup(a: &AgentAlarm) -> Popup {
+fn popup(i: &AgentIncident) -> Popup {
     let p = Popup::new().expect("popup window");
-    p.set_heading(a.title.clone().into());
-    p.set_detail(format!("Since {}", fmt::clock(a.fired_at)).into());
-    p.set_level_name(a.level.to_string().to_uppercase().into());
-    p.set_drill(a.is_drill);
-    let id = a.id;
-    p.on_ack(move || {
-        with_app(move |app| {
-            if let Err(e) = app.ack(id) {
-                app.alerts.set_error(id, e);
-                app.changed();
-            }
-        })
-    });
+    p.set_heading(i.title.clone().into());
+    p.set_detail(format!("Since {}", fmt::clock(i.created_at)).into());
+    p.set_level_name(i.heading().to_uppercase().into());
+    p.set_colour(i.colour() as i32);
+    p.set_drill(i.drill);
+    let n = i.number;
+    p.on_ack(move || act(n, false));
+    p.on_resolve(move || act(n, true));
+    p.on_open_hub(move || with_app(move |app| app.open_hub(&format!("/incidents/{n}"))));
     p.on_hide_it(move || {
         with_app(move |app| {
-            app.alerts.hide_popup(id);
+            app.alerts.hide_popup(n);
             app.changed();
         })
     });
@@ -254,28 +249,21 @@ fn focus_index(mons: &[Monitor]) -> usize {
     mons.iter().position(|m| m.primary).unwrap_or(0)
 }
 
-fn takeover(a: &AgentAlarm, m: &Monitor, focus: bool) -> Takeover {
+fn takeover(i: &AgentIncident, m: &Monitor, focus: bool) -> Takeover {
     let t = Takeover::new().expect("takeover window");
-    t.set_heading(a.title.clone().into());
+    t.set_heading(i.title.clone().into());
     t.set_detail(
         format!(
-            "{} since {}. Acknowledge to silence the alarm on this computer.",
-            a.level,
-            fmt::clock(a.fired_at)
+            "{} since {}. Acknowledge to silence the alarm.",
+            i.heading(),
+            fmt::clock(i.created_at)
         )
         .into(),
     );
-    t.set_drill(a.is_drill);
+    t.set_drill(i.drill);
     t.set_beat(crate::sound::BEAT.as_millis() as i64);
-    let id = a.id;
-    t.on_understood(move || {
-        with_app(move |app| {
-            if let Err(e) = app.ack(id) {
-                app.alerts.set_error(id, e);
-                app.changed();
-            }
-        })
-    });
+    let n = i.number;
+    t.on_understood(move || act(n, false));
     let place = Some(m.place([m.x, m.y, m.w, m.h]));
     // In front, so on Windows it covers the taskbar without a click.
     ui::show_then(&t, Kind::Takeover, place, move |w| {

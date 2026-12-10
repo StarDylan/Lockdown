@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/incidents">Incidents</a> › {% if drill %}Start a drill{% else %}New incident{% endif %}</div>
+<form method="post" action="/incidents/new" class="card pad sheet">
+  <h1>{% if drill %}Start a drill{% else %}New incident{% endif %}</h1>
+  {% if drill %}<p class="muted">A drill behaves like a real incident, but it's titled "DRILL:" and labelled as a drill everywhere.</p>{% endif %}
+  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
+  {% if services.is_empty() %}
+    <p>There are no services yet. <a href="/services/new">Create one</a> first.</p>
+  {% else %}
+  {% if drill %}<input type="hidden" name="drill" value="1">{% endif %}
+  <label for="service">Service</label>
+  <select id="service" name="service">{% for s in services %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+  <label for="title">Title</label>
+  <input id="title" name="title" required maxlength="1024" placeholder="{% if drill %}Smoke in the garage{% else %}What's wrong?{% endif %}">
+  <div class="row">
+    <div><label for="urgency">Urgency</label>
+      <select id="urgency" name="urgency"><option value="high">▲ High</option><option value="low">▼ Low</option></select></div>
+    <div><label for="priority">Priority</label>
+      <select id="priority" name="priority"><option value="">None</option>{% for p in ["P1", "P2", "P3", "P4", "P5"] %}<option>{{ p }}</option>{% endfor %}</select></div>
+  </div>
+  <div class="row">
+    <button class="btn primary">{% if drill %}Start the drill{% else %}Open the incident{% endif %}</button>
+    <a class="btn" href="/incidents">Cancel</a>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

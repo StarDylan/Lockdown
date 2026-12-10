@@ -67,12 +67,10 @@ pub(super) struct PendingLogin {
     pub at: Millis,
 }
 
-/// Sign-ins in progress, and people who signed in but aren't linked to a
-/// hub person yet. Kept in memory: a restart only means signing in again.
+/// Sign-ins in progress. Kept in memory: a restart only means signing in again.
 #[derive(Default)]
 pub struct Pending {
     pub(super) logins: Mutex<HashMap<String, PendingLogin>>,
-    pub(super) links: Mutex<HashMap<String, (Claims, String, Millis)>>,
 }
 
 fn random_b64(n: usize) -> String {

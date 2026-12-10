@@ -1,224 +1,284 @@
-//! Escalation policies (D55): who an alarm goes to, layer by layer.
-//! Everyone can look; admins edit. A Grafana rule picks one with its
-//! `policy` label.
+//! Escalation policies (notifications.md): everyone can see them; admins
+//! add, edit and delete them.
 
-use super::policy_form::parse;
-use super::{not_found, render, Layout, St, User, WebResult};
-use crate::db;
-use crate::escalation::{Layer, Policy, Target, DEFAULT_POLICY};
+use super::auth::Layout;
+use super::{bad_request, form_values, not_found, render, St, User, WebResult};
+use crate::db::{self, Layer, LayerFields, Person, Policy, PolicyFields};
+use crate::model::Urgency;
 use askama::Template;
-use axum::extract::{Path, RawForm, State};
-use axum::response::{Html, IntoResponse, Redirect, Response};
-use serde_json::json;
+use axum::body::Bytes;
+use axum::extract::{Path, State};
+use axum::response::{IntoResponse, Redirect, Response};
 
-pub struct ListRow {
-    pub slug: String,
-    pub name: String,
-    /// "Layer 1: Admins · after 10 min, layer 2: Everyone".
-    pub summary: String,
+struct Row {
+    p: Policy,
+    layers: Vec<Layer>,
+    services: Vec<(i64, String)>,
 }
 
 #[derive(Template)]
 #[template(path = "policies.html")]
 struct ListPage {
     l: Layout,
-    rows: Vec<ListRow>,
+    rows: Vec<Row>,
 }
 
-pub fn summary(p: &Policy, people: &[db::PersonRow]) -> String {
-    let starts = p.starts();
-    p.layers
-        .iter()
-        .zip(starts)
-        .map(|(l, at)| {
-            let who: Vec<String> = l.targets.iter().map(|t| t.describe(people)).collect();
-            let when = if at == 0 {
-                "right away".to_string()
-            } else {
-                format!("after {at} min")
-            };
-            format!("{when}: {}", who.join(", "))
-        })
-        .collect::<Vec<_>>()
-        .join(" · ")
-}
-
-pub async fn list(State(s): St, u: User) -> WebResult<Html<String>> {
-    let people = db::people(&s.engine.db).await?;
-    let rows = db::policies(&s.engine.db)
-        .await?
-        .into_iter()
-        .map(|p| ListRow {
-            summary: summary(&p, &people),
-            slug: p.slug,
-            name: p.name,
-        })
-        .collect();
+pub async fn list(State(s): St, u: User) -> WebResult<Response> {
+    let db = &s.engine.db;
+    let mut rows = vec![];
+    for p in db::policies(db).await? {
+        rows.push(Row {
+            layers: db::layers(db, p.id).await?,
+            services: db::policy_services(db, p.id).await?,
+            p,
+        });
+    }
     Ok(render(&ListPage {
-        l: u.page("escalation", "Escalation"),
+        l: u.layout("policies", "Escalation Policies"),
         rows,
     }))
 }
 
-pub struct LayerView {
-    /// (code, name, checked) for every possible target.
-    pub targets: Vec<(String, String, bool)>,
-    pub after_minutes: i64,
-}
-
 #[derive(Template)]
 #[template(path = "policy.html")]
-struct EditPage {
+struct ViewPage {
     l: Layout,
-    slug: String,
-    name: String,
-    layers: Vec<LayerView>,
-    is_new: bool,
-    can_delete: bool,
-    message: Option<String>,
+    r: Row,
+    warnings: Vec<String>,
 }
 
-/// Every target a layer can pick.
-fn choices(people: &[db::PersonRow]) -> Vec<Target> {
-    let mut v = vec![
-        Target::Everyone,
-        Target::Role {
-            role: "admin".into(),
-        },
-        Target::AlarmPerson,
-        Target::Backup,
-    ];
-    v.extend(people.iter().map(|p| Target::Person { id: p.id.clone() }));
-    v
-}
-
-async fn page(
-    s: &super::AppState,
-    u: &User,
-    p: Policy,
-    is_new: bool,
-    message: Option<String>,
-) -> WebResult<Html<String>> {
-    let people = db::people(&s.engine.db).await?;
-    let all = choices(&people);
-    let layers = p
-        .layers
-        .iter()
-        .map(|l| LayerView {
-            targets: all
-                .iter()
-                .map(|t| (t.code(), t.describe(&people), l.targets.contains(t)))
-                .collect(),
-            after_minutes: l.after_minutes,
-        })
-        .collect();
-    Ok(render(&EditPage {
-        l: u.page(
-            "escalation",
-            if is_new {
-                "New policy".into()
-            } else {
-                p.name.clone()
-            },
-        ),
-        can_delete: !is_new && p.slug != DEFAULT_POLICY,
-        slug: p.slug,
-        name: p.name,
-        layers,
-        is_new,
-        message,
+pub async fn view(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
+    let db = &s.engine.db;
+    let p = db::policy(db, id)
+        .await?
+        .ok_or_else(|| not_found("such escalation policy"))?;
+    let r = Row {
+        layers: db::layers(db, id).await?,
+        services: db::policy_services(db, id).await?,
+        p,
+    };
+    let warnings = warnings(&s, &r.layers).await?;
+    Ok(render(&ViewPage {
+        l: u.layout("policies", r.p.name.clone()),
+        r,
+        warnings,
     }))
 }
 
-pub async fn edit(State(s): St, u: User, Path(slug): Path<String>) -> WebResult<Html<String>> {
-    let p = db::policy(&s.engine.db, &slug)
-        .await?
-        .ok_or_else(|| not_found("That policy"))?;
-    page(&s, &u, p, false, None).await
+/// Setups that would leave a high-urgency incident reaching nobody.
+async fn warnings(s: &super::AppState, layers: &[Layer]) -> anyhow::Result<Vec<String>> {
+    let db = &s.engine.db;
+    let mut out = vec![];
+    if layers.is_empty() {
+        out.push("This policy has no layers, so it assigns nobody.".into());
+    }
+    let everyone = db::people(db).await?;
+    let mut seen = vec![];
+    for (i, l) in layers.iter().enumerate() {
+        if !l.everyone && l.people.is_empty() {
+            out.push(format!("Layer {} has nobody in it.", i + 1));
+        }
+        for p in everyone.iter().filter(|p| l.has(p.id)) {
+            if !seen.contains(&p.id) && !db::reaches(db, p.id, Urgency::High).await? {
+                out.push(format!(
+                    "{} has no high-urgency rule that reaches a contact method, so a high-urgency incident won't reach them.",
+                    p.name
+                ));
+            }
+            seen.push(p.id);
+        }
+    }
+    Ok(out)
 }
 
-pub async fn new_form(State(s): St, u: User) -> WebResult<Html<String>> {
+#[derive(Template)]
+#[template(path = "policy_form.html")]
+struct FormPage {
+    l: Layout,
+    id: Option<i64>,
+    f: PolicyFields,
+    people: Vec<Person>,
+    error: Option<String>,
+}
+
+pub async fn new_form(State(s): St, u: User) -> WebResult<Response> {
     u.require_admin()?;
-    let p = Policy {
-        slug: String::new(),
-        name: String::new(),
-        layers: vec![Layer {
-            targets: vec![Target::Everyone],
-            after_minutes: 0,
+    let f = PolicyFields {
+        layers: vec![LayerFields {
+            delay_min: 10,
+            everyone: false,
+            people: vec![u.person.id],
         }],
+        ..PolicyFields::default()
     };
-    page(&s, &u, p, true, None).await
+    form_page(&s, u, None, f, None).await
 }
 
-async fn submit_inner(
-    s: &super::AppState,
-    u: &User,
-    slug: &str,
-    form: Vec<(String, String)>,
-    is_new: bool,
-) -> WebResult<Response> {
+pub async fn edit_form(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
     u.require_admin()?;
-    let (p, op) = parse(slug, &form);
-    if op != "save" {
-        return Ok(page(s, u, p, is_new, None).await?.into_response());
-    }
-    let problem = if p.name.is_empty() {
-        Some("Give the policy a name.")
-    } else if p.slug.is_empty() {
-        Some("Give the policy a label value (letters, numbers and dashes).")
-    } else if p.layers.iter().any(|l| l.targets.is_empty()) {
-        Some("Every layer needs at least one target.")
-    } else {
-        None
+    let db = &s.engine.db;
+    let p = db::policy(db, id)
+        .await?
+        .ok_or_else(|| not_found("such escalation policy"))?;
+    let layers = db::layers(db, id).await?;
+    let f = PolicyFields {
+        name: p.name,
+        description: p.description,
+        repeat_count: p.repeat_count,
+        layers: layers
+            .into_iter()
+            .map(|l| LayerFields {
+                delay_min: l.delay_min,
+                everyone: l.everyone,
+                people: l.people.into_iter().map(|(id, _)| id).collect(),
+            })
+            .collect(),
     };
-    if let Some(m) = problem {
-        return Ok(page(s, u, p, is_new, Some(m.into())).await?.into_response());
+    form_page(&s, u, Some(id), f, None).await
+}
+
+async fn form_page(
+    s: &super::AppState,
+    u: User,
+    id: Option<i64>,
+    f: PolicyFields,
+    error: Option<String>,
+) -> WebResult<Response> {
+    let title = if id.is_some() {
+        format!("Edit {}", f.name)
+    } else {
+        "New escalation policy".into()
+    };
+    Ok(render(&FormPage {
+        l: u.layout("policies", title),
+        id,
+        f,
+        people: db::people(&s.engine.db).await?,
+        error,
+    }))
+}
+
+/// Reads the form. `op` is `save`, `add` (a layer) or `remove-N`.
+fn parse(body: &[u8]) -> (PolicyFields, String) {
+    let one = |k: &str| form_values(body, k).pop().unwrap_or_default();
+    let count: usize = one("layers").parse().unwrap_or(1).min(20);
+    let mut layers: Vec<LayerFields> = (0..count)
+        .map(|i| LayerFields {
+            delay_min: one(&format!("delay_{i}")).trim().parse().unwrap_or(10),
+            everyone: !one(&format!("everyone_{i}")).is_empty(),
+            people: form_values(body, &format!("people_{i}"))
+                .iter()
+                .filter_map(|p| p.parse().ok())
+                .collect(),
+        })
+        .collect();
+    let op = one("op");
+    if op == "add" {
+        layers.push(LayerFields {
+            delay_min: 10,
+            everyone: false,
+            people: vec![],
+        });
+    } else if let Some(i) = op
+        .strip_prefix("remove-")
+        .and_then(|i| i.parse::<usize>().ok())
+    {
+        if i < layers.len() {
+            layers.remove(i);
+        }
     }
-    if is_new && db::policy(&s.engine.db, &p.slug).await?.is_some() {
-        let m = format!("There's already a policy called {}.", p.slug);
-        return Ok(page(s, u, p, is_new, Some(m)).await?.into_response());
+    let f = PolicyFields {
+        name: one("name").trim().to_string(),
+        description: one("description").trim().chars().take(500).collect(),
+        repeat_count: one("repeat_count").trim().parse().unwrap_or(0),
+        layers,
+    };
+    (f, op)
+}
+
+fn check(f: &PolicyFields) -> Result<(), String> {
+    if f.name.is_empty() || f.name.chars().count() > 80 {
+        return Err("The name must be 1 to 80 characters.".into());
     }
-    db::save_policy(&s.engine.db, &p, false).await?;
-    db::audit(
-        &s.engine.db,
-        s.engine.clock.now(),
-        Some(&u.person.id),
-        "policy",
-        &p.slug,
-        &json!({ "name": p.name, "layers": p.layers }),
-    )
-    .await?;
-    Ok(Redirect::to("/escalation").into_response())
+    if !(0..=9).contains(&f.repeat_count) {
+        return Err("Repeat is 0 to 9 times.".into());
+    }
+    if f.layers.is_empty() {
+        return Err("A policy needs at least one layer.".into());
+    }
+    if f.layers.iter().any(|l| !(1..=1440).contains(&l.delay_min)) {
+        return Err("Each layer escalates after 1 to 1440 minutes.".into());
+    }
+    Ok(())
 }
 
-fn pairs(body: &[u8]) -> Vec<(String, String)> {
-    url::form_urlencoded::parse(body).into_owned().collect()
+pub async fn create(State(s): St, u: User, body: Bytes) -> WebResult<Response> {
+    save(&s, u, None, &body).await
 }
 
-pub async fn submit_new(State(s): St, u: User, RawForm(body): RawForm) -> WebResult<Response> {
-    submit_inner(&s, &u, "", pairs(&body), true).await
-}
-
-pub async fn submit(
+pub async fn update(
     State(s): St,
     u: User,
-    Path(slug): Path<String>,
-    RawForm(body): RawForm,
+    Path(id): Path<i64>,
+    body: Bytes,
 ) -> WebResult<Response> {
-    submit_inner(&s, &u, &slug, pairs(&body), false).await
+    save(&s, u, Some(id), &body).await
 }
 
-pub async fn delete(State(s): St, u: User, Path(slug): Path<String>) -> WebResult<Response> {
+async fn save(s: &super::AppState, u: User, id: Option<i64>, body: &[u8]) -> WebResult<Response> {
     u.require_admin()?;
-    db::delete_policy(&s.engine.db, &slug).await?;
+    let (f, op) = parse(body);
+    if op != "save" {
+        return form_page(s, u, id, f, None).await;
+    }
+    if let Err(e) = check(&f) {
+        return form_page(s, u, id, f, Some(e)).await;
+    }
+    let db = &s.engine.db;
+    if let Some(other) = db::policy_by_name(db, &f.name).await? {
+        if Some(other.id) != id {
+            let e = format!("There's already a policy called {}.", f.name);
+            return form_page(s, u, id, f, Some(e)).await;
+        }
+    }
+    let now = s.engine.now();
+    let id = match id {
+        Some(id) => {
+            db::update_policy(db, id, &f).await?;
+            id
+        }
+        None => db::create_policy(db, &f, now).await?,
+    };
+    let change =
+        serde_json::json!({ "name": f.name, "layers": f.layers.len(), "repeat": f.repeat_count });
     db::audit(
-        &s.engine.db,
-        s.engine.clock.now(),
-        Some(&u.person.id),
+        db,
+        now,
+        Some(u.person.id),
         "policy",
-        &slug,
-        &json!({ "deleted": true }),
+        &id.to_string(),
+        &change,
     )
     .await?;
-    Ok(Redirect::to("/escalation").into_response())
+    Ok(Redirect::to(&format!("/escalation-policies/{id}")).into_response())
+}
+
+pub async fn delete(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
+    u.require_admin()?;
+    let db = &s.engine.db;
+    if db::policy(db, id).await?.is_none() {
+        return Err(bad_request("There's no such escalation policy."));
+    }
+    db::delete_policy(db, id).await?;
+    let change = serde_json::json!({ "deleted": true });
+    db::audit(
+        db,
+        s.engine.now(),
+        Some(u.person.id),
+        "policy",
+        &id.to_string(),
+        &change,
+    )
+    .await?;
+    Ok(Redirect::to("/escalation-policies").into_response())
 }

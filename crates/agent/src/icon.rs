@@ -1,8 +1,8 @@
-//! The tray icon, drawn in code: a disc in the color of the highest active
-//! level with the count in it, a gray ring when all is clear, and a hollow
+//! The tray icon, drawn in code: a disc in the worst open incident's
+//! colour with the count in it, a gray ring when all is clear, and a hollow
 //! dashed ring while offline.
 
-use lockdown_protocol::Level;
+use lockdown_protocol::Colour;
 
 pub const SIZE: u32 = 32;
 
@@ -20,17 +20,18 @@ const DIGITS: [[u8; 5]; 10] = [
     [0b111, 0b101, 0b111, 0b001, 0b111],
 ];
 
-pub fn color(level: Level) -> [u8; 3] {
-    match level {
-        Level::Low => [0x2f, 0x6f, 0xae],
-        Level::Medium => [0xa8, 0x6f, 0x00],
-        Level::High => [0xc4, 0x52, 0x0c],
-        Level::Emergency => [0xd4, 0x11, 0x1e],
+/// The same colours as the hub page.
+pub fn color(c: Colour) -> [u8; 3] {
+    match c {
+        Colour::Green => [0x1f, 0x7a, 0x45],
+        Colour::Blue => [0x2f, 0x6f, 0xae],
+        Colour::Orange => [0xc4, 0x52, 0x0c],
+        Colour::Red => [0xd4, 0x11, 0x1e],
     }
 }
 
 /// RGBA pixels, `SIZE`×`SIZE`.
-pub fn draw(online: bool, highest: Option<Level>, count: usize) -> Vec<u8> {
+pub fn draw(online: bool, highest: Option<Colour>, count: usize) -> Vec<u8> {
     let mut px = vec![0u8; (SIZE * SIZE * 4) as usize];
     let c = (SIZE as f32 - 1.0) / 2.0;
     let gray = [0x8a, 0x8a, 0x8a];
@@ -85,8 +86,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn icon_shows_level_color_and_count() {
-        let px = draw(true, Some(Level::Emergency), 2);
+    fn icon_shows_the_colour_and_count() {
+        let px = draw(true, Some(Colour::Red), 2);
         assert_eq!(px.len(), (SIZE * SIZE * 4) as usize);
         // Top-left of the disc is red, the digit's first pixel is white.
         let at = |x: u32, y: u32| &px[((y * SIZE + x) * 4) as usize..][..4];

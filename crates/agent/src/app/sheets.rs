@@ -1,5 +1,5 @@
-//! The alarm sheet (Ack, or "More on the hub page" for everything else,
-//! `alarm-lifecycle.md`) and the Settings window.
+//! The incident sheet (Acknowledge, Resolve, Open in browser) and the
+//! Settings window.
 
 use super::{with_app, App};
 use crate::net::{Cmd, Status};
@@ -7,7 +7,7 @@ use crate::platform::Kind;
 use crate::settings;
 use crate::ui::{self, SettingsWindow, Sheet};
 use crate::{fmt, signin, token};
-use lockdown_protocol::{AgentAlarm, TokenResponse};
+use lockdown_protocol::{AgentIncident, IncidentStatus, TokenResponse};
 use slint::{CloseRequestResponse, ComponentHandle};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -32,12 +32,12 @@ impl Sheets {
         }
     }
 
-    /// Keeps open windows in step with the alarm list and the connection.
-    pub fn refresh(&mut self, alarms: &[AgentAlarm], status: &str, signed_in: bool) {
-        if let Some((id, sheet)) = &self.sheet {
-            match alarms.iter().find(|a| a.id == *id) {
-                Some(a) => fill_sheet(sheet, a),
-                // Resolved: nothing left to acknowledge.
+    /// Keeps open windows in step with the incident list and the connection.
+    pub fn refresh(&mut self, list: &[AgentIncident], status: &str, signed_in: bool) {
+        if let Some((n, sheet)) = &self.sheet {
+            match list.iter().find(|i| i.number == *n) {
+                Some(i) => fill_sheet(sheet, i),
+                // Resolved: nothing left to do.
                 None => self.close_sheet(),
             }
         }
@@ -53,46 +53,52 @@ impl Sheets {
     }
 }
 
-fn fill_sheet(sheet: &Sheet, a: &AgentAlarm) {
-    sheet.set_heading(a.title.clone().into());
-    sheet.set_level(a.level.number() as i32);
-    sheet.set_level_name(a.level.to_string().to_uppercase().into());
-    let mut detail = format!("Since {}", fmt::clock(a.fired_at));
-    if a.is_drill {
+fn fill_sheet(sheet: &Sheet, i: &AgentIncident) {
+    sheet.set_heading(i.title.clone().into());
+    sheet.set_colour(i.colour() as i32);
+    sheet.set_level_name(i.heading().to_uppercase().into());
+    let mut detail = format!("Since {}", fmt::clock(i.created_at));
+    if i.drill {
         detail.push_str(" · DRILL");
     }
     sheet.set_detail(detail.into());
-    sheet.set_acked(a.acked_by_me);
+    sheet.set_acked(i.status == IncidentStatus::Acknowledged);
+    sheet.set_acked_by_me(i.acked_by_me);
+}
+
+/// Acknowledges or resolves from the sheet, which closes on success.
+fn act(n: i64, resolve: bool) {
+    with_app(move |app| match app.act(n, resolve) {
+        Ok(()) => {
+            app.sheets.close_sheet();
+            app.changed();
+        }
+        Err(e) => {
+            if let Some((_, s)) = &app.sheets.sheet {
+                s.set_error(e.into());
+            }
+        }
+    })
 }
 
 impl App {
-    pub fn open_sheet(&mut self, id: i64) {
-        let Some(a) = self.alarm(id).cloned() else {
+    pub fn open_sheet(&mut self, n: i64) {
+        let Some(i) = self.incident(n).cloned() else {
             return;
         };
-        if self.sheets.sheet_for() != Some(id) {
+        if self.sheets.sheet_for() != Some(n) {
             self.sheets.close_sheet();
             let sheet = Sheet::new().expect("sheet window");
-            sheet.on_confirm(move || {
-                with_app(move |app| match app.ack(id) {
-                    Ok(()) => {
-                        app.sheets.close_sheet();
-                        app.changed();
-                    }
-                    Err(e) => {
-                        if let Some((_, s)) = &app.sheets.sheet {
-                            s.set_error(e.into());
-                        }
-                    }
-                })
-            });
+            sheet.on_confirm(move || act(n, false));
+            sheet.on_resolve(move || act(n, true));
             sheet.on_cancel(|| {
                 with_app(|app| {
                     app.sheets.close_sheet();
                     app.changed();
                 })
             });
-            sheet.on_open_hub(move || with_app(move |app| app.open_hub(&format!("/alarms/{id}"))));
+            sheet
+                .on_open_hub(move || with_app(move |app| app.open_hub(&format!("/incidents/{n}"))));
             sheet.window().on_close_requested(|| {
                 with_app(|app| {
                     app.sheets.sheet = None;
@@ -100,9 +106,9 @@ impl App {
                 });
                 CloseRequestResponse::HideWindow
             });
-            fill_sheet(&sheet, &a);
-            ui::show(&sheet, Kind::Sheet, self.centered(440.0, 260.0));
-            self.sheets.sheet = Some((id, sheet));
+            fill_sheet(&sheet, &i);
+            ui::show(&sheet, Kind::Sheet, self.centered(460.0, 270.0));
+            self.sheets.sheet = Some((n, sheet));
         }
         self.changed();
     }
@@ -113,9 +119,6 @@ impl App {
         }
         let w = SettingsWindow::new().expect("settings window");
         w.set_hub_url(self.settings.hub_url.clone().into());
-        w.set_toast_p3(self.settings.toast_p3);
-        w.set_toast_p2(self.settings.toast_p2);
-        w.set_frame_p1(self.settings.frame_p1);
         w.set_start_at_sign_in(crate::startup::enabled());
         w.on_sign_in(|hub| {
             let hub = settings::normalize_hub(&hub);
@@ -128,7 +131,7 @@ impl App {
             with_app(|app| app.sheets.settings = None);
             CloseRequestResponse::HideWindow
         });
-        ui::show(&w, Kind::Sheet, self.centered(460.0, 440.0));
+        ui::show(&w, Kind::Sheet, self.centered(460.0, 360.0));
         self.sheets.settings = Some(w);
         self.changed();
     }
@@ -146,9 +149,6 @@ impl App {
         let hub = settings::normalize_hub(&w.get_hub_url());
         let moved = hub != self.settings.hub_url;
         self.settings.hub_url = hub.clone();
-        self.settings.toast_p3 = w.get_toast_p3();
-        self.settings.toast_p2 = w.get_toast_p2();
-        self.settings.frame_p1 = w.get_frame_p1();
         if let Err(e) = self.settings.save() {
             self.sheets.sign_in_error = Some(format!("Couldn't save: {e:#}"));
         }
@@ -237,8 +237,8 @@ impl App {
         self.changed();
     }
 
-    /// Forgets the token here. Revoking it on the hub is in the hub page's
-    /// Settings › Desktop computers.
+    /// Forgets the token here. Unpairing it on the hub is on its person's
+    /// page: People › (person) › contact methods.
     fn sign_out(&mut self) {
         token::forget();
         self.token = None;

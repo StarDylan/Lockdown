@@ -1,0 +1,45 @@
+  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
+  <label for="name">Name</label>
+  <input id="name" name="name" required maxlength="80" value="{{ f.name }}" placeholder="Appliances">
+  <label for="description">Description <span class="muted">(optional)</span></label>
+  <input id="description" name="description" maxlength="500" value="{{ f.description }}" placeholder="Fridge, freezer, washer and dryer">
+  <label for="policy_id">Escalation policy</label>
+  <select id="policy_id" name="policy_id">
+    <option value="">None: assign nobody</option>
+    {% for p in policies %}<option value="{{ p.id }}"{% if f.policy_id == Some(p.id.clone()) %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+  </select>
+  <p class="hint">Who is assigned and notified, layer by layer. <a href="/escalation-policies">Escalation policies</a></p>
+  <div class="row">
+    <div><label for="default_urgency">Default urgency</label>
+      <select id="default_urgency" name="default_urgency">
+        <option value="high"{% if f.default_urgency.as_str() == "high" %} selected{% endif %}>▲ High</option>
+        <option value="low"{% if f.default_urgency.as_str() == "low" %} selected{% endif %}>▼ Low</option>
+      </select>
+      <p class="hint">Used when an alert gives neither an urgency nor a severity.</p></div>
+    <div><label for="group_window_min">Grouping window (minutes)</label>
+      <input id="group_window_min" name="group_window_min" type="number" min="0" max="1440" value="{{ f.group_window_min }}">
+      <p class="hint">New alerts join an open incident opened less than this long ago. 0 means every alert opens its own incident.</p></div>
+  </div>
+  <div class="row">
+    <div><label for="trigger_delay_min">Trigger delay (minutes)</label>
+      <input id="trigger_delay_min" name="trigger_delay_min" type="number" min="0" max="1440" value="{{ f.trigger_delay_min }}">
+      <p class="hint">Wait this long before assigning anyone. If every alert resolves first, nobody is told. 0 is off.</p></div>
+    <div><label for="ack_timeout_min">Ack timeout (minutes)</label>
+      <input id="ack_timeout_min" name="ack_timeout_min" type="number" min="0" max="1440" value="{{ f.ack_timeout_min }}">
+      <p class="hint">An acknowledged incident that isn't resolved goes back to triggered after this long. 0 is off.</p></div>
+    <div><label for="auto_resolve_min">Auto-resolve (minutes)</label>
+      <input id="auto_resolve_min" name="auto_resolve_min" type="number" min="0" max="1440" value="{{ f.auto_resolve_min }}">
+      <p class="hint">Resolve when no alert has had a new event for this long. 0 is off.</p></div>
+  </div>
+  <h3>Severity mapping</h3>
+  <p class="hint">How an alert's <code>severity</code> sets its urgency and priority. An alert's own urgency or priority wins over this.</p>
+  <table class="t mapping">
+    <thead><tr><th>Severity</th><th>Urgency</th><th>Priority</th></tr></thead>
+    <tbody>
+      {% for (sev, m) in f.mapping.rows() %}
+      <tr><td><code>{{ sev }}</code></td>
+        <td><select name="map_{{ sev }}_urgency" aria-label="{{ sev }} urgency"><option value="high"{% if m.urgency.as_str() == "high" %} selected{% endif %}>▲ High</option><option value="low"{% if m.urgency.as_str() == "low" %} selected{% endif %}>▼ Low</option></select></td>
+        <td><select name="map_{{ sev }}_priority" aria-label="{{ sev }} priority"><option value="">None</option>{% for n in 1..6 %}<option value="P{{ n }}"{% if m.priority_n() == n %} selected{% endif %}>P{{ n }}</option>{% endfor %}</select></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>

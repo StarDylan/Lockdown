@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Appliances · Services · Lockdown</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="nav">
+  <a class="logo" href="incidents.html"><span class="logo-mark">L</span>Lockdown</a>
+  <a class="item" href="incidents.html">Incidents</a>
+  <a class="item on" href="service.html">Services</a>
+  <a class="item" href="#">Escalation Policies</a>
+  <a class="item" href="person.html">People</a>
+  <a class="item" href="#">Integrations</a>
+  <a class="item" href="#">Maintenance</a>
+  <span class="spacer"></span>
+  <input class="search" placeholder="Search incidents, services…">
+  <span class="avatar dy" style="margin-left:12px">DY</span>
+</nav>
+
+<main class="page">
+  <div class="small muted" style="margin-bottom:8px"><a href="#">Services</a> › Appliances</div>
+  <div class="head">
+    <h1>Appliances</h1>
+    <span class="badge triggered">1 triggered</span>
+    <span class="spacer"></span>
+    <button class="btn">Start maintenance window</button>
+    <button class="btn">Send a test alert</button>
+    <button class="btn primary">+ Add integration</button>
+  </div>
+  <p class="muted" style="margin:-8px 0 16px">Fridge, freezer, washer and dryer. Escalates through <a href="#">Appliances escalation</a>.</p>
+
+  <div class="tabs">
+    <a href="#">Activity</a><a class="on" href="#">Integrations</a><a href="#">Settings</a><a href="#">Incidents</a>
+  </div>
+
+  <div class="grid2">
+    <div class="stack">
+      <div class="card">
+        <table class="t">
+          <thead><tr><th>Integration</th><th>Type</th><th>Key</th><th>Last alert</th><th></th></tr></thead>
+          <tbody>
+            <tr><td class="title"><span class="src"><i class="gf">G</i></span> <a href="#">Grafana</a>
+                <div class="sub">Grafana's built-in PagerDuty contact point, pointed at Lockdown</div></td>
+              <td>Events v2 compatible</td><td><code>ld_8kq2…w7m</code></td><td>9:28 PM today</td>
+              <td><button class="btn sm">Setup guide</button></td></tr>
+            <tr><td class="title"><span class="src"><i class="ha">HA</i></span> <a href="#">Home Assistant</a>
+                <div class="sub">The Lockdown integration's <code>lockdown.trigger</code> service</div></td>
+              <td>Home Assistant</td><td><code>ld_3nd9…a2c</code></td><td>9:31 PM today</td>
+              <td><button class="btn sm">Setup guide</button></td></tr>
+            <tr><td class="title"><span class="src"><i class="api">API</i></span> <a href="#">Washer script</a>
+                <div class="sub">Lockdown API</div></td>
+              <td>Lockdown API</td><td><code>ld_q71x…0fe</code></td><td>Dec 7, 4:15 PM</td>
+              <td><button class="btn sm">Setup guide</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card pad">
+        <h2>Send an alert to Appliances</h2>
+        <p class="muted" style="margin-top:-6px">Only <code>title</code> is required. The same <code>dedup</code> updates the open incident instead of creating a new one, and <code>"action": "resolve"</code> closes it.</p>
+        <h3>curl</h3>
+        <pre class="code"><button class="btn sm copy">Copy</button>curl http://lockdown.lan/api/v2/alerts \
+  -H <span class="s">"Authorization: Bearer ld_q71x…0fe"</span> \
+  -d <span class="s">'{"title": "Washer finished but door not opened", "dedup": "washer-door"}'</span></pre>
+        <p class="small muted">Optional: <code>urgency</code> (high, low), <code>priority</code> (P1 to P5), <code>details</code> (any JSON), <code>links</code>, <code>action</code> (trigger, acknowledge, resolve). Plain text works too: <code>curl -d "Washer finished" …</code></p>
+        <h3 style="margin-top:14px">Home Assistant</h3>
+        <pre class="code"><button class="btn sm copy">Copy</button><span class="k">action</span>: lockdown.trigger
+<span class="k">data</span>:
+  <span class="k">service</span>: appliances
+  <span class="k">title</span>: <span class="s">"Freezer door open for {{ minutes }} minutes"</span>
+  <span class="k">dedup</span>: freezer-door
+  <span class="k">urgency</span>: high</pre>
+        <h3 style="margin-top:14px">Grafana</h3>
+        <p class="small" style="margin:0">Add a <b>PagerDuty</b> contact point. Set <b>Integration Key</b> to <code>ld_8kq2…w7m</code> and the API URL to <code>http://lockdown.lan/v2/enqueue</code>. Grafana's <code>severity</code> sets the urgency, using the mapping on the right.</p>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card pad">
+        <h3>Settings</h3>
+        <dl class="kv">
+          <dt>Escalation</dt><dd><a href="#">Appliances escalation</a></dd>
+          <dt>Default urgency</dt><dd><span class="urg high">High</span></dd>
+          <dt>Grouping</dt><dd>Group alerts within 10 minutes into one incident</dd>
+          <dt>Trigger delay</dt><dd>Hold notifications for 4 minutes; skip them if the alert resolves first</dd>
+          <dt>Auto-resolve</dt><dd>After 4 hours with no new alerts</dd>
+          <dt>Ack timeout</dt><dd>Re-trigger after 30 minutes</dd>
+        </dl>
+      </div>
+      <div class="card pad">
+        <h3>Severity mapping</h3>
+        <table class="t">
+          <thead><tr><th>Source severity</th><th>Urgency</th><th>Priority</th></tr></thead>
+          <tbody>
+            <tr><td><code>critical</code></td><td><span class="urg high">High</span></td><td><span class="prio p2">P2</span></td></tr>
+            <tr><td><code>error</code></td><td><span class="urg high">High</span></td><td><span class="prio p3">P3</span></td></tr>
+            <tr><td><code>warning</code></td><td><span class="urg low">Low</span></td><td><span class="prio p4">P4</span></td></tr>
+            <tr><td><code>info</code></td><td><span class="urg low">Low</span></td><td><span class="prio p5">P5</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card pad">
+        <h3>Last 30 days</h3>
+        <dl class="kv">
+          <dt>Incidents</dt><dd>6</dd>
+          <dt>Time to ack</dt><dd>3 min (median)</dd>
+          <dt>Time to resolve</dt><dd>42 min (median)</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <p class="mock-note">Mockup (V12). Integration keys are shown in full only once, when created. The API accepts the native shape (V4) and, at <code>/v2/enqueue</code>, PagerDuty Events v2 payloads, so Grafana's own contact point works with nothing to install.</p>
+</main>
+</body>
+</html>

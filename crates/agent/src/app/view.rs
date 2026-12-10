@@ -1,207 +1,162 @@
-//! What goes on screen for which alarm (`routing.md` § Levels, D31, P10).
-//! Pure functions, so the rules can be tested without windows.
+//! What goes on screen for which incident (`docs/clients.md`). The hub's
+//! `notify` picks the style (the person's notification rule did); these
+//! pure functions decide what stays, so they're tested without windows.
 
 use crate::fmt;
-use crate::settings::Settings;
-use lockdown_protocol::{AgentAlarm, AlarmState, Level};
+use lockdown_protocol::{AgentIncident, Colour, IncidentStatus, Style};
+use std::collections::{HashMap, HashSet};
 
-/// The alert an `alert` message from the hub opens.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Alert {
-    None,
-    Toast,
-    Popup,
-    Takeover,
+/// An alert the hub sent to this computer, until it's closed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Alerted {
+    pub incident: AgentIncident,
+    pub style: Style,
+    pub sound: bool,
 }
 
-pub fn alert_for(a: &AgentAlarm, s: &Settings) -> Alert {
-    if a.acked_by_me || a.state == AlarmState::Resolved {
-        return Alert::None;
-    }
-    match a.level {
-        Level::Low if s.toast_p3 => Alert::Toast,
-        Level::Medium if s.toast_p2 => Alert::Toast,
-        Level::Low | Level::Medium => Alert::None,
-        Level::High => Alert::Popup,
-        Level::Emergency => Alert::Takeover,
-    }
+/// An alert stays while its incident is listed as triggered. Acknowledged
+/// (by anyone) or resolved closes it, as the hub's `close` does.
+pub fn alert_stays(number: i64, list: &[AgentIncident]) -> bool {
+    list.iter()
+        .any(|i| i.number == number && i.status == IncidentStatus::Triggered)
 }
 
-/// Whether a toast, popup or takeover for this alarm should stay:
-/// until this person acks it or it resolves (D18: takeovers close per
-/// person). `alarm` is `None` once it has dropped out of the list.
-pub fn alert_stays(alarm: Option<&AgentAlarm>) -> bool {
-    alarm.is_some_and(|a| !a.acked_by_me && a.state != AlarmState::Resolved)
+/// The latest copy of an alerted incident: from the list if it's there.
+pub fn current<'a>(a: &'a Alerted, list: &'a [AgentIncident]) -> &'a AgentIncident {
+    list.iter()
+        .find(|i| i.number == a.incident.number)
+        .unwrap_or(&a.incident)
 }
 
-/// CODE RED opens for any E alarm this person hasn't acked, straight from
-/// the list, unless `depends` holds it: it's on every screen of the house,
-/// whatever anyone's rules say. Lower levels wait for the hub's `alert`.
-pub fn takes_over(a: &AgentAlarm) -> bool {
-    a.level == Level::Emergency && !a.held && alert_stays(Some(a))
+/// The alerts of one style, worst first.
+pub fn with_style(alerts: &HashMap<i64, Alerted>, style: Style) -> Vec<&Alerted> {
+    let mut v: Vec<&Alerted> = alerts.values().filter(|a| a.style == style).collect();
+    v.sort_by_key(|a| a.incident.rank());
+    v
 }
 
-/// What stays after this person's ack, until the alarm resolves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Frame {
-    None,
-    Amber,
-    Red,
-}
-
-pub fn frame_for(a: &AgentAlarm, s: &Settings) -> Frame {
-    if !a.acked_by_me || a.state == AlarmState::Resolved {
-        return Frame::None;
-    }
-    match a.level {
-        Level::Emergency => Frame::Red,
-        Level::High if s.frame_p1 => Frame::Amber,
-        _ => Frame::None,
-    }
-}
-
-/// The alarms the frame is for, most severe and then oldest first, and
-/// the frame's color.
-pub fn framed<'a>(alarms: &'a [AgentAlarm], s: &Settings) -> (Frame, Vec<&'a AgentAlarm>) {
-    let mut list: Vec<_> = alarms
+/// The incidents the frame is for (shown as a takeover here, closed, and
+/// still open), worst first, and the frame's colour.
+pub fn framed<'a>(
+    list: &'a [AgentIncident],
+    framed: &HashSet<i64>,
+) -> (Option<Colour>, Vec<&'a AgentIncident>) {
+    let mut v: Vec<&AgentIncident> = list
         .iter()
-        .filter(|a| frame_for(a, s) != Frame::None)
+        .filter(|i| framed.contains(&i.number) && i.status != IncidentStatus::Resolved)
         .collect();
-    list.sort_by_key(|a| (std::cmp::Reverse(a.level), a.fired_at));
-    let top = list.first().map_or(Frame::None, |a| frame_for(a, s));
-    (top, list)
+    v.sort_by_key(|i| i.rank());
+    (v.first().map(|i| i.colour()), v)
 }
 
-/// "CODE RED · Smoke in the kitchen · acked by you 5:31 PM · active 6 min".
-pub fn bar_text(list: &[&AgentAlarm], now_ms: i64) -> String {
-    let Some(a) = list.first() else {
+/// "P1 · Appliances · #1041 · Smoke in the kitchen · acknowledged · active 6 min · +1 more".
+pub fn bar_text(list: &[&AgentIncident], now_ms: i64) -> String {
+    let Some(i) = list.first() else {
         return String::new();
     };
-    let head = if a.level == Level::Emergency {
-        "CODE RED".to_string()
-    } else {
-        a.level.code().to_string()
-    };
-    let mut t = format!("{head} · {}", a.title);
-    if a.is_drill {
+    let mut t = format!("{} · {}", i.heading(), i.title);
+    if i.drill {
         t = format!("DRILL · {t}");
     }
-    if let Some(at) = a.my_ack_at {
-        t.push_str(&format!(" · acked by you {}", fmt::clock(at)));
+    if i.acked_by_me {
+        t.push_str(" · acknowledged by you");
+    } else if i.status == IncidentStatus::Acknowledged {
+        t.push_str(" · acknowledged");
     }
-    t.push_str(&format!(" · active {}", fmt::duration(a.fired_at, now_ms)));
+    t.push_str(&format!(
+        " · active {}",
+        fmt::duration(i.created_at, now_ms)
+    ));
     if list.len() > 1 {
         t.push_str(&format!(" · +{} more", list.len() - 1));
     }
     t
 }
 
-/// The pill's text when the macOS bar is collapsed.
-pub fn pill_text(list: &[&AgentAlarm]) -> String {
+/// The pill's text when the macOS bar is collapsed: "#1041 · 2".
+pub fn pill_text(list: &[&AgentIncident]) -> String {
     match list.first() {
-        Some(a) if a.level == Level::Emergency => format!("CODE RED · {}", list.len()),
-        Some(a) => format!("{} · {}", a.level.code(), list.len()),
+        Some(i) => format!("#{} · {}", i.number, list.len()),
         None => String::new(),
     }
 }
 
-/// The highest level among active alarms, for the tray icon's color.
-pub fn highest(alarms: &[AgentAlarm]) -> Option<Level> {
-    alarms
-        .iter()
-        .filter(|a| a.state != AlarmState::Resolved)
-        .map(|a| a.level)
+/// The worst colour among open incidents, for the tray icon.
+pub fn worst(list: &[AgentIncident]) -> Option<Colour> {
+    list.iter()
+        .filter(|i| i.status != IncidentStatus::Resolved)
+        .map(|i| i.colour())
         .max()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lockdown_protocol::{Priority, Urgency};
 
-    fn alarm(level: Level, acked: bool) -> AgentAlarm {
-        AgentAlarm {
-            id: level.number() as i64,
+    pub fn incident(number: i64, status: IncidentStatus, p: u8) -> AgentIncident {
+        AgentIncident {
+            number,
             title: "Smoke in the kitchen".into(),
-            level,
-            state: if acked {
-                AlarmState::Acknowledged
-            } else {
-                AlarmState::Triggered
-            },
-            is_drill: false,
-            acked_by_me: acked,
-            my_ack_at: acked.then_some(0),
-            held: false,
-            fired_at: 0,
+            service: "Home".into(),
+            status,
+            urgency: Urgency::High,
+            priority: Priority::new(p),
+            drill: false,
+            acked_by_me: false,
+            created_at: 0,
         }
     }
 
     #[test]
-    fn each_level_gets_its_alert() {
-        let s = Settings::default();
-        assert_eq!(alert_for(&alarm(Level::Low, false), &s), Alert::Toast);
-        assert_eq!(alert_for(&alarm(Level::Medium, false), &s), Alert::Toast);
-        assert_eq!(alert_for(&alarm(Level::High, false), &s), Alert::Popup);
-        assert_eq!(
-            alert_for(&alarm(Level::Emergency, false), &s),
-            Alert::Takeover
-        );
-        assert_eq!(alert_for(&alarm(Level::Emergency, true), &s), Alert::None);
+    fn alerts_stay_while_triggered() {
+        let list = vec![
+            incident(1, IncidentStatus::Triggered, 1),
+            incident(2, IncidentStatus::Acknowledged, 1),
+        ];
+        assert!(alert_stays(1, &list));
+        assert!(!alert_stays(2, &list), "acknowledged by anyone closes it");
+        assert!(!alert_stays(3, &list), "resolved: gone from the list");
     }
 
     #[test]
-    fn toasts_can_be_turned_off_but_not_popups_or_code_red() {
-        let s = Settings {
-            toast_p3: false,
-            toast_p2: false,
-            frame_p1: false,
-            ..Settings::default()
+    fn alerts_are_grouped_by_style_worst_first() {
+        let alert = |n, p, style| Alerted {
+            incident: incident(n, IncidentStatus::Triggered, p),
+            style,
+            sound: false,
         };
-        assert_eq!(alert_for(&alarm(Level::Low, false), &s), Alert::None);
-        assert_eq!(alert_for(&alarm(Level::High, false), &s), Alert::Popup);
+        let alerts: HashMap<i64, Alerted> = [
+            (1, alert(1, 3, Style::Popup)),
+            (2, alert(2, 1, Style::Popup)),
+            (3, alert(3, 1, Style::Banner)),
+        ]
+        .into();
+        let popups = with_style(&alerts, Style::Popup);
         assert_eq!(
-            alert_for(&alarm(Level::Emergency, false), &s),
-            Alert::Takeover
+            popups.iter().map(|a| a.incident.number).collect::<Vec<_>>(),
+            [2, 1]
         );
-        assert_eq!(frame_for(&alarm(Level::High, true), &s), Frame::None);
-        // D31 is Dylan's: the red frame can't be turned off.
-        assert_eq!(frame_for(&alarm(Level::Emergency, true), &s), Frame::Red);
+        assert!(with_style(&alerts, Style::Takeover).is_empty());
     }
 
     #[test]
-    fn someone_elses_ack_keeps_my_takeover() {
-        let mut a = alarm(Level::Emergency, false);
-        a.state = AlarmState::Acknowledged;
-        assert!(alert_stays(Some(&a)));
-        a.acked_by_me = true;
-        assert!(!alert_stays(Some(&a)));
-        assert!(!alert_stays(None));
-    }
-
-    #[test]
-    fn code_red_opens_from_the_list_unless_held() {
-        let mut a = alarm(Level::Emergency, false);
-        assert!(takes_over(&a));
-        a.held = true;
-        assert!(!takes_over(&a));
-        assert!(!takes_over(&alarm(Level::High, false)));
-        assert!(!takes_over(&alarm(Level::Emergency, true)));
-    }
-
-    #[test]
-    fn frame_follows_the_most_severe_acked_alarm() {
-        let s = Settings::default();
-        let list = vec![alarm(Level::High, true), alarm(Level::Emergency, true)];
-        let (f, framed) = framed(&list, &s);
-        assert_eq!(f, Frame::Red);
-        assert_eq!(framed[0].level, Level::Emergency);
-        let t = bar_text(&framed, 6 * 60_000);
-        assert!(
-            t.starts_with("CODE RED · Smoke in the kitchen · acked by you "),
-            "{t}"
+    fn a_closed_takeover_leaves_the_frame_until_resolved() {
+        let mut acked = incident(7, IncidentStatus::Acknowledged, 1);
+        acked.acked_by_me = true;
+        let orange = incident(8, IncidentStatus::Acknowledged, 3);
+        let list = vec![orange, acked];
+        let set: HashSet<i64> = [7, 8, 9].into();
+        let (colour, v) = framed(&list, &set);
+        assert_eq!(colour, Some(Colour::Red));
+        assert_eq!(v[0].number, 7);
+        let t = bar_text(&v, 6 * 60_000);
+        assert_eq!(
+            t,
+            "P1 · Home · #7 · Smoke in the kitchen · acknowledged by you · active 6 min · +1 more"
         );
-        assert!(t.ends_with(" · active 6 min · +1 more"), "{t}");
-        assert_eq!(pill_text(&framed), "CODE RED · 2");
-        assert_eq!(highest(&list), Some(Level::Emergency));
+        assert_eq!(pill_text(&v), "#7 · 2");
+        assert_eq!(framed(&[], &set).0, None);
+        assert_eq!(worst(&list), Some(Colour::Red));
     }
 }

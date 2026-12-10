@@ -1,14 +1,36 @@
-//! SQLite access (D34). Queries are checked at runtime so the build needs
-//! no database.
+//! SQLite access (D34). Queries are checked at runtime, so the build needs
+//! no database. Only the engine writes incidents and alerts.
 
 use crate::time::Millis;
 use anyhow::{Context, Result};
 use rand::RngCore;
-use serde::Serialize;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions};
-use sqlx::FromRow;
 use std::path::Path;
 use std::str::FromStr;
+
+mod api_tokens;
+mod assign;
+mod devices;
+mod ha;
+mod incidents;
+mod maintenance;
+mod notify;
+mod people;
+mod policies;
+mod presence;
+mod services;
+
+pub use api_tokens::*;
+pub use assign::*;
+pub use devices::*;
+pub use ha::*;
+pub use incidents::*;
+pub use maintenance::*;
+pub use notify::*;
+pub use people::*;
+pub use policies::*;
+pub use presence::*;
+pub use services::*;
 
 pub async fn open(path: &Path) -> Result<SqlitePool> {
     let opts = SqliteConnectOptions::from_str(&format!("sqlite://{}", path.display()))?
@@ -20,7 +42,7 @@ pub async fn open(path: &Path) -> Result<SqlitePool> {
         .connect_with(opts)
         .await
         .with_context(|| format!("opening {}", path.display()))?;
-    migrate(&pool).await?;
+    sqlx::migrate!("./migrations").run(&pool).await?;
     Ok(pool)
 }
 
@@ -32,74 +54,27 @@ pub async fn memory() -> Result<SqlitePool> {
         .max_connections(1)
         .connect_with(opts)
         .await?;
-    migrate(&pool).await?;
+    sqlx::migrate!("./migrations").run(&pool).await?;
     Ok(pool)
 }
 
-async fn migrate(pool: &SqlitePool) -> Result<()> {
-    sqlx::migrate!("./migrations").run(pool).await?;
-    Ok(())
-}
-
+/// 24 random bytes as hex.
 pub fn random_token() -> String {
     let mut b = [0u8; 24];
     rand::thread_rng().fill_bytes(&mut b);
     hex::encode(b)
 }
 
-pub async fn get_setting(pool: &SqlitePool, key: &str) -> Result<Option<String>> {
-    Ok(
-        sqlx::query_scalar("SELECT value FROM settings WHERE key = ?")
-            .bind(key)
-            .fetch_optional(pool)
-            .await?,
-    )
-}
-
-pub async fn set_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<()> {
-    sqlx::query(
-        "INSERT INTO settings (key, value) VALUES (?, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    )
-    .bind(key)
-    .bind(value)
-    .execute(pool)
-    .await?;
-    Ok(())
-}
-
-/// Reads a secret setting, creating it on first use.
-pub async fn secret(pool: &SqlitePool, key: &str) -> Result<String> {
-    if let Some(v) = get_setting(pool, key).await? {
-        return Ok(v);
-    }
-    let v = random_token();
-    set_setting(pool, key, &v).await?;
-    Ok(v)
-}
-
-#[derive(Debug, Clone, FromRow, Serialize)]
-pub struct AuditRow {
-    pub at: Millis,
-    pub person_id: Option<String>,
-    pub entity: String,
-    pub entity_id: Option<String>,
-    pub change_json: String,
-}
-
-pub async fn audit_log(pool: &SqlitePool, limit: i64) -> Result<Vec<AuditRow>> {
-    Ok(sqlx::query_as(
-        "SELECT at, person_id, entity, entity_id, change_json FROM audit_log ORDER BY at DESC, id DESC LIMIT ?",
-    )
-    .bind(limit)
-    .fetch_all(pool)
-    .await?)
+/// SHA-256 as hex. Session cookies and integration keys are stored this way (V20).
+pub fn hash_token(token: &str) -> String {
+    use sha2::{Digest, Sha256};
+    hex::encode(Sha256::digest(token.as_bytes()))
 }
 
 pub async fn audit(
     pool: &SqlitePool,
     at: Millis,
-    person: Option<&str>,
+    person: Option<i64>,
     entity: &str,
     entity_id: &str,
     change: &serde_json::Value,
@@ -116,17 +91,3 @@ pub async fn audit(
     .await?;
     Ok(())
 }
-
-mod alarms;
-mod api_tokens;
-mod devices;
-mod people;
-mod policies;
-mod sessions;
-
-pub use alarms::*;
-pub use api_tokens::*;
-pub use devices::*;
-pub use people::*;
-pub use policies::*;
-pub use sessions::*;

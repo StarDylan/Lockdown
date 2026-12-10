@@ -1,5 +1,5 @@
-// Lockdown's Stream Deck plugin (Phase 4, D30). It talks only to the
-// desktop agent on this computer (D35); see docs/desktop-agent.md.
+// Lockdown's Stream Deck plugin (D56). It talks only to the
+// desktop agent on this computer (D35); see docs/clients.md.
 
 import streamDeck from "@elgato/streamdeck";
 import { StatusAction } from "./actions.ts";

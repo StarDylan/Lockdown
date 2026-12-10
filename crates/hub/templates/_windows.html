@@ -1,0 +1,16 @@
+<table class="t">
+  <thead><tr><th>State</th><th>Services</th><th>From</th><th>Until</th><th>Suppressed</th><th>Description</th><th></th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td><span class="badge {% if r.state == "Now" %}acknowledged{% else if r.state == "Planned" %}drill{% else %}resolved{% endif %}">{{ r.state }}</span></td>
+      <td>{{ r.w.service_names }}</td>
+      <td class="nw">{{ r.from }}</td>
+      <td class="nw">{{ r.to }}</td>
+      <td>{{ r.w.suppressed }}</td>
+      <td class="small">{{ r.w.description }}{% if let Some(n) = r.w.created_by_name %} <span class="muted">· {{ n }}</span>{% endif %}</td>
+      <td>{% if r.state != "Ended" %}<form method="post" action="/maintenance/{{ r.w.id }}/end" class="inline"><button class="btn sm">{% if r.state == "Now" %}End now{% else %}Cancel{% endif %}</button></form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>

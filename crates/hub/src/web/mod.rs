@@ -1,202 +1,293 @@
-//! The hub's one port (D33, D44): the web page everyone uses, plus
-//! Grafana's webhook, `/metrics` and `/healthz`. Everything a person sets
-//! up or does happens in these pages. The JSON API (`api`, D60) is extra:
-//! nothing needs it.
+//! The hub's one port: the web UI (ui.md), the trigger API, SSE,
+//! `/healthz` and `/metrics`.
 
-mod admin;
-mod agent;
-mod alarm;
-mod alarms;
-mod api;
 mod auth;
-mod code_red;
-mod devices;
-mod guide;
-mod guide_api;
-mod history;
-mod hooks;
+mod computers;
+mod examples;
+mod ha;
+mod incident;
+mod incidents;
+mod integrations;
+mod maintenance;
+mod methods;
 mod oidc;
 mod people;
+mod people_edit;
 mod policies;
-mod policy_form;
 mod presence;
-mod request;
-mod rules;
+mod service_settings;
+mod services;
 mod sheet;
-mod told;
-mod user;
-mod welcome;
+mod tokens;
+mod trigger;
+mod view;
 
-pub use user::{Layout, User};
+pub use auth::User;
+pub use oidc::{Oidc, OidcConfig, Pending};
 
 use crate::engine::Engine;
-use crate::ha::HaCache;
-use crate::sync::Sync;
 use askama::Template;
 use axum::extract::State;
-use axum::http::StatusCode;
-use axum::middleware;
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::sse::{Event as SseEvent, KeepAlive, Sse};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::Router;
-use std::sync::{atomic::AtomicBool, Arc};
-
-pub use oidc::OidcConfig;
-pub use request::cookie;
-use request::same_origin;
-
-pub fn auth_client(cfg: OidcConfig, public_url: &str) -> anyhow::Result<oidc::Oidc> {
-    oidc::Oidc::new(cfg, public_url)
-}
+use futures_util::{Stream, StreamExt};
+use std::sync::Arc;
 
 pub struct AppState {
     pub engine: Arc<Engine>,
-    pub sync: Arc<Sync>,
-    pub ha: Arc<HaCache>,
-    pub mqtt_connected: Arc<AtomicBool>,
-    pub grafana_configured: bool,
-    pub webhook_secret: String,
-    pub public_url: String,
-    pub oidc: Option<oidc::Oidc>,
-    pub logins: oidc::Pending,
-    pub devices: devices::PendingDevices,
+    pub ha: Arc<crate::ha::HaHub>,
+    pub agents: Arc<crate::agents::AgentHub>,
+    pub oidc: Option<Oidc>,
+    pub logins: Pending,
 }
 
-type St = State<Arc<AppState>>;
+pub type St = State<Arc<AppState>>;
 
 pub fn router(state: Arc<AppState>) -> Router {
     let pages = Router::new()
-        .route("/", get(alarms::index))
-        .route("/alarms/{id}", get(alarms::detail))
+        .route("/", get(|| async { Redirect::to("/incidents") }))
+        .route("/incidents", get(incidents::list))
+        .route("/incidents/bulk", post(incidents::bulk))
         .route(
-            "/alarms/{id}/{action}",
-            get(alarms::sheet).post(alarms::act),
+            "/incidents/act/{action}",
+            get(sheet::show_many).post(sheet::act_many),
         )
-        .route("/history", get(alarms::history))
+        .route(
+            "/incidents/new",
+            get(incidents::new_form).post(incidents::create),
+        )
+        .route("/incidents/{n}", get(incident::page))
+        .route("/incidents/{n}/note", post(incident::add_note))
+        .route("/incidents/{n}/urgency", post(incident::urgency))
+        .route("/incidents/{n}/priority", post(incident::priority))
+        .route("/incidents/{n}/{action}", get(sheet::show).post(sheet::act))
+        .route("/services", get(services::list))
+        .route(
+            "/services/new",
+            get(service_settings::new_form).post(service_settings::create),
+        )
+        .route("/services/{id}", get(services::activity))
+        .route(
+            "/services/{id}/integrations",
+            get(services::integrations).post(integrations::create),
+        )
+        .route(
+            "/services/{id}/settings",
+            get(services::settings).post(service_settings::save),
+        )
+        .route(
+            "/services/{id}/integrations/new",
+            get(integrations::new_form),
+        )
+        .route("/escalation-policies", get(policies::list))
+        .route(
+            "/escalation-policies/new",
+            get(policies::new_form).post(policies::create),
+        )
+        .route("/escalation-policies/{id}", get(policies::view))
+        .route(
+            "/escalation-policies/{id}/edit",
+            get(policies::edit_form).post(policies::update),
+        )
+        .route("/escalation-policies/{id}/delete", post(policies::delete))
         .route("/people", get(people::list))
-        .route("/people/new", get(people::new_form).post(people::create))
-        .route("/people/{id}", get(people::edit).post(people::save))
-        .route("/people/{id}/test-push", post(people::test_push))
-        .route("/people/{id}/unlink", post(people::unlink))
-        .route("/people/{id}/delete", post(people::delete))
-        .route("/entity-state", get(presence::entity_state))
-        .route("/escalation", get(policies::list))
+        .route("/people/{id}", get(people::page))
+        .route("/people/{id}/presence", post(presence::save))
         .route(
-            "/escalation/new",
-            get(policies::new_form).post(policies::submit_new),
+            "/people/{id}/methods/new",
+            get(methods::method_form).post(methods::method_create),
         )
         .route(
-            "/escalation/{slug}",
-            get(policies::edit).post(policies::submit),
+            "/people/{id}/methods/{mid}/delete",
+            post(methods::method_delete),
         )
-        .route("/escalation/{slug}/delete", post(policies::delete))
-        .route("/rules", get(rules::mine))
-        .route("/rules/{person}", get(rules::edit).post(rules::save))
-        .route("/alarms/{id}/note", post(alarms::note))
-        .route("/guide", get(guide::guide))
-        .route("/guide/home-assistant", get(guide::home_assistant))
-        .route("/guide/api", get(guide_api::page))
-        .route("/guide/api/tokens", post(guide_api::create))
-        .route("/guide/api/tokens/{id}/revoke", post(guide_api::revoke))
-        .route("/settings", get(admin::settings))
-        .route("/settings/drill", post(admin::drill))
-        .route("/settings/sync", post(admin::sync_now))
-        .route("/audit", get(admin::audit))
         .route(
-            lockdown_protocol::LINK_PATH,
-            get(devices::link_form).post(devices::link),
+            "/people/{id}/rules/new",
+            get(people_edit::rule_new).post(people_edit::rule_create),
         )
-        .route("/devices/{id}/revoke", post(devices::revoke))
-        .route("/live", get(hooks::live))
-        .route("/sign-out", post(auth::sign_out))
-        .layer(middleware::from_fn(same_origin));
-
-    Router::new()
-        .merge(pages)
-        .nest("/api/v1", api::router())
+        .route(
+            "/people/{id}/rules/{rid}",
+            get(people_edit::rule_edit).post(people_edit::rule_save),
+        )
+        .route(
+            "/people/{id}/rules/{rid}/delete",
+            post(people_edit::rule_delete),
+        )
+        .route(
+            "/services/{id}/trigger",
+            get(trigger::form).post(trigger::send),
+        )
+        .route("/services/{id}/trigger/preview", post(trigger::preview))
+        .route("/maintenance", get(maintenance::list))
+        .route(
+            "/maintenance/new",
+            get(maintenance::new_form).post(maintenance::create),
+        )
+        .route("/maintenance/{id}/end", post(maintenance::end))
+        .route("/services/{id}/maintenance", post(maintenance::start_now))
+        .route("/integrations", get(integrations::list))
+        .route("/integrations/home-assistant/connect", post(ha::connect))
+        .route(
+            "/integrations/home-assistant/disconnect",
+            post(ha::disconnect),
+        )
+        .route("/integrations/{id}", get(integrations::guide))
+        .route("/integrations/{id}/rotate", post(integrations::rotate))
+        .route("/integrations/{id}/delete", post(integrations::delete))
+        .route("/events", get(events))
         .route("/sign-in", get(auth::sign_in))
         .route("/auth/callback", get(auth::callback))
+        .route("/sign-out", post(auth::sign_out));
+    Router::new()
+        .merge(pages)
+        .merge(crate::api::router())
+        .merge(crate::ha::router())
+        .merge(crate::agents::router())
+        .merge(computers::router())
+        .merge(tokens::router())
+        .route("/healthz", get(healthz))
+        .route("/metrics", get(metrics))
         .route(
-            "/welcome",
-            get(welcome::welcome).post(welcome::welcome_pick),
+            "/static/app.css",
+            get(|| asset("text/css", include_str!("../../static/app.css"))),
         )
-        .route("/static/app.css", get(hooks::css))
-        .route("/static/app.js", get(hooks::js))
-        .route("/healthz", get(|| async { "ok" }))
-        .route("/metrics", get(hooks::metrics))
-        .route("/hooks/grafana", post(hooks::grafana_hook))
-        .route("/hooks/grafana/{chain}", post(hooks::grafana_hook_old))
-        .route(lockdown_protocol::TOKEN_PATH, post(devices::token))
-        .route(lockdown_protocol::WS_PATH, get(agent::ws))
+        .route(
+            "/static/app.js",
+            get(|| asset("text/javascript", include_str!("../../static/app.js"))),
+        )
+        .route(
+            "/static/htmx.min.js",
+            get(|| asset("text/javascript", include_str!("../../static/htmx.min.js"))),
+        )
         .with_state(state)
 }
 
-// ---------------------------------------------------------------- errors
+async fn asset(kind: &'static str, body: &'static str) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, kind),
+            (header::CACHE_CONTROL, "public, max-age=300"),
+        ],
+        body,
+    )
+        .into_response()
+}
 
-/// An error page, or a redirect to sign in.
+async fn healthz(State(s): St) -> Response {
+    match sqlx::query("SELECT 1").execute(&s.engine.db).await {
+        Ok(_) => "ok".into_response(),
+        Err(e) => (StatusCode::SERVICE_UNAVAILABLE, format!("database: {e}")).into_response(),
+    }
+}
+
+async fn metrics(State(s): St) -> Response {
+    match crate::metrics::render(&s.engine.db, s.agents.connected().len()).await {
+        Ok(body) => ([(header::CONTENT_TYPE, "text/plain; version=0.0.4")], body).into_response(),
+        Err(e) => WebError::from(e).into_response(),
+    }
+}
+
+/// `changed` events, one per incident change, for the live pages (ui.md).
+async fn events(
+    State(s): St,
+    _u: User,
+) -> Sse<impl Stream<Item = Result<SseEvent, std::convert::Infallible>>> {
+    let rx = tokio_stream::wrappers::BroadcastStream::new(s.engine.subscribe());
+    let stream = rx.map(|c| {
+        let data = c.map(|c| c.incident.to_string()).unwrap_or_default();
+        Ok(SseEvent::default().event("changed").data(data))
+    });
+    Sse::new(stream).keep_alive(KeepAlive::default())
+}
+
+/// Errors a page can return. Each one renders as a short page.
+#[derive(Debug)]
 pub enum WebError {
-    Status(StatusCode, String),
+    /// Not signed in: go to sign-in, then back here.
     SignIn(String),
-}
-
-impl IntoResponse for WebError {
-    fn into_response(self) -> Response {
-        match self {
-            WebError::SignIn(next) => {
-                Redirect::to(&format!("/sign-in?next={}", url_encode(&next))).into_response()
-            }
-            WebError::Status(code, msg) => {
-                let t = MessagePage {
-                    title: match code {
-                        StatusCode::FORBIDDEN => "Admins only",
-                        StatusCode::NOT_FOUND => "Not found",
-                        _ => "Something went wrong",
-                    }
-                    .into(),
-                    message: msg,
-                };
-                (code, render(&t)).into_response()
-            }
-        }
-    }
-}
-
-impl From<anyhow::Error> for WebError {
-    fn from(e: anyhow::Error) -> Self {
-        WebError::Status(StatusCode::BAD_REQUEST, format!("{e:#}"))
-    }
+    Status(StatusCode, String),
+    Internal(anyhow::Error),
 }
 
 pub type WebResult<T> = Result<T, WebError>;
 
-pub fn not_found(what: &str) -> WebError {
-    WebError::Status(StatusCode::NOT_FOUND, format!("{what} doesn't exist."))
+impl<E: Into<anyhow::Error>> From<E> for WebError {
+    fn from(e: E) -> Self {
+        WebError::Internal(e.into())
+    }
 }
 
-pub fn forbidden() -> WebError {
-    WebError::Status(
-        StatusCode::FORBIDDEN,
-        "Only Lockdown admins can change this.".into(),
-    )
+pub fn not_found(what: &str) -> WebError {
+    WebError::Status(StatusCode::NOT_FOUND, format!("There's no {what}."))
+}
+
+pub fn bad_request(msg: impl Into<String>) -> WebError {
+    WebError::Status(StatusCode::BAD_REQUEST, msg.into())
 }
 
 #[derive(Template)]
 #[template(path = "message.html")]
 struct MessagePage {
     title: String,
-    message: String,
+    text: String,
 }
 
-pub fn render<T: Template>(t: &T) -> Html<String> {
+impl IntoResponse for WebError {
+    fn into_response(self) -> Response {
+        let (status, text) = match self {
+            WebError::SignIn(next) => {
+                let to = format!(
+                    "/sign-in?next={}",
+                    url::form_urlencoded::byte_serialize(next.as_bytes()).collect::<String>()
+                );
+                return Redirect::to(&to).into_response();
+            }
+            WebError::Status(s, t) => (s, t),
+            WebError::Internal(e) => {
+                tracing::error!("page failed: {e:#}");
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Something went wrong in Lockdown. The hub's log has the details.".into(),
+                )
+            }
+        };
+        let title = status.canonical_reason().unwrap_or("Error").to_string();
+        (status, render(&MessagePage { title, text })).into_response()
+    }
+}
+
+pub fn render(t: &impl Template) -> Response {
     match t.render() {
-        Ok(s) => Html(s),
+        Ok(html) => Html(html).into_response(),
         Err(e) => {
-            tracing::error!("template: {e}");
-            Html(format!("<p>Template error: {e}</p>"))
+            tracing::error!("template failed: {e}");
+            (StatusCode::INTERNAL_SERVER_ERROR, "template error").into_response()
         }
     }
 }
 
-pub fn url_encode(s: &str) -> String {
-    url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
+/// Reads a cookie by name.
+pub fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .filter_map(|kv| kv.trim().split_once('='))
+        .find(|(k, _)| *k == name)
+        .map(|(_, v)| v.to_string())
 }
+
+/// Every value of a repeated form field (`n=1&n=2`), which `Form` can't read.
+pub fn form_values(body: &[u8], name: &str) -> Vec<String> {
+    url::form_urlencoded::parse(body)
+        .filter(|(k, _)| k == name)
+        .map(|(_, v)| v.into_owned())
+        .collect()
+}
+
+#[cfg(test)]
+pub(crate) mod tests;

@@ -1,9 +1,9 @@
-//! The tray (Windows) or menu-bar (macOS) icon and its list of active
-//! alarms, with native menus (`tray-icon`/`muda`). Picking an alarm opens
-//! its confirmation sheet.
+//! The tray (Windows) or menu-bar (macOS) icon and its list of open
+//! incidents, with native menus (`tray-icon`/`muda`). Picking an incident
+//! opens its sheet: Acknowledge, Resolve, Open in browser.
 
 use crate::fmt;
-use lockdown_protocol::{AgentAlarm, AlarmState};
+use lockdown_protocol::{AgentIncident, IncidentStatus};
 
 /// What a menu item does; its id is this, written as text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,21 +34,25 @@ impl MenuCmd {
     }
 }
 
-/// "E Smoke in the kitchen · 5:31 PM · acked by you".
-pub fn alarm_label(a: &AgentAlarm) -> String {
+/// "P1 Smoke in the kitchen · #1041 · 5:31 PM · acknowledged by you".
+pub fn incident_label(i: &AgentIncident) -> String {
+    let first = match i.priority {
+        Some(p) => p.to_string(),
+        None => i.urgency.as_str().to_string(),
+    };
     let mut t = format!(
-        "{} {} · {}",
-        a.level.code(),
-        a.title,
-        fmt::clock(a.fired_at)
+        "{first} {} · #{} · {}",
+        i.title,
+        i.number,
+        fmt::clock(i.created_at)
     );
-    if a.is_drill {
+    if i.drill {
         t = format!("DRILL · {t}");
     }
-    if a.acked_by_me {
-        t.push_str(" · acked by you");
-    } else if a.state == AlarmState::Acknowledged {
-        t.push_str(" · acked");
+    if i.acked_by_me {
+        t.push_str(" · acknowledged by you");
+    } else if i.status == IncidentStatus::Acknowledged {
+        t.push_str(" · acknowledged");
     }
     t
 }
@@ -71,7 +75,7 @@ pub fn tooltip(status: &str) -> String {
 pub struct Model<'a> {
     pub status: String,
     pub online: bool,
-    pub alarms: &'a [AgentAlarm],
+    pub incidents: &'a [AgentIncident],
 }
 
 #[cfg(any(windows, target_os = "macos"))]
@@ -85,8 +89,8 @@ mod native {
 
     pub struct Tray {
         icon: TrayIcon,
-        last: Option<(bool, Option<lockdown_protocol::Level>, usize)>,
-        /// The status line and alarm labels last put in the menu.
+        last: Option<(bool, Option<lockdown_protocol::Colour>, usize)>,
+        /// The status line and incident labels last put in the menu.
         items: Option<(String, Vec<(i64, String)>)>,
     }
 
@@ -112,17 +116,20 @@ mod native {
         /// menu only if its text did: replacing the menu closes it if it's
         /// open, and this runs on every change and once a minute.
         pub fn update(&mut self, m: &Model) {
-            let highest = crate::app::view::highest(m.alarms);
-            let key = (m.online, highest, m.alarms.len());
+            let worst = crate::app::view::worst(m.incidents);
+            let key = (m.online, worst, m.incidents.len());
             if self.last != Some(key) {
-                if let Ok(i) = icon(m.online, highest, m.alarms.len()) {
+                if let Ok(i) = icon(m.online, worst, m.incidents.len()) {
                     let _ = self.icon.set_icon(Some(i));
                 }
                 self.last = Some(key);
             }
             let items = (
                 m.status.clone(),
-                m.alarms.iter().map(|a| (a.id, alarm_label(a))).collect(),
+                m.incidents
+                    .iter()
+                    .map(|i| (i.number, incident_label(i)))
+                    .collect(),
             );
             if self.items.as_ref() == Some(&items) {
                 return;
@@ -135,14 +142,14 @@ mod native {
             };
             let _ = menu.append(&item(&m.status, None));
             let _ = menu.append(&PredefinedMenuItem::separator());
-            if m.alarms.is_empty() {
-                let _ = menu.append(&item("No active alarms", None));
+            if m.incidents.is_empty() {
+                let _ = menu.append(&item("No open incidents", None));
             }
             for (id, label) in &items.1 {
                 let _ = menu.append(&item(label, Some(MenuCmd::Sheet(*id))));
             }
             let _ = menu.append(&PredefinedMenuItem::separator());
-            let _ = menu.append(&item("Open hub page", Some(MenuCmd::HubPage)));
+            let _ = menu.append(&item("Open incidents in browser", Some(MenuCmd::HubPage)));
             let _ = menu.append(&item("Settings…", Some(MenuCmd::Settings)));
             let _ = menu.append(&item("Quit Lockdown", Some(MenuCmd::Quit)));
             self.icon.set_menu(Some(Box::new(menu)));
@@ -152,7 +159,7 @@ mod native {
 
     fn icon(
         online: bool,
-        highest: Option<lockdown_protocol::Level>,
+        highest: Option<lockdown_protocol::Colour>,
         count: usize,
     ) -> anyhow::Result<Icon> {
         let px = crate::icon::draw(online, highest, count);
@@ -188,6 +195,28 @@ mod tests {
             assert_eq!(MenuCmd::parse(&c.id()), Some(c));
         }
         assert_eq!(MenuCmd::parse(""), None);
+    }
+
+    #[test]
+    fn incidents_are_labelled_with_priority_and_who_acked() {
+        let mut i = AgentIncident {
+            number: 1041,
+            title: "Smoke & heat".into(),
+            service: "Home".into(),
+            status: IncidentStatus::Acknowledged,
+            urgency: lockdown_protocol::Urgency::Low,
+            priority: None,
+            drill: true,
+            acked_by_me: false,
+            created_at: 0,
+        };
+        let t = incident_label(&i);
+        assert!(t.starts_with("DRILL · low Smoke & heat · #1041 · "), "{t}");
+        assert!(t.ends_with(" · acknowledged"), "{t}");
+        i.acked_by_me = true;
+        i.priority = lockdown_protocol::Priority::new(2);
+        assert!(incident_label(&i).contains("P2 Smoke & heat"));
+        assert!(incident_label(&i).ends_with("acknowledged by you"));
     }
 
     #[test]

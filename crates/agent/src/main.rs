@@ -1,9 +1,9 @@
-//! lockdown-agent: the desktop agent for macOS and Windows (Phase 3).
+//! lockdown-agent: the desktop agent for macOS and Windows (`docs/clients.md`).
 //!
 //! Threads: the UI (Slint's event loop, the tray and every window), `hub`
 //! (the one WebSocket to the hub), `signals` (idle and lock, every 30 s)
 //! and `streamdeck` (the local socket for the plugin). Windows exist only
-//! while something is on screen (`desktop-agent.md` § How it stays light).
+//! while something is on screen (`clients.md` § Resource budget).
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 // Development builds on other systems have no tray or sound.

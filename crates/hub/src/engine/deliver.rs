@@ -1,0 +1,255 @@
+//! Running a person's notification rule: checking its conditions, picking
+//! its contact methods, sending, and recording each delivery in the timeline
+//! (notifications.md, "Notifications going out").
+
+use super::escalate::{add_job, Job, Routing};
+use super::outside::{Notice, NoticeEvent, Sent};
+use super::{log, Engine, Tx};
+use crate::db::{self, ContactMethod, Incident, Rule};
+use crate::model::MethodKind;
+use crate::time::{Millis, MINUTE};
+use anyhow::Result;
+
+/// A notification decided on and not yet sent.
+pub(super) struct Pending {
+    person_id: i64,
+    person: String,
+    method: ContactMethod,
+    rule: Rule,
+    notice: Notice,
+    /// "Home is unknown, so it ran anyway."
+    remark: String,
+}
+
+/// "Mac · CODE RED takeover", "Script: Flash kitchen lights red".
+pub fn method_label(m: &ContactMethod, style: &str) -> String {
+    match m.kind() {
+        MethodKind::Script => format!("Script: {}", m.name),
+        MethodKind::Notify => m.name.clone(),
+        k => format!("{} · {}", m.name, k.style_label(style)),
+    }
+}
+
+impl Engine {
+    pub(super) fn notice(
+        &self,
+        i: &Incident,
+        event: NoticeEvent,
+        person: &str,
+        style: &str,
+    ) -> Notice {
+        Notice {
+            event,
+            incident: i.number,
+            title: i.title.clone(),
+            service: i.service_name.clone(),
+            urgency: i.urgency(),
+            priority: i.priority(),
+            drill: i.is_drill,
+            created_at: i.created_at,
+            url: self.incident_url(i.number),
+            person: person.into(),
+            style: style.into(),
+        }
+    }
+
+    /// A rule is due: schedule its repeat, check its conditions and decide
+    /// what to send. Skips are recorded here; sends come back as `Pending`.
+    pub(super) async fn plan_rule(
+        &self,
+        tx: &mut Tx<'_>,
+        r: &Routing,
+        person: i64,
+        rule_id: i64,
+        round: i64,
+        now: Millis,
+    ) -> Result<Vec<Pending>> {
+        let (Some(rule), Some(p), Some(i)) = (
+            db::rule(&mut **tx, rule_id).await?,
+            db::person(&mut **tx, person).await?,
+            db::incident(&mut **tx, r.number).await?,
+        ) else {
+            return Ok(vec![]);
+        };
+        if rule.repeat_min > 0 {
+            let job = Job {
+                kind: "rule",
+                due: now + rule.repeat_min.max(1) * MINUTE,
+                incident: r.number,
+                epoch: r.epoch,
+                person: Some(person),
+                rule: Some(rule_id),
+                round,
+                ..Job::default()
+            };
+            add_job(tx, job).await?;
+        }
+        let mut unknown = vec![];
+        for c in rule.conditions() {
+            match self.presence.signal(person, c.signal).await {
+                Some(v) if v != c.want => {
+                    let why = format!("{} isn't {}", p.name, c.phrase());
+                    let label = rule.method_label();
+                    record(
+                        tx, &i, &p.name, person, None, &rule, &label, "skipped", &why, now,
+                    )
+                    .await?;
+                    return Ok(vec![]);
+                }
+                Some(_) => {}
+                None => unknown.push(c.signal.phrase(true)),
+            }
+        }
+        let methods: Vec<ContactMethod> = match rule.contact_method_id {
+            Some(id) => db::contact_method(&mut **tx, id)
+                .await?
+                .into_iter()
+                .collect(),
+            None => db::contact_methods(&mut **tx, person)
+                .await?
+                .into_iter()
+                .filter(|m| m.kind() == rule.kind())
+                .collect(),
+        };
+        if methods.is_empty() {
+            let why = format!(
+                "{} has no {} contact methods yet",
+                p.name,
+                rule.kind().label().to_lowercase()
+            );
+            let label = rule.method_label();
+            record(
+                tx, &i, &p.name, person, None, &rule, &label, "skipped", &why, now,
+            )
+            .await?;
+            return Ok(vec![]);
+        }
+        let remark = match unknown.as_slice() {
+            [] => String::new(),
+            u => format!(
+                " Whether {} is {} is unknown, so it ran anyway.",
+                p.name,
+                u.join(" or ")
+            ),
+        };
+        Ok(methods
+            .into_iter()
+            .map(|method| Pending {
+                person_id: person,
+                person: p.name.clone(),
+                notice: self.notice(&i, NoticeEvent::Triggered, &p.name, &rule.style),
+                method,
+                rule: rule.clone(),
+                remark: remark.clone(),
+            })
+            .collect())
+    }
+
+    /// Sends outside the write lock, then records each result.
+    pub(super) async fn send_all(&self, pending: Vec<Pending>) -> Result<()> {
+        for p in pending {
+            let sent = self.notifier.send(&p.method, &p.notice).await;
+            let _w = self.write.lock().await;
+            let now = self.now();
+            let mut tx = self.db.begin().await?;
+            let Some(i) = db::incident(&mut *tx, p.notice.incident).await? else {
+                continue;
+            };
+            let label = method_label(&p.method, &p.rule.style);
+            let reason = match &sent {
+                Sent::Delivered(s) => format!("{s}."),
+                Sent::Failed(s) => format!("Failed: {s}."),
+                Sent::NotConnected(s) => format!("Not sent: {s}."),
+            } + &p.remark;
+            let (pid, mid) = (p.person_id, Some(p.method.id));
+            record(
+                &mut tx,
+                &i,
+                &p.person,
+                pid,
+                mid,
+                &p.rule,
+                &label,
+                sent.result(),
+                &reason,
+                now,
+            )
+            .await?;
+            if matches!(sent, Sent::Delivered(_)) {
+                sqlx::query("UPDATE contact_methods SET last_used_at = ? WHERE id = ?")
+                    .bind(now)
+                    .bind(p.method.id)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            tx.commit().await?;
+            self.announce([i.number]);
+        }
+        Ok(())
+    }
+
+    /// After an acknowledge or resolve, tells every contact method that was
+    /// reached, so desktops close the alert, pushes clear and scripts run
+    /// again with the new event. Results aren't logged.
+    pub(super) async fn follow_up(&self, incidents: &[(i64, NoticeEvent)]) -> Result<()> {
+        for &(n, event) in incidents {
+            let Some(i) = db::incident(&self.db, n).await? else {
+                continue;
+            };
+            let reached: Vec<(i64, String)> = sqlx::query_as(
+                "SELECT DISTINCT d.contact_method_id, p.name FROM deliveries d
+                 JOIN people p ON p.id = d.person_id
+                 WHERE d.incident = ? AND d.result = 'sent' AND d.contact_method_id IS NOT NULL",
+            )
+            .bind(n)
+            .fetch_all(&self.db)
+            .await?;
+            for (mid, person) in reached {
+                if let Some(m) = db::contact_method(&self.db, mid).await? {
+                    let notice = self.notice(&i, event, &person, "");
+                    let sent = self.notifier.send(&m, &notice).await;
+                    tracing::debug!(incident = n, method = m.id, ?sent, "follow-up");
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A delivery row and its timeline line.
+#[allow(clippy::too_many_arguments)]
+async fn record(
+    tx: &mut Tx<'_>,
+    i: &Incident,
+    person: &str,
+    person_id: i64,
+    method: Option<i64>,
+    rule: &Rule,
+    label: &str,
+    result: &str,
+    reason: &str,
+    now: Millis,
+) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO deliveries (incident, person_id, contact_method_id, rule_id, label, at, result, reason)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(i.number)
+    .bind(person_id)
+    .bind(method)
+    .bind(rule.id)
+    .bind(label)
+    .bind(now)
+    .bind(result)
+    .bind(reason)
+    .execute(&mut **tx)
+    .await?;
+    let text = match result {
+        "sent" => format!("Notified {person} by {label}"),
+        "skipped" => format!("Skipped notifying {person} by {label}"),
+        _ => format!("Couldn't notify {person} by {label}"),
+    };
+    let reason = reason.trim_end_matches('.');
+    let detail = format!("{reason}. Rule: {}.", rule.summary());
+    log(tx, i.number, now, "notified", None, &text, Some(&detail)).await
+}

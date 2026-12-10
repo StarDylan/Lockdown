@@ -28,7 +28,7 @@ variables:
   - &image
     image: lockdown/hub
     title: lockdown-hub
-    description: Lockdown hub - Grafana-driven home alarm routing, escalation and history
+    description: Lockdown hub - a self-hosted, PagerDuty-style incident system
     dockerfile: crates/hub/Dockerfile
     cache_dir: .kaniko-cache
     watch:

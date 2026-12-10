@@ -1,10 +1,9 @@
-# Sample compose service for lockdown-hub. Copy it into the compose file
-# that already runs Grafana, Home Assistant and Mosquitto, and change the
-# names, network and addresses to match yours.
+# Sample compose service for lockdown-hub (docs/install.md). Copy it into your compose
+# file and change the names, network and addresses to match yours.
 #
-# Only connection details and secrets belong here (D7). People, devices,
-# escalation policies and notification rules are set up on the hub; rules,
-# levels and quiet hours in Grafana; light behaviour in Home Assistant.
+# Only connection details and secrets belong here. Services, integrations,
+# escalation and notification rules are set up on the hub's pages;
+# sources like Grafana point at the hub (docs/api.md).
 
 services:
   lockdown-hub:
@@ -14,53 +13,36 @@ services:
     environment:
       TZ: America/Los_Angeles            # times are shown in this zone, 12-hour AM/PM
 
-      # How Grafana reaches the hub over the Docker network (its webhook
-      # contact points point here).
-      LOCKDOWN_HUB_URL: http://lockdown-hub:8080
-      # How phones and browsers reach the hub page (LAN or tailnet name).
-      # Links in pushes use this.
+      # How browsers, phones and sources reach the hub (LAN or tailnet name).
+      # Links in API responses and on the setup pages use this.
       LOCKDOWN_PUBLIC_URL: http://lockdown.example.ts.net:8080
 
-      # Grafana service account (role Admin, or Editor plus alerting
-      # provisioning permissions). See docs/install.md.
-      GRAFANA_URL: http://grafana:3000
-      GRAFANA_TOKEN: ${LOCKDOWN_GRAFANA_TOKEN}
-
-      # Home Assistant long-lived access token, from an admin user's profile.
-      HA_URL: http://homeassistant:8123
-      HA_TOKEN: ${LOCKDOWN_HA_TOKEN}
-
-      # Sign-in for the hub page, from your OIDC provider. Redirect URI:
-      # <LOCKDOWN_PUBLIC_URL>/auth/callback. See docs/install.md.
+      # Sign-in, from your OIDC provider. Redirect URI:
+      # <LOCKDOWN_PUBLIC_URL>/auth/callback
       OIDC_ISSUER: https://id.example.com
       OIDC_CLIENT_ID: lockdown
       OIDC_CLIENT_SECRET: ${LOCKDOWN_OIDC_SECRET}
-      # Members of this group can change settings (default lockdown-admin).
+      # Members of this group can change setup (default lockdown-admin).
       # LOCKDOWN_ADMIN_GROUP: lockdown-admin
       # OIDC_GROUPS_CLAIM: groups
 
-      # Mosquitto on the internal network (D9). Leave the username and
-      # password out if your broker allows anonymous clients.
-      MQTT_URL: mqtt://mosquitto:1883
-      MQTT_USERNAME: lockdown
-      MQTT_PASSWORD: ${LOCKDOWN_MQTT_PASSWORD}
-
       # RUST_LOG: lockdown_hub=debug
     volumes:
+      # The database, and nightly backups in /data/backups (keep 14).
       - lockdown-data:/data
     ports:
-      # One port, for the hub page and the desktop agents. Bind it to the
-      # Docker host's LAN address (and reach it over Tailscale), never to
-      # a public interface.
+      # One port, for the pages, the trigger API and the desktop agents.
+      # Bind it to the Docker host's LAN address (and reach it over
+      # Tailscale), never to a public interface.
       - "192.168.1.10:8080:8080"
       # If Tailscale runs on the Docker host, also bind its tailnet address:
       # - "100.101.102.103:8080:8080"
     networks:
-      - home
+      - home                             # so Grafana can reach http://lockdown-hub:8080/v2/enqueue
 
 volumes:
   lockdown-data:
 
 networks:
   home:
-    external: true                       # the network Grafana, HA and Mosquitto are on
+    external: true

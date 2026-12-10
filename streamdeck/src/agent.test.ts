@@ -71,7 +71,7 @@ test("connects with the key from streamdeck.json, gets the status, sends presses
 
 		writeFileSync(join(dir, DECK_FILE), JSON.stringify({ port: agent.port, key: "right-key" }));
 		await until(() => seen.length === 2);
-		assert.equal(seen[1]?.alarms[0]?.id, 7);
+		assert.equal(seen[1]?.triggered, 1);
 
 		assert.equal(link.send({ type: "open_list" }), true);
 		await until(() => agent.got.length === 1);
@@ -88,14 +88,14 @@ test("connects with the key from streamdeck.json, gets the status, sends presses
 	}
 });
 
-test("the status key's flash timer runs only while something needs this person", () => {
+test("the status key's flash timer runs only while high urgency is triggered", () => {
 	const board = new Board({ send: () => true, poke: () => {} });
 	let redraws = 0;
 	board.onChange(() => redraws++);
 	const s = JSON.parse(fixture) as Status;
 	board.set(s);
 	assert.equal(board.flashing, true);
-	board.set({ ...s, alarms: s.alarms.map((a) => ({ ...a, acked_by_me: true })) });
+	board.set({ ...s, triggered: 0, acknowledged: 2 });
 	assert.equal(board.flashing, false);
 	assert.equal(board.lit, true);
 	board.set(null);

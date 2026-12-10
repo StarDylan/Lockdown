@@ -1,4 +1,4 @@
-//! Clock, 12-hour time formatting (D32) and Grafana duration strings.
+//! Clock and 12-hour time formatting (D32).
 
 use chrono::{DateTime, Local, TimeZone, Utc};
 #[cfg(test)]
@@ -9,6 +9,8 @@ pub type Millis = i64;
 
 pub const SECOND: Millis = 1_000;
 pub const MINUTE: Millis = 60 * SECOND;
+pub const HOUR: Millis = 60 * MINUTE;
+pub const DAY: Millis = 24 * HOUR;
 
 pub trait Clock: Send + Sync {
     fn now(&self) -> Millis;
@@ -55,25 +57,33 @@ pub fn clock_time(ms: Millis) -> String {
     local(ms).format("%-I:%M %p").to_string()
 }
 
-/// "2:34:05 AM".
-pub fn clock_time_seconds(ms: Millis) -> String {
-    local(ms).format("%-I:%M:%S %p").to_string()
-}
-
-/// "Sat Nov 2, 2:34 AM".
+/// "Dec 10, 9:41 PM".
 pub fn date_time(ms: Millis) -> String {
-    local(ms).format("%a %b %-d, %-I:%M %p").to_string()
+    local(ms).format("%b %-d, %-I:%M %p").to_string()
 }
 
-/// "4 h 40 min", "6 min", "45 s".
-pub fn human_duration(ms: Millis) -> String {
-    let secs = ms.max(0) / 1000;
-    let (h, m, s) = (secs / 3600, (secs % 3600) / 60, secs % 60);
-    match (h, m) {
-        (0, 0) => format!("{s} s"),
-        (0, m) => format!("{m} min"),
-        (h, 0) => format!("{h} h"),
-        (h, m) => format!("{h} h {m} min"),
+/// A `datetime-local` input's value, in the hub's zone.
+pub fn input_value(ms: Millis) -> String {
+    local(ms).format("%Y-%m-%dT%H:%M").to_string()
+}
+
+/// Reads a `datetime-local` input's value, in the hub's zone.
+pub fn parse_input(s: &str) -> Option<Millis> {
+    let t = chrono::NaiveDateTime::parse_from_str(s.trim(), "%Y-%m-%dT%H:%M").ok()?;
+    Some(Local.from_local_datetime(&t).earliest()?.timestamp_millis())
+}
+
+/// "just now", "14 min ago", "2 h ago", "3 d ago".
+pub fn ago(ms: Millis, now: Millis) -> String {
+    let d = (now - ms).max(0);
+    if d < MINUTE {
+        "just now".into()
+    } else if d < HOUR {
+        format!("{} min ago", d / MINUTE)
+    } else if d < DAY {
+        format!("{} h ago", d / HOUR)
+    } else {
+        format!("{} d ago", d / DAY)
     }
 }
 
@@ -82,15 +92,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn human_durations() {
-        assert_eq!(human_duration(4 * 60 * MINUTE + 40 * MINUTE), "4 h 40 min");
-        assert_eq!(human_duration(6 * MINUTE), "6 min");
-        assert_eq!(human_duration(45 * SECOND), "45 s");
+    fn ago_rounds_down() {
+        assert_eq!(ago(0, 30 * SECOND), "just now");
+        assert_eq!(ago(0, 14 * MINUTE + 59 * SECOND), "14 min ago");
+        assert_eq!(ago(0, 2 * HOUR), "2 h ago");
+        assert_eq!(ago(0, 3 * DAY), "3 d ago");
+    }
+
+    #[test]
+    fn inputs_round_trip_to_the_minute() {
+        let now = 1_765_000_000_000 - 1_765_000_000_000 % MINUTE;
+        assert_eq!(parse_input(&input_value(now)), Some(now));
+        assert_eq!(parse_input("soon"), None);
     }
 
     #[test]
     fn times_are_twelve_hour() {
         let t = clock_time(Utc::now().timestamp_millis());
+        assert!(t.ends_with(" AM") || t.ends_with(" PM"), "{t}");
+        let t = date_time(Utc::now().timestamp_millis());
         assert!(t.ends_with(" AM") || t.ends_with(" PM"), "{t}");
     }
 }

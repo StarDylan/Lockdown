@@ -3,37 +3,26 @@
 // `fixtures/status.json` is checked by tests on both sides.
 
 /**
- * The levels as the agent sends them: `e` Emergency, `p1` P-high, `p2`
- * P-medium, `p3` P-low. The wire keeps the names from before D63.
+ * An incident's colour (`docs/clients.md`): red is high urgency with P1
+ * or P2, orange any other high urgency, blue low urgency, green resolved.
  */
-export type LevelName = "e" | "p1" | "p2" | "p3";
-export type AlarmState = "triggered" | "acknowledged" | "resolved";
-
-export interface AgentAlarm {
-	id: number;
-	title: string;
-	level: LevelName;
-	state: AlarmState;
-	is_drill: boolean;
-	/** This computer's person has acknowledged it. */
-	acked_by_me: boolean;
-	my_ack_at?: number | null;
-	/** Held quiet by `depends` while its parent is active. */
-	held?: boolean;
-	/** Unix milliseconds. */
-	fired_at: number;
-}
+export type Colour = "green" | "blue" | "orange" | "red";
 
 /** Agent → plugin, on connect and whenever anything changes. */
 export interface Status {
 	type: "status";
 	/** The agent is connected to the hub. */
 	online: boolean;
-	/** Every active alarm, highest level first. */
-	alarms: AgentAlarm[];
+	/** Open incidents by status. */
+	triggered: number;
+	acknowledged: number;
+	/** The worst colour among triggered incidents, or acknowledged ones when none is triggered. */
+	colour: Colour | null;
+	/** The newest open incident's title. */
+	newest: string | null;
 }
 
-/** Plugin → agent: the status key opens the most severe alarm's sheet. */
+/** Plugin → agent: the status key opens the worst open incident's sheet. */
 export type Command = { type: "open_list" };
 
 /** `{"port", "key"}`, written by the agent to its config directory. */
@@ -42,33 +31,11 @@ export interface DeckFile {
 	key: string;
 }
 
-/** Stored level, 1 P3 … 4 E. An agent from before D55 sends the old names. */
-export const LEVELS: Record<string, number> = {
-	p3: 1,
-	p2: 2,
-	p1: 3,
-	e: 4,
-	info: 1,
-	notice: 1,
-	warning: 2,
-	critical: 3,
-	emergency: 4,
-};
+const COLOURS: readonly string[] = ["green", "blue", "orange", "red"];
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-function isAlarm(v: unknown): v is AgentAlarm {
-	return (
-		isObj(v) &&
-		typeof v.id === "number" &&
-		typeof v.title === "string" &&
-		typeof v.level === "string" &&
-		v.level in LEVELS &&
-		typeof v.state === "string" &&
-		typeof v.acked_by_me === "boolean" &&
-		typeof v.fired_at === "number"
-	);
-}
+const count = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0);
 
 /** A status message, or null for anything else (newer agents may send more). */
 export function parseStatus(text: string): Status | null {
@@ -78,13 +45,16 @@ export function parseStatus(text: string): Status | null {
 	} catch {
 		return null;
 	}
-	if (!isObj(v) || v.type !== "status" || typeof v.online !== "boolean" || !Array.isArray(v.alarms)) {
+	if (!isObj(v) || v.type !== "status" || typeof v.online !== "boolean") {
 		return null;
 	}
 	return {
 		type: "status",
 		online: v.online,
-		alarms: v.alarms.filter(isAlarm).map((a) => ({ ...a, is_drill: a.is_drill === true, held: a.held === true })),
+		triggered: count(v.triggered),
+		acknowledged: count(v.acknowledged),
+		colour: typeof v.colour === "string" && COLOURS.includes(v.colour) ? (v.colour as Colour) : null,
+		newest: typeof v.newest === "string" ? v.newest : null,
 	};
 }
 

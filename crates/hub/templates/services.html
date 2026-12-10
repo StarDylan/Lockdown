@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head">
+  <h1>Services</h1>
+  <span class="spacer"></span>
+  {% if l.is_admin %}<a class="btn primary" href="/services/new">+ New Service</a>{% endif %}
+</div>
+<div class="card">
+  {% if rows.is_empty() %}
+  <div class="empty">
+    <b>No services yet.</b>
+    <p class="muted">A service is something that can break, like Home Safety, Appliances or Homelab. Each one gets its own integration keys.</p>
+    {% if l.is_admin %}<p><a class="btn primary" href="/services/new">Create the first service</a></p>{% else %}<p class="muted">Ask an admin to create one.</p>{% endif %}
+  </div>
+  {% else %}
+  <table class="t">
+    <thead><tr><th>Name</th><th>Status</th><th>Open incidents</th><th>Default urgency</th><th>Integrations</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="title"><a href="/services/{{ r.s.id }}">{{ r.s.name }}</a>{% if !r.s.description.is_empty() %}<div class="sub">{{ r.s.description }}</div>{% endif %}</td>
+        <td>{% if r.triggered > 0 %}<span class="badge triggered">{{ r.triggered }} triggered</span>{% else if r.acknowledged > 0 %}<span class="badge acked">Acknowledged</span>{% else %}<span class="badge resolved">OK</span>{% endif %}</td>
+        <td>{{ r.triggered + r.acknowledged }}</td>
+        <td><span class="urg {{ r.s.default_urgency }}">{% if r.s.default_urgency == "high" %}High{% else %}Low{% endif %}</span></td>
+        <td><a href="/services/{{ r.s.id }}/integrations">{{ r.integrations }}</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

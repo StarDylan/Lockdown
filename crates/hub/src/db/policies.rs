@@ -1,140 +1,212 @@
-//! Escalation policies, personal notification rules, and first-start
-//! seeding (D55).
+//! Escalation policies: layers of people, and a repeat count (notifications.md).
 
-use super::*;
-use crate::escalation::{builtin_policies, default_rules, Channel, Layer, Policy, Rule};
-use lockdown_protocol::Level;
+use crate::time::Millis;
+use anyhow::Result;
+use serde::Serialize;
+use sqlx::{FromRow, SqliteExecutor, SqlitePool};
 
-#[derive(Debug, Clone, FromRow)]
-struct PolicyRow {
-    slug: String,
-    name: String,
-    layers_json: String,
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct Policy {
+    pub id: i64,
+    pub name: String,
+    pub description: String,
+    pub repeat_count: i64,
+    pub created_at: Millis,
 }
 
-impl PolicyRow {
-    fn policy(self) -> Result<Policy> {
-        let layers: Vec<Layer> = serde_json::from_str(&self.layers_json)
-            .with_context(|| format!("policy {} has bad layers", self.slug))?;
-        Ok(Policy {
-            slug: self.slug,
-            name: self.name,
-            layers,
-        })
+#[derive(Debug, Clone, Serialize)]
+pub struct Layer {
+    pub id: i64,
+    pub delay_min: i64,
+    pub everyone: bool,
+    /// (person ID, name), by name.
+    pub people: Vec<(i64, String)>,
+}
+
+impl Layer {
+    /// "Dylan, Sam", or "Everyone".
+    pub fn targets(&self) -> String {
+        if self.everyone {
+            return "Everyone".into();
+        }
+        if self.people.is_empty() {
+            return "Nobody".into();
+        }
+        let names: Vec<&str> = self.people.iter().map(|(_, n)| n.as_str()).collect();
+        names.join(", ")
+    }
+    pub fn has(&self, person: i64) -> bool {
+        self.everyone || self.people.iter().any(|(id, _)| *id == person)
     }
 }
 
+/// What the policy form saves.
+#[derive(Debug, Clone, Default)]
+pub struct PolicyFields {
+    pub name: String,
+    pub description: String,
+    pub repeat_count: i64,
+    pub layers: Vec<LayerFields>,
+}
+
+#[derive(Debug, Clone)]
+pub struct LayerFields {
+    pub delay_min: i64,
+    pub everyone: bool,
+    pub people: Vec<i64>,
+}
+
+const COLS: &str = "id, name, description, repeat_count, created_at";
+
 pub async fn policies(pool: &SqlitePool) -> Result<Vec<Policy>> {
-    let rows: Vec<PolicyRow> =
-        sqlx::query_as("SELECT slug, name, layers_json FROM escalation_policies ORDER BY id")
-            .fetch_all(pool)
-            .await?;
-    rows.into_iter().map(PolicyRow::policy).collect()
+    Ok(sqlx::query_as(&format!(
+        "SELECT {COLS} FROM escalation_policies ORDER BY name"
+    ))
+    .fetch_all(pool)
+    .await?)
 }
 
-pub async fn policy(pool: &SqlitePool, slug: &str) -> Result<Option<Policy>> {
-    let row: Option<PolicyRow> =
-        sqlx::query_as("SELECT slug, name, layers_json FROM escalation_policies WHERE slug = ?")
-            .bind(slug)
-            .fetch_optional(pool)
-            .await?;
-    row.map(PolicyRow::policy).transpose()
+pub async fn policy<'e>(db: impl SqliteExecutor<'e>, id: i64) -> Result<Option<Policy>> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {COLS} FROM escalation_policies WHERE id = ?"
+    ))
+    .bind(id)
+    .fetch_optional(db)
+    .await?)
 }
 
-pub async fn save_policy(pool: &SqlitePool, p: &Policy, builtin: bool) -> Result<()> {
-    sqlx::query(
-        "INSERT INTO escalation_policies (slug, name, layers_json, builtin) VALUES (?, ?, ?, ?)
-         ON CONFLICT(slug) DO UPDATE SET name = excluded.name, layers_json = excluded.layers_json",
+pub async fn policy_by_name(pool: &SqlitePool, name: &str) -> Result<Option<Policy>> {
+    Ok(sqlx::query_as(&format!(
+        "SELECT {COLS} FROM escalation_policies WHERE name = ?"
+    ))
+    .bind(name.trim())
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// One row of the layers query: layer ID, delay, everyone, person ID and name.
+type LayerRow = (i64, i64, bool, Option<i64>, Option<String>);
+
+/// A policy's layers in order, each with its people.
+pub async fn layers<'e>(db: impl SqliteExecutor<'e>, policy: i64) -> Result<Vec<Layer>> {
+    let rows: Vec<LayerRow> = sqlx::query_as(
+        "SELECT l.id, l.delay_min, l.everyone, p.id, p.name FROM policy_layers l
+         LEFT JOIN layer_targets t ON t.layer_id = l.id LEFT JOIN people p ON p.id = t.person_id
+         WHERE l.policy_id = ? ORDER BY l.position, l.id, p.name",
     )
-    .bind(&p.slug)
-    .bind(&p.name)
-    .bind(serde_json::to_string(&p.layers)?)
-    .bind(builtin)
-    .execute(pool)
+    .bind(policy)
+    .fetch_all(db)
     .await?;
+    let mut out: Vec<Layer> = vec![];
+    for (id, delay_min, everyone, pid, pname) in rows {
+        if out.last().map(|l| l.id) != Some(id) {
+            out.push(Layer {
+                id,
+                delay_min,
+                everyone,
+                people: vec![],
+            });
+        }
+        if let (Some(pid), Some(name), Some(l)) = (pid, pname, out.last_mut()) {
+            l.people.push((pid, name));
+        }
+    }
+    Ok(out)
+}
+
+pub async fn create_policy(pool: &SqlitePool, f: &PolicyFields, now: Millis) -> Result<i64> {
+    let mut tx = pool.begin().await?;
+    let id = sqlx::query(
+        "INSERT INTO escalation_policies (name, description, repeat_count, created_at) VALUES (?, ?, ?, ?)",
+    )
+    .bind(&f.name)
+    .bind(&f.description)
+    .bind(f.repeat_count)
+    .bind(now)
+    .execute(&mut *tx)
+    .await?
+    .last_insert_rowid();
+    write_layers(&mut tx, id, &f.layers).await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
+/// Saves the fields and replaces every layer.
+pub async fn update_policy(pool: &SqlitePool, id: i64, f: &PolicyFields) -> Result<()> {
+    let mut tx = pool.begin().await?;
+    sqlx::query(
+        "UPDATE escalation_policies SET name = ?, description = ?, repeat_count = ? WHERE id = ?",
+    )
+    .bind(&f.name)
+    .bind(&f.description)
+    .bind(f.repeat_count)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("DELETE FROM policy_layers WHERE policy_id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    write_layers(&mut tx, id, &f.layers).await?;
+    tx.commit().await?;
     Ok(())
 }
 
-/// Deletes a policy, except Household, which every alarm falls back to.
-pub async fn delete_policy(pool: &SqlitePool, slug: &str) -> Result<()> {
-    if slug == crate::escalation::DEFAULT_POLICY {
-        anyhow::bail!("Household can't be deleted: alarms without a policy use it");
+async fn write_layers(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    policy: i64,
+    layers: &[LayerFields],
+) -> Result<()> {
+    for (pos, l) in layers.iter().enumerate() {
+        let lid = sqlx::query(
+            "INSERT INTO policy_layers (policy_id, position, delay_min, everyone) VALUES (?, ?, ?, ?)",
+        )
+        .bind(policy)
+        .bind(pos as i64)
+        .bind(l.delay_min)
+        .bind(l.everyone)
+        .execute(&mut **tx)
+        .await?
+        .last_insert_rowid();
+        for p in &l.people {
+            sqlx::query("INSERT OR IGNORE INTO layer_targets (layer_id, person_id) VALUES (?, ?)")
+                .bind(lid)
+                .bind(p)
+                .execute(&mut **tx)
+                .await?;
+        }
     }
-    sqlx::query("DELETE FROM escalation_policies WHERE slug = ?")
-        .bind(slug)
+    Ok(())
+}
+
+pub async fn delete_policy(pool: &SqlitePool, id: i64) -> Result<()> {
+    sqlx::query("DELETE FROM escalation_policies WHERE id = ?")
+        .bind(id)
         .execute(pool)
         .await?;
     Ok(())
 }
 
-/// First start: the ready-made policies (P8).
-pub async fn seed(pool: &SqlitePool) -> Result<()> {
-    if get_setting(pool, "policies_seeded").await?.is_some() {
-        return Ok(());
-    }
-    for p in builtin_policies() {
-        save_policy(pool, &p, true).await?;
-    }
-    set_setting(pool, "policies_seeded", "1").await
+/// The services that use a policy: (ID, name).
+pub async fn policy_services(pool: &SqlitePool, policy: i64) -> Result<Vec<(i64, String)>> {
+    Ok(
+        sqlx::query_as("SELECT id, name FROM services WHERE policy_id = ? ORDER BY name")
+            .bind(policy)
+            .fetch_all(pool)
+            .await?,
+    )
 }
 
-/// A person's notification rules, by level then delay. The defaults are
-/// written the first time they're needed, so a person who later deletes
-/// all their rules for a level keeps it that way.
-pub async fn rules(pool: &SqlitePool, person: &str) -> Result<Vec<Rule>> {
-    let seeded: Option<bool> = sqlx::query_scalar("SELECT rules_seeded FROM people WHERE id = ?")
-        .bind(person)
-        .fetch_optional(pool)
-        .await?;
-    match seeded {
-        None => return Ok(vec![]),
-        Some(false) => {
-            save_rules(pool, person, &default_rules()).await?;
-        }
-        Some(true) => {}
-    }
-    let rows: Vec<(i64, i64, String)> = sqlx::query_as(
-        "SELECT level, delay_minutes, channel FROM notification_rules
-         WHERE person_id = ? ORDER BY level DESC, delay_minutes, channel DESC, id",
+/// Which layer of which policy each person is on: (policy ID, policy name,
+/// layer number from 1). Layers for Everyone count for everybody.
+pub async fn person_policies(pool: &SqlitePool, person: i64) -> Result<Vec<(i64, String, i64)>> {
+    Ok(sqlx::query_as(
+        "SELECT e.id, e.name, MIN(l.position) + 1 FROM escalation_policies e
+         JOIN policy_layers l ON l.policy_id = e.id
+         WHERE l.everyone = 1 OR EXISTS (SELECT 1 FROM layer_targets t WHERE t.layer_id = l.id AND t.person_id = ?)
+         GROUP BY e.id ORDER BY e.name",
     )
     .bind(person)
     .fetch_all(pool)
-    .await?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|(level, delay_minutes, channel)| {
-            Some(Rule {
-                level: Level::from_number(level)?,
-                delay_minutes,
-                channel: Channel::parse(&channel)?,
-            })
-        })
-        .collect())
-}
-
-/// Replaces all of a person's rules.
-pub async fn save_rules(pool: &SqlitePool, person: &str, rules: &[Rule]) -> Result<()> {
-    let mut tx = pool.begin().await?;
-    sqlx::query("DELETE FROM notification_rules WHERE person_id = ?")
-        .bind(person)
-        .execute(&mut *tx)
-        .await?;
-    for r in rules {
-        sqlx::query(
-            "INSERT INTO notification_rules (person_id, level, delay_minutes, channel)
-             VALUES (?, ?, ?, ?)",
-        )
-        .bind(person)
-        .bind(r.level.number())
-        .bind(r.delay_minutes.max(0))
-        .bind(r.channel.as_str())
-        .execute(&mut *tx)
-        .await?;
-    }
-    sqlx::query("UPDATE people SET rules_seeded = 1 WHERE id = ?")
-        .bind(person)
-        .execute(&mut *tx)
-        .await?;
-    tx.commit().await?;
-    Ok(())
+    .await?)
 }

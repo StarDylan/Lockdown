@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/people">People</a> › <a href="/people/{{ p.id }}">{{ p.name }}</a> › API tokens</div>
+<div class="card pad sheet wide">
+  {% if let Some((name, token)) = made %}
+  <h1>{{ name }} is ready</h1>
+  <p class="callout">Copy the token now. <b>Lockdown shows it only once</b>; it keeps only a fingerprint. If you lose it, revoke it and make a new one.</p>
+  <label for="key">API token</label>
+  <div class="keybox"><input id="key" value="{{ token }}" readonly data-select><button class="btn" type="button" data-copy="#key">Copy</button></div>
+  {% else %}
+  <h1>API tokens</h1>
+  {% endif %}
+  <p>A token lets {% if is_me %}your{% else %}{{ p.name }}'s{% endif %} scripts read incidents and acknowledge, resolve, escalate, snooze or add notes to them, as {% if is_me %}you{% else %}{{ p.name }}{% endif %}. It can't change setup. To send alerts in, use an integration on a service instead.</p>
+  <pre class="code">curl -H "Authorization: Bearer {{ shown }}" \
+  {{ base }}/api/v2/incidents
+
+curl -X POST -H "Authorization: Bearer {{ shown }}" \
+  -d '{"note": "On my way"}' \
+  {{ base }}/api/v2/incidents/1041/acknowledge</pre>
+
+  <h2>{% if is_me %}Your{% else %}{{ p.name }}'s{% endif %} tokens</h2>
+  {% if rows.is_empty() %}<p class="muted">None yet.</p>{% else %}
+  <table class="t">
+    <thead><tr><th>Name</th><th>Made</th><th>Last used</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr><td class="title">{{ r.t.name }}</td><td class="nw">{{ r.created }}</td><td class="nw">{{ r.last_used }}</td>
+        <td><form method="post" action="/people/{{ p.id }}/tokens/{{ r.t.id }}/delete" class="inline" hx-confirm="Revoke {{ r.t.name }}? Scripts using it stop working."><button class="btn sm danger">Revoke</button></form></td></tr>
+    {% endfor %}</tbody>
+  </table>{% endif %}
+
+  {% if is_me %}
+  <form method="post" action="/people/{{ p.id }}/tokens" class="row-form">
+    <label for="name">New token</label>
+    <div class="keybox"><input id="name" name="name" placeholder="e.g. Laptop script" maxlength="60" required><button class="btn primary">Make a token</button></div>
+  </form>
+  {% else %}<p class="muted small">A token acts as the person who has it, so only {{ p.name }} can make one.</p>{% endif %}
+  <p><a class="btn" href="/people/{{ p.id }}">Done</a></p>
+</div>
+{% endblock %}

@@ -1,9 +1,14 @@
-{% extends "bare.html" %}
-{% block title %}{{ title }} · Lockdown{% endblock %}
-{% block content %}
-<section class="card">
-  <h2>{{ title }}</h2>
-  <p>{{ message }}</p>
-  <p><a class="button" href="/">Back to Lockdown</a></p>
-</section>
-{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/app.css"><title>{{ title }} · Lockdown</title></head>
+<body>
+<main class="page narrow">
+  <div class="card pad">
+    <h1>{{ title }}</h1>
+    <p>{{ text }}</p>
+    <p><a href="/incidents">Back to incidents</a></p>
+  </div>
+</main>
+</body>
+</html>

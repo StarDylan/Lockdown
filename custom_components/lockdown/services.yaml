@@ -1,0 +1,72 @@
+trigger:
+  fields:
+    service:
+      required: true
+      example: Appliances
+      selector:
+        text:
+    title:
+      required: true
+      example: Freezer above -10 °F
+      selector:
+        text:
+    dedup:
+      example: freezer-temp
+      selector:
+        text:
+    urgency:
+      selector:
+        select:
+          options: ["high", "low"]
+    priority:
+      selector:
+        select:
+          options: ["P1", "P2", "P3", "P4", "P5"]
+    severity:
+      selector:
+        select:
+          options: ["critical", "error", "warning", "info"]
+    details:
+      example: '{"temperature": "2.1 °F"}'
+      selector:
+        object:
+    links:
+      selector:
+        object:
+    source:
+      selector:
+        text:
+acknowledge:
+  fields:
+    service:
+      example: Appliances
+      selector:
+        text:
+    dedup:
+      example: freezer-temp
+      selector:
+        text:
+    incident:
+      example: 1041
+      selector:
+        number:
+          min: 1
+          max: 1000000000
+          mode: box
+resolve:
+  fields:
+    service:
+      example: Appliances
+      selector:
+        text:
+    dedup:
+      example: freezer-temp
+      selector:
+        text:
+    incident:
+      example: 1041
+      selector:
+        number:
+          min: 1
+          max: 1000000000
+          mode: box

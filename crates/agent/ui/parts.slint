@@ -12,9 +12,10 @@ export global Palette {
     out property <color> drill: #f5c400;
     // The main path's button (Ack), as on the hub page (D58).
     out property <color> go: #1f7a45;
-    // Level colors, matching the hub page.
-    // By stored level: 1 P-low blue, 2 P-medium amber, 3 P-high orange, 4 E red (D55).
-    out property <[color]> level: [#8a8a8a, #2f6fae, #a86f00, #c4520c, #c41c1c];
+    // Incident colours, matching the hub page (clients.md), indexed as
+    // the protocol's Colour: 0 green (resolved), 1 blue (low urgency),
+    // 2 orange (high urgency), 3 red (high urgency with P1 or P2).
+    out property <[color]> colour: [#1f7a45, #2f6fae, #c4520c, #d4111e];
 }
 
 export component Btn inherits Rectangle {

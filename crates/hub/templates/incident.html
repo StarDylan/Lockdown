@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/incidents">Incidents</a> › #{{ i.number }}</div>
+<div class="head top">
+  <div class="grow">
+    <div class="badges">
+      <span class="badge {{ i.status }}">{{ i.status_label }}</span>
+      {% if i.drill %}<span class="badge drill">Drill</span>{% endif %}
+      {% if !i.priority.is_empty() %}<span class="prio {{ i.priority_class }}">{{ i.priority }}</span>{% endif %}
+      <span class="urg {{ i.urgency }}">{{ i.urgency_label }} urgency</span>
+    </div>
+    <h1>{{ i.title }}</h1>
+    <div class="muted small">#{{ i.number }} · <a href="/services/{{ i.service_id }}">{{ i.service }}</a> · opened {{ created }} by <span class="src"><i class="{{ i.icon.class }}">{{ i.icon.letters }}</i>{{ i.source }}</span></div>
+  </div>
+  <div class="actions">
+    {% if i.status == "triggered" %}
+    <form method="post" action="/incidents/{{ i.number }}/acknowledge"><button class="btn primary">✓ Acknowledge</button></form>
+    {% else if i.status == "acknowledged" %}
+    <form method="post" action="/incidents/{{ i.number }}/unacknowledge"><button class="btn">Mark as triggered</button></form>
+    {% endif %}
+    {% if i.open %}
+    <form method="post" action="/incidents/{{ i.number }}/resolve"><button class="btn{% if i.status == "acknowledged" %} primary{% endif %}">✓✓ Resolve</button></form>
+    <a class="btn" href="/incidents/{{ i.number }}/reassign">Reassign</a>
+    {% if !escalation.is_empty() %}<a class="btn" href="/incidents/{{ i.number }}/escalate">Escalate</a>{% endif %}
+    {% if i.status == "acknowledged" %}<a class="btn" href="/incidents/{{ i.number }}/snooze">Snooze</a>{% endif %}
+    <details class="more">
+      <summary class="btn">More ▾</summary>
+      <div class="menu">
+        <a href="/incidents/{{ i.number }}/merge">Merge other incidents into this one…</a>
+        {% if i.status == "triggered" %}<a href="/incidents/{{ i.number }}/acknowledge">Acknowledge with a note…</a>{% endif %}
+        {% if i.status == "acknowledged" %}<a href="/incidents/{{ i.number }}/unacknowledge">Mark as triggered with a note…</a>{% endif %}
+        <a href="/incidents/{{ i.number }}/resolve">Resolve with a note…</a>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="stack">
+    <div class="card pad">
+      <h2>Alerts <span class="pill">{{ alerts.len() }}</span></h2>
+      <table class="t">
+        <thead><tr><th>Status</th><th>Summary</th><th>Source</th><th>Dedup key</th><th>Received</th></tr></thead>
+        <tbody>
+          {% for a in alerts %}
+          <tr>
+            <td><span class="badge {{ a.status }}">{{ a.status_label }}</span></td>
+            <td>{{ a.title }}{% if a.events > 1 %}<div class="sub">{{ a.events }} events</div>{% endif %}</td>
+            <td class="nw"><span class="src"><i class="{{ a.icon.class }}">{{ a.icon.letters }}</i>{{ a.source }}</span></td>
+            <td><code>{{ a.dedup }}</code></td>
+            <td class="nw">{{ a.received }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "_timeline.html" %}
+  </div>
+
+  <div class="stack">
+    <div class="card pad">
+      <h3>Details</h3>
+      <dl class="kv">
+        <dt>Service</dt><dd><a href="/services/{{ i.service_id }}">{{ i.service }}</a></dd>
+        <dt>Escalation</dt><dd>{% if escalation.is_empty() %}<span class="muted">None</span>{% else %}{{ escalation }}{% endif %}</dd>
+        <dt>Assigned to</dt><dd>{% if assignees.is_empty() %}<span class="muted">Nobody</span>{% else %}{% for a in assignees %}<span class="who"><span class="avatar sm">{{ a.initials() }}</span>{{ a.name }}</span>{% endfor %}{% endif %}</dd>
+        <dt>Urgency</dt><dd>
+          <form method="post" action="/incidents/{{ i.number }}/urgency" class="inline">
+            <select name="value" onchange="this.form.requestSubmit()" aria-label="Urgency">
+              <option value="high"{% if i.urgency == "high" %} selected{% endif %}>▲ High</option>
+              <option value="low"{% if i.urgency == "low" %} selected{% endif %}>▼ Low</option>
+            </select><noscript><button class="btn sm">Set</button></noscript>
+          </form></dd>
+        <dt>Priority</dt><dd>
+          <form method="post" action="/incidents/{{ i.number }}/priority" class="inline">
+            <select name="value" onchange="this.form.requestSubmit()" aria-label="Priority">
+              <option value="none">None</option>
+              {% for p in ["P1", "P2", "P3", "P4", "P5"] %}<option value="{{ p }}"{% if priority_value == *p %} selected{% endif %}>{{ p }}</option>{% endfor %}
+            </select><noscript><button class="btn sm">Set</button></noscript>
+          </form></dd>
+        <dt>Created</dt><dd>{{ created }}</dd>
+        {% if !acked.is_empty() %}<dt>Acknowledged</dt><dd>{{ acked }}</dd>{% endif %}
+        {% if !resolved.is_empty() %}<dt>Resolved</dt><dd>{{ resolved }}</dd>{% endif %}
+        {% if !snoozed.is_empty() %}<dt>Snoozed until</dt><dd>{{ snoozed }}</dd>{% endif %}
+        {% if let Some(m) = merged_into %}<dt>Merged into</dt><dd><a href="/incidents/{{ m }}">#{{ m }}</a></dd>{% endif %}
+        <dt>Dedup key</dt><dd><code>{{ dedup }}</code></dd>
+        {% if !next_step.is_empty() %}<dt>Next step</dt><dd>{{ next_step }}</dd>{% endif %}
+      </dl>
+    </div>
+    <div class="card pad">
+      <h3>Who's been told</h3>
+      {% if told.is_empty() %}
+      <p class="muted small">Nobody yet. Each notification, and why one was skipped, is in the timeline.</p>
+      {% else %}
+      <table class="t told">
+        {% for t in told %}
+        <tr><td class="nw"><span class="who"><span class="avatar sm">{{ t.initials }}</span>{{ t.name }}</span></td><td class="small">{{ t.what }}</td><td class="nw small">{% if t.acked %}<span class="ok">Acked</span>{% else %}<span class="muted">Not acked</span>{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    </div>
+    {% if !details.is_empty() || !links.is_empty() %}
+    <div class="card pad">
+      <h3>Source data</h3>
+      <dl class="kv small">
+        {% for (k, v) in details %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}
+        {% for (href, text) in links %}<dt>Link</dt><dd><a href="{{ href }}" rel="noopener noreferrer" target="_blank">{{ text }} ↗</a></dd>{% endfor %}
+      </dl>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

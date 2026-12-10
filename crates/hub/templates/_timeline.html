@@ -1,0 +1,14 @@
+<div class="card pad" id="timeline" data-refresh="/incidents/{{ i.number }}?partial=timeline">
+  <h2>Timeline</h2>
+  <form method="post" action="/incidents/{{ i.number }}/note" class="note-form">
+    <input name="text" placeholder="Add a note…" aria-label="Note" maxlength="2000" required>
+    <button class="btn">Add note</button>
+  </form>
+  <ul class="tl">
+    {% for e in log %}
+    <li><time>{{ e.time }}</time><span class="dot {{ e.dot }}"></span>
+      <div class="what">{% if e.is_note %}<b>{{ e.by }}</b> added a note: <span class="quote">{{ e.text }}</span>{% else %}{{ e.text }}{% endif %}
+        {% if !e.detail.is_empty() %}<div class="detail">{{ e.detail }}</div>{% endif %}</div></li>
+    {% endfor %}
+  </ul>
+</div>

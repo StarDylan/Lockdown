@@ -1,6 +1,6 @@
 // The latest status from the agent, shared by every key, and the flash
 // timer. The plugin is otherwise idle: it only reacts to the agent and to
-// key presses (`desktop-agent.md`).
+// key presses (`clients.md`).
 
 import { KeyCache, statusView } from "./model.ts";
 import type { Command, Status } from "./protocol.ts";

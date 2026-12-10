@@ -1,4 +1,4 @@
-//! The local socket for the Stream Deck plugin (D30, D35). The plugin
+//! The local socket for the Stream Deck plugin (D35, D56). The plugin
 //! talks only to this agent, never to the hub: a WebSocket on 127.0.0.1
 //! with a random port and key, written to a file only this user can read.
 
@@ -45,10 +45,7 @@ pub fn key_ok(uri: &str, key: &str) -> bool {
 }
 
 pub fn start(on_cmd: impl Fn(DeckCommand) + Send + Sync + 'static) -> Deck {
-    let (tx, rx) = watch::channel(DeckMessage::Status {
-        online: false,
-        alarms: vec![],
-    });
+    let (tx, rx) = watch::channel(DeckMessage::status(false, &[]));
     let clients = Arc::new(AtomicUsize::new(0));
     let deck = Deck {
         status: tx,
