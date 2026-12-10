@@ -32,7 +32,8 @@ impl Person {
 const COLS: &str = "id, name, oidc_subject, email, is_admin, created_at";
 
 /// Finds the person this OIDC subject signed in as, creating them on the
-/// first sign-in (V23). Name, email and admin follow the provider each time.
+/// first sign-in (V23) with the default notification rules. Name, email
+/// and admin follow the provider each time.
 pub async fn sign_in_person(
     pool: &SqlitePool,
     subject: &str,
@@ -41,6 +42,10 @@ pub async fn sign_in_person(
     is_admin: bool,
     now: Millis,
 ) -> Result<Person> {
+    let known: bool = sqlx::query_scalar("SELECT COUNT(*) > 0 FROM people WHERE oidc_subject = ?")
+        .bind(subject)
+        .fetch_one(pool)
+        .await?;
     sqlx::query(
         "INSERT INTO people (name, oidc_subject, email, is_admin, created_at) VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(oidc_subject) DO UPDATE SET name = excluded.name, email = excluded.email,
@@ -53,12 +58,17 @@ pub async fn sign_in_person(
     .bind(now)
     .execute(pool)
     .await?;
-    Ok(
+    let person: Person =
         sqlx::query_as(&format!("SELECT {COLS} FROM people WHERE oidc_subject = ?"))
             .bind(subject)
             .fetch_one(pool)
-            .await?,
-    )
+            .await?;
+    if !known {
+        for r in super::default_rules() {
+            super::create_rule(pool, person.id, &r, now).await?;
+        }
+    }
+    Ok(person)
 }
 
 pub async fn create_session(

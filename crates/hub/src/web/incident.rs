@@ -27,6 +27,22 @@ struct Page {
     details: Vec<(String, String)>,
     links: Vec<(String, String)>,
     priority_value: String,
+    assignees: Vec<db::Assignee>,
+    /// "Appliances escalation · layer 2 of 3".
+    escalation: String,
+    /// "Layer 3 (Everyone) at 9:52 PM".
+    next_step: String,
+    snoozed: String,
+    merged_into: Option<i64>,
+    told: Vec<Told>,
+}
+
+/// One row of "Who's been told".
+struct Told {
+    name: String,
+    initials: String,
+    what: String,
+    acked: bool,
 }
 
 #[derive(Template)]
@@ -69,6 +85,9 @@ pub async fn page(
         })
         .find(|(d, l)| !d.is_empty() || !l.is_empty())
         .unwrap_or_default();
+    let assignees = db::assignees(db, n).await?;
+    let (escalation, next_step) = escalation(&s, &inc).await?;
+    let told = told(&s, &inc, &assignees).await?;
     let by = |name: &Option<String>| {
         name.as_ref()
             .map(|n| format!(" by {n}"))
@@ -85,11 +104,77 @@ pub async fn page(
         dedup: first.map(|a| a.dedup_key.clone()).unwrap_or_default(),
         priority_value: inc.priority().map(|p| p.label()).unwrap_or_default(),
         alerts: alerts.iter().map(AlertRow::new).collect(),
+        assignees,
+        escalation,
+        next_step,
+        snoozed: inc.snoozed_until.map(date_time).unwrap_or_default(),
+        merged_into: inc.merged_into,
+        told,
         details,
         links,
         log,
         i,
     }))
+}
+
+/// Where escalation is, and what happens next if nobody acknowledges.
+async fn escalation(s: &super::AppState, i: &db::Incident) -> anyhow::Result<(String, String)> {
+    let Some(pid) = i.policy_id else {
+        return Ok((String::new(), String::new()));
+    };
+    let layers = db::layers(&s.engine.db, pid).await?;
+    let name = i.policy_name.clone().unwrap_or_default();
+    let mut at = format!("{name} · layer {} of {}", i.layer + 1, layers.len().max(1));
+    if i.cycle > 0 {
+        at += &format!(", repeat {}", i.cycle);
+    }
+    let next = match (i.next_escalation_at, i.status()) {
+        (Some(t), crate::model::Status::Triggered) => {
+            let layer = (i.layer + 1) as usize % layers.len().max(1);
+            let who = layers.get(layer).map(|l| l.targets()).unwrap_or_default();
+            format!(
+                "Layer {} ({who}) at {}",
+                layer + 1,
+                crate::time::clock_time(t)
+            )
+        }
+        _ => String::new(),
+    };
+    Ok((at, next))
+}
+
+/// Who has been sent what, by person.
+async fn told(
+    s: &super::AppState,
+    i: &db::Incident,
+    assignees: &[db::Assignee],
+) -> anyhow::Result<Vec<Told>> {
+    let deliveries = db::incident_deliveries(&s.engine.db, i.number).await?;
+    let mut out: Vec<Told> = vec![];
+    for d in deliveries.iter().filter(|d| d.result == "sent") {
+        let what = d.label.split(" · ").next().unwrap_or(&d.label).to_string();
+        match out.iter_mut().find(|t| t.name == d.person_name) {
+            Some(t) if !t.what.split(", ").any(|w| w == what) => t.what += &format!(", {what}"),
+            Some(_) => {}
+            None => out.push(Told {
+                initials: assignees
+                    .iter()
+                    .find(|a| a.person_id == d.person_id)
+                    .map(|a| a.initials())
+                    .unwrap_or_else(|| {
+                        d.person_name
+                            .chars()
+                            .take(2)
+                            .collect::<String>()
+                            .to_uppercase()
+                    }),
+                name: d.person_name.clone(),
+                what,
+                acked: i.acknowledged_by == Some(d.person_id),
+            }),
+        }
+    }
+    Ok(out)
 }
 
 #[derive(Deserialize)]

@@ -2,6 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
+mod notify;
+pub use notify::*;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Urgency {
@@ -91,7 +94,7 @@ impl Severity {
             Severity::Info => "info",
         }
     }
-    /// The default severity mapping (model.md). Editable per service in phase 2.
+    /// The default severity mapping (model.md). Each service can edit its own (`SeverityMap`).
     pub fn mapping(self) -> (Urgency, Priority) {
         match self {
             Severity::Critical => (Urgency::High, Priority(2)),

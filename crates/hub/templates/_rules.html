@@ -1,0 +1,18 @@
+<div class="card pad">
+  <div class="card-head"><h2>{{ heading }}</h2><span class="spacer"></span>{% if can_edit %}<a class="btn sm" href="/people/{{ p.id }}/rules/new?urgency={{ urgency }}">+ Add rule</a>{% endif %}</div>
+  {% if rules.is_empty() %}
+  <p class="muted small">No rules, so {{ p.name }} isn't told about {{ urgency }}-urgency incidents.</p>
+  {% else %}
+  <ol class="rules">
+    {% for r in rules %}
+    <li>
+      <span class="when">{{ r.when() }}</span>
+      <span class="grow"><b>{{ r.method_label() }}</b>
+        {% for c in r.conditions() %}<span class="cond">{{ c.phrase() }}</span>{% endfor %}
+        {% if r.repeat_min > 0 %}<span class="muted small">repeat every {{ r.repeat_min }} min until acknowledged</span>{% endif %}</span>
+      {% if can_edit %}<a class="btn sm" href="/people/{{ p.id }}/rules/{{ r.id }}">Edit</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+</div>

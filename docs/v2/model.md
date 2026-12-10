@@ -78,12 +78,12 @@ The same dedup key can trigger again after its alert has resolved. That makes a 
 | Resolve | anyone, a source | → resolved; resolves its alerts |
 | Add note | anyone | a note in the timeline; the newest is shown in the list |
 | Change urgency / priority | anyone | logged |
-| Reassign | anyone | replaces the assignees with a person or a policy (phase 2) |
-| Escalate | anyone | reaches the next layer now (phase 2) |
+| Reassign | anyone | replaces the assignees with a person or a policy; an acknowledged incident goes back to triggered (V26) |
+| Escalate | anyone | reaches the next layer now; an acknowledged incident goes back to triggered (V26). Refused at the last layer |
 | Snooze | anyone, only while acknowledged | back to triggered after 1 h, 4 h, 8 h, 24 h or a custom time (phase 2) |
 | Merge | anyone | moves the other incidents' alerts into the first one and resolves the rest as "merged into #N" (phase 2) |
 
-Every action can carry an optional note. The list page can acknowledge, resolve, snooze, reassign and merge several incidents at once.
+Every action can carry an optional note. The list page can acknowledge, resolve, snooze, reassign, escalate and merge several incidents at once.
 
 ## Drills (V15)
 

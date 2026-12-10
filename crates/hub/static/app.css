@@ -84,7 +84,7 @@ table.t tr.sel td { background: #f3f8fe; }
 table.t tbody tr:hover td { background: #f8fafc; }
 table.t .title a { font-weight: 500; }
 table.t .sub { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
-input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--brand); margin: 0; }
+input[type=checkbox], input[type=radio] { width: 15px; height: 15px; accent-color: var(--brand); margin: 0; }
 
 /* Tabs */
 .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
@@ -124,7 +124,7 @@ dl.kv dd { margin: 0; }
 .tile { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; border-left: 4px solid var(--line); }
 .tile .n { font-size: 26px; font-weight: 600; line-height: 1.1; }
 .tile .l { color: var(--ink-2); font-size: 12.5px; }
-.tile.red { border-left-color: var(--red); } .tile.amber { border-left-color: #d18b00; } .tile.green { border-left-color: #1f9a4f; }
+.tile.blue { border-left-color: var(--blue, #2f6fb5); } .tile.red { border-left-color: var(--red); } .tile.amber { border-left-color: #d18b00; } .tile.green { border-left-color: #1f9a4f; }
 
 /* Rules */
 .rule { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
@@ -154,7 +154,7 @@ details.more .menu { position: absolute; right: 0; top: calc(100% + 4px); backgr
 details.more .menu a { display: block; padding: 7px 14px; color: var(--ink); }
 details.more .menu a:hover { background: var(--line-2); text-decoration: none; }
 label { display: block; font-weight: 500; margin: 14px 0 5px; }
-input:not([type=checkbox]), select, textarea { font: inherit; color: var(--ink); background: #fff; border: 1px solid #c6ccd4; border-radius: 6px; padding: 7px 10px; width: 100%; }
+input:where(:not([type=checkbox], [type=radio])), select, textarea { font: inherit; color: var(--ink); background: #fff; border: 1px solid #c6ccd4; border-radius: 6px; padding: 7px 10px; width: 100%; }
 input:focus, select:focus, textarea:focus { outline: 2px solid #9cc3ea; outline-offset: 0; border-color: var(--link); }
 form.inline select, .inline-filter select { width: auto; padding: 5px 8px; }
 .inline-filter { display: inline-flex; gap: 8px; margin: 0; }
@@ -213,3 +213,51 @@ a.tile:hover { text-decoration: none; box-shadow: 0 2px 8px rgba(20,30,40,.08); 
 .kind.soon { opacity: .7; }
 .side-action { margin: 12px 0 0; }
 .row .spacer { flex: 1; }
+/* Phase 2: people, policies, sheets */
+.who { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; }
+.ok { color: #1f7a43; font-weight: 600; }
+.warn { background: #fff7e0; border: 1px solid #f0d58a; color: #6b4d00; border-radius: 6px; padding: 8px 10px; }
+fieldset.choices { border: 0; padding: 0; margin: 12px 0; }
+fieldset.choices legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.choice { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-weight: 400; }
+input.short { width: 80px; }
+table.told td { padding: 6px 4px; }
+ol.layers { list-style: none; padding: 0; margin: 0 0 10px; }
+ol.layers li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.layer-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { padding: 3px 0; }
+fieldset.layer-edit { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 12px 0; }
+fieldset.layer-edit legend { font-weight: 600; padding: 0 4px; }
+.people-pick { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.sheet.wide { max-width: 760px; }
+.avatar.lg { width: 44px; height: 44px; font-size: 16px; }
+.card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.card-head h2 { margin: 0; }
+ol.rules { list-style: none; padding: 0; margin: 0; }
+ol.rules li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+ol.rules li:first-child { border-top: 0; }
+ol.rules .when { width: 130px; color: var(--ink-2); font-size: 13px; flex: none; }
+ol.rules .grow { flex: 1; }
+.cond { display: inline-block; background: #eef3f8; color: #2b4a6b; border-radius: 10px; padding: 1px 8px; font-size: 12px; margin-left: 6px; }
+.warn-text { color: #8a5a00; }
+.result.sent { color: #1f7a43; } .result.failed { color: var(--red); } .result.skipped, .result.not_connected { color: var(--ink-2); }
+table.conds { width: auto; border-collapse: collapse; }
+table.conds td { padding: 2px 24px 2px 0; white-space: nowrap; border: 0; }
+form h3 { margin-top: 18px; }
+.banner.maint { display: flex; align-items: center; gap: 12px; background: #eef3f8; border: 1px solid #c9d8e8; border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; }
+.banner.maint span { flex: 1; }
+.card.spaced { margin-top: 16px; }
+.menu form button { background: none; border: 0; width: 100%; text-align: left; padding: 7px 12px; font: inherit; cursor: pointer; }
+.menu form button:hover { background: #f3f5f7; }
+table.mapping select { width: auto; }
+.grid2.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.card-head.pad { padding: 16px 18px 8px; margin: 0; }
+.code-tabs { position: relative; }
+.code-tabs > input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.code-tabs > label { display: inline-block; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px 6px 0 0; margin-right: 2px; cursor: pointer; font-size: 13px; color: var(--ink-2); background: #f6f8fa; }
+.code-tabs > input:checked + label { background: #fff; color: var(--ink); border-bottom-color: #fff; font-weight: 600; }
+.code-tabs > input:focus-visible + label { outline: 2px solid var(--blue, #2f6fb5); }
+.code-tabs > pre { display: none; margin-top: -1px; white-space: pre-wrap; word-break: break-word; }
+#lang-curl:checked ~ pre[data-lang=curl], #lang-py:checked ~ pre[data-lang=py], #lang-ha:checked ~ pre[data-lang=ha], #lang-js:checked ~ pre[data-lang=js] { display: block; }
+.result-box { margin-bottom: 16px; border-left: 4px solid #1f9a4f; }
+@media (max-width: 900px) { .grid2.even { grid-template-columns: 1fr; } }

@@ -27,6 +27,14 @@ pub struct Incident {
     /// Where the first alert came from: an integration kind, or `drill`/`manual`.
     pub source_kind: Option<String>,
     pub source_name: Option<String>,
+    pub policy_id: Option<i64>,
+    pub policy_name: Option<String>,
+    /// The layer escalation has reached, from 0.
+    pub layer: i64,
+    pub cycle: i64,
+    pub next_escalation_at: Option<Millis>,
+    pub snoozed_until: Option<Millis>,
+    pub merged_into: Option<i64>,
 }
 
 impl Incident {
@@ -51,9 +59,12 @@ const INCIDENT_SELECT: &str = "SELECT i.number, i.service_id, s.name AS service_
     (SELECT g.kind FROM alerts a JOIN integrations g ON g.id = a.integration_id
        WHERE a.incident = i.number ORDER BY a.id LIMIT 1) AS source_kind,
     (SELECT COALESCE(g.name, a.source) FROM alerts a LEFT JOIN integrations g ON g.id = a.integration_id
-       WHERE a.incident = i.number ORDER BY a.id LIMIT 1) AS source_name
+       WHERE a.incident = i.number ORDER BY a.id LIMIT 1) AS source_name,
+    i.policy_id, e.name AS policy_name, i.layer, i.cycle, i.next_escalation_at, i.snoozed_until,
+    i.merged_into
   FROM incidents i JOIN services s ON s.id = i.service_id
-  LEFT JOIN people p ON p.id = i.acknowledged_by";
+  LEFT JOIN people p ON p.id = i.acknowledged_by
+  LEFT JOIN escalation_policies e ON e.id = i.policy_id";
 
 /// Which incidents a list shows.
 #[derive(Debug, Clone, Default)]
@@ -63,6 +74,8 @@ pub struct IncidentFilter {
     pub urgency: Option<Urgency>,
     pub service: Option<i64>,
     pub since: Option<Millis>,
+    /// Only incidents this person is assigned to.
+    pub assigned_to: Option<i64>,
     pub limit: i64,
     pub offset: i64,
 }
@@ -75,6 +88,8 @@ pub async fn incidents(pool: &SqlitePool, f: &IncidentFilter) -> Result<Vec<Inci
            AND (?2 IS NULL OR i.urgency = ?2)
            AND (?3 IS NULL OR i.service_id = ?3)
            AND (?4 IS NULL OR i.created_at >= ?4 OR i.status != 'resolved')
+           AND (?7 IS NULL OR EXISTS (SELECT 1 FROM incident_assignees x
+                WHERE x.incident = i.number AND x.person_id = ?7))
          ORDER BY i.created_at DESC, i.number DESC LIMIT ?5 OFFSET ?6"
     ))
     .bind(if statuses.is_empty() {
@@ -87,6 +102,7 @@ pub async fn incidents(pool: &SqlitePool, f: &IncidentFilter) -> Result<Vec<Inci
     .bind(f.since)
     .bind(f.limit.max(1))
     .bind(f.offset.max(0))
+    .bind(f.assigned_to)
     .fetch_all(pool)
     .await?)
 }
@@ -106,16 +122,21 @@ pub struct Counts {
     pub triggered: i64,
     pub acknowledged: i64,
     pub resolved_since: i64,
+    /// Open incidents assigned to the person looking.
+    pub mine: i64,
 }
 
-pub async fn counts(pool: &SqlitePool, resolved_since: Millis) -> Result<Counts> {
+pub async fn counts(pool: &SqlitePool, resolved_since: Millis, me: i64) -> Result<Counts> {
     Ok(sqlx::query_as(
         "SELECT COALESCE(SUM(status = 'triggered'), 0) AS triggered,
                 COALESCE(SUM(status = 'acknowledged'), 0) AS acknowledged,
-                COALESCE(SUM(status = 'resolved' AND resolved_at >= ?), 0) AS resolved_since
+                COALESCE(SUM(status = 'resolved' AND resolved_at >= ?), 0) AS resolved_since,
+                COALESCE(SUM(status != 'resolved' AND EXISTS (SELECT 1 FROM incident_assignees x
+                  WHERE x.incident = number AND x.person_id = ?)), 0) AS mine
          FROM incidents",
     )
     .bind(resolved_since)
+    .bind(me)
     .fetch_one(pool)
     .await?)
 }

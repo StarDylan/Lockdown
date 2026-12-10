@@ -1,0 +1,77 @@
+//! Adding and deleting contact methods (notifications.md). Until Home
+//! Assistant and the desktop agents connect (phases 3 and 4), they're typed
+//! in by hand.
+
+use super::auth::Layout;
+use super::people::load;
+use super::{form_values, not_found, render, St, User, WebResult};
+use crate::db::{self, Person};
+use crate::model::MethodKind;
+use askama::Template;
+use axum::body::Bytes;
+use axum::extract::{Path, State};
+use axum::response::{IntoResponse, Redirect, Response};
+
+#[derive(Template)]
+#[template(path = "method_new.html")]
+struct MethodPage {
+    l: Layout,
+    p: Person,
+    kinds: [MethodKind; 4],
+    error: Option<String>,
+}
+
+pub async fn method_form(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
+    let p = load(&s, &u, id, true).await?;
+    Ok(render(&MethodPage {
+        l: u.layout("people", format!("Add a contact method for {}", p.name)),
+        p,
+        kinds: MethodKind::ALL,
+        error: None,
+    }))
+}
+
+pub async fn method_create(
+    State(s): St,
+    u: User,
+    Path(id): Path<i64>,
+    body: Bytes,
+) -> WebResult<Response> {
+    let p = load(&s, &u, id, true).await?;
+    let one = |k: &str| form_values(&body, k).pop().unwrap_or_default();
+    let kind = MethodKind::parse(&one("kind"));
+    let name = one("name").trim().chars().take(80).collect::<String>();
+    let address = one("address").trim().chars().take(200).collect::<String>();
+    let error = match kind {
+        None => Some("Pick a kind."),
+        Some(_) if name.is_empty() => Some("Give it a name, like iPhone or Mac."),
+        Some(k) if k != MethodKind::Desktop && address.is_empty() => {
+            Some("Give the Home Assistant service or script, like notify.mobile_app_dylans_iphone.")
+        }
+        _ => None,
+    };
+    let (Some(kind), None) = (kind, error) else {
+        return Ok(render(&MethodPage {
+            l: u.layout("people", format!("Add a contact method for {}", p.name)),
+            p,
+            kinds: MethodKind::ALL,
+            error: error.map(String::from),
+        }));
+    };
+    db::create_contact_method(&s.engine.db, id, kind, &name, &address, s.engine.now()).await?;
+    Ok(Redirect::to(&format!("/people/{id}")).into_response())
+}
+
+pub async fn method_delete(
+    State(s): St,
+    u: User,
+    Path((id, mid)): Path<(i64, i64)>,
+) -> WebResult<Response> {
+    load(&s, &u, id, true).await?;
+    let m = db::contact_method(&s.engine.db, mid).await?;
+    if m.is_none_or(|m| m.person_id != id) {
+        return Err(not_found("such contact method"));
+    }
+    db::delete_contact_method(&s.engine.db, mid).await?;
+    Ok(Redirect::to(&format!("/people/{id}")).into_response())
+}

@@ -1,7 +1,9 @@
 //! Events from sources: dedup, grouping, urgency and priority (model.md).
 
 use super::close::{close, raise};
+use super::escalate::{auto_resolve_timer, begin, routing};
 use super::event::{result, Event, IngestError, IngestResult, Outcome};
+use super::outside::NoticeEvent;
 use super::{log, Actor, Engine, Tx};
 use crate::db::{self, Integration, Service};
 use crate::model::{Action, Priority, Severity, Urgency};
@@ -44,20 +46,38 @@ impl Engine {
             db::touch_integration(&mut *tx, i.id, now).await?;
         }
         tx.commit().await?;
+        drop(_w);
         self.announce(r.incident);
+        self.kick();
+        if let Some(n) = r.incident {
+            let closed = match r.result {
+                Outcome::Acknowledged => Some(NoticeEvent::Acknowledged),
+                Outcome::Resolved if self.is_resolved(n).await? => Some(NoticeEvent::Resolved),
+                _ => None,
+            };
+            if let Some(e) = closed {
+                self.follow_up(&[(n, e)]).await?;
+            }
+        }
         Ok(r)
+    }
+
+    async fn is_resolved(&self, n: i64) -> anyhow::Result<bool> {
+        Ok(db::incident(&self.db, n)
+            .await?
+            .is_some_and(|i| i.status() == crate::model::Status::Resolved))
     }
 }
 
 /// Urgency and priority from the event, then the severity mapping, then the
 /// service default (model.md).
 fn classify(service: &Service, ev: &Event) -> (Urgency, Option<Priority>) {
-    let mapped = ev.severity.map(Severity::mapping);
+    let mapped = ev.severity.map(|s| service.mapping().get(s));
     let urgency = ev
         .urgency
-        .or(mapped.map(|m| m.0))
+        .or(mapped.map(|m| m.urgency))
         .unwrap_or(service.urgency());
-    let priority = ev.priority.or(mapped.map(|m| m.1));
+    let priority = ev.priority.or(mapped.and_then(|m| m.priority));
     (urgency, priority)
 }
 
@@ -125,12 +145,36 @@ async fn trigger(
             )
             .await?;
         }
+        if let Some(r) = routing(tx, a.incident).await? {
+            auto_resolve_timer(tx, &r, now).await?;
+        }
         return Ok(result(
             Outcome::Updated,
             &dedup,
             Some(a.id),
             Some(a.incident),
         ));
+    }
+
+    if let Some(w) = db::active_window(&mut **tx, service.id, now).await? {
+        sqlx::query(
+            "INSERT INTO suppressed_alerts (service_id, integration_id, window_id, dedup_key, title,
+               source, severity, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(service.id)
+        .bind(integration.map(|i| i.id))
+        .bind(w)
+        .bind(&dedup)
+        .bind(&title)
+        .bind(ev.source.as_deref().unwrap_or(actor.name()))
+        .bind(severity)
+        .bind(now)
+        .execute(&mut **tx)
+        .await?;
+        return Ok(IngestResult {
+            reason: Some("the service is in a maintenance window"),
+            ..result(Outcome::Suppressed, &dedup, None, None)
+        });
     }
 
     let window = service.group_window_min * 60_000;
@@ -162,6 +206,9 @@ async fn trigger(
             )
             .await?;
             raise(tx, n, urgency, priority, now).await?;
+            if let Some(r) = routing(tx, n).await? {
+                auto_resolve_timer(tx, &r, now).await?;
+            }
             (n, Outcome::Grouped)
         }
         None => {
@@ -177,10 +224,13 @@ async fn trigger(
             .execute(&mut **tx)
             .await?
             .last_insert_rowid();
-            let text = format!(
-                "Triggered through the {via} integration on {}",
-                service.name
-            );
+            let text = match integration {
+                Some(_) => format!(
+                    "Triggered through the {via} integration on {}",
+                    service.name
+                ),
+                None => format!("Triggered by {via} on {}", service.name),
+            };
             log(
                 tx,
                 n,
@@ -214,6 +264,9 @@ async fn trigger(
     .execute(&mut **tx)
     .await?
     .last_insert_rowid();
+    if outcome == Outcome::Created {
+        begin(tx, number, now).await?;
+    }
     Ok(IngestResult {
         urgency: Some(urgency),
         priority,

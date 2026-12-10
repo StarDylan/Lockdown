@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/escalation-policies">Escalation Policies</a> › {% if let Some(id) = id %}<a href="/escalation-policies/{{ id }}">{{ f.name }}</a> › Edit{% else %}New{% endif %}</div>
+<form method="post" action="{% if let Some(id) = id %}/escalation-policies/{{ id }}/edit{% else %}/escalation-policies/new{% endif %}" class="card pad sheet wide">
+  <h1>{{ l.title }}</h1>
+  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
+  <label for="name">Name</label>
+  <input id="name" name="name" maxlength="80" value="{{ f.name }}" placeholder="Appliances escalation">
+  <label for="description">Description <span class="muted">(optional)</span></label>
+  <input id="description" name="description" maxlength="500" value="{{ f.description }}">
+  <input type="hidden" name="layers" value="{{ f.layers.len() }}">
+  {% for layer in f.layers %}
+  {% let i = loop.index0 %}
+  <fieldset class="layer-edit">
+    <legend>Layer {{ loop.index }}</legend>
+    <div class="people-pick">
+      <label class="choice"><input type="checkbox" name="everyone_{{ i }}" value="1"{% if layer.everyone %} checked{% endif %}> Everyone</label>
+      {% for p in people %}
+      <label class="choice"><input type="checkbox" name="people_{{ i }}" value="{{ p.id }}"{% if layer.people.contains(p.id) %} checked{% endif %}> {{ p.name }}</label>
+      {% endfor %}
+    </div>
+    <div class="row">
+      <label>Escalate after <input type="number" class="short" name="delay_{{ i }}" min="1" max="1440" value="{{ layer.delay_min }}"> minutes without an acknowledgement</label>
+      <span class="spacer"></span>
+      {% if f.layers.len() > 1 %}<button class="btn sm" name="op" value="remove-{{ i }}">Remove layer</button>{% endif %}
+    </div>
+  </fieldset>
+  {% endfor %}
+  <button class="btn" name="op" value="add">+ Add layer</button>
+  <label for="repeat_count">After the last layer, repeat from layer 1</label>
+  <select id="repeat_count" name="repeat_count">
+    {% for n in 0..10 %}<option value="{{ n }}"{% if f.repeat_count == n %} selected{% endif %}>{% if n == 0 %}Never{% else %}{{ n }} time{% if n > 1 %}s{% endif %}{% endif %}</option>{% endfor %}
+  </select>
+  <div class="row">
+    <button class="btn primary" name="op" value="save">Save policy</button>
+    <a class="btn" href="{% if let Some(id) = id %}/escalation-policies/{{ id }}{% else %}/escalation-policies{% endif %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

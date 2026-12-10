@@ -29,12 +29,13 @@
     <li>Choose <b>Test</b>. A test incident opens here, then use it in a notification policy.</li>
   </ol>
   {% else %}
-  <h2>Send a test alert</h2>
+  <h2>Send an alert</h2>
   <pre class="code">curl {{ base }}/api/v2/alerts \
   -H "Authorization: Bearer {{ shown }}" \
-  -d '{"title": "Test alert from {{ i.name }}", "dedup": "test", "urgency": "low"}'</pre>
+  -d '{"title": "Washer finished but door not opened", "dedup": "washer-door", "urgency": "low"}'</pre>
   <p class="hint">Then resolve it:</p>
-  <pre class="code">curl {{ base }}/api/v2/alerts/{{ shown }} -d '{"action": "resolve", "dedup": "test"}'</pre>
+  <pre class="code">curl {{ base }}/api/v2/alerts/{{ shown }} -d '{"action": "resolve", "dedup": "washer-door"}'</pre>
+  <p class="hint">Every option, with the same call in Python, Home Assistant and JavaScript: <a href="/services/{{ i.service_id }}/trigger">Trigger an alert</a>.</p>
   {% if kind == "events_v2" %}
   <p class="hint">Anything that speaks PagerDuty Events v2 can use <code>{{ base }}/v2/enqueue</code> with this key as its <code>routing_key</code>.</p>
   {% endif %}

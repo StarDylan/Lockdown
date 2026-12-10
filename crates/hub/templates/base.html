@@ -14,7 +14,10 @@
   <a class="logo" href="/incidents"><span class="logo-mark">L</span>Lockdown</a>
   <a class="item{% if l.nav == "incidents" %} on{% endif %}" href="/incidents">Incidents{% if l.triggered > 0 %} <span class="count" data-triggered>{{ l.triggered }}</span>{% endif %}</a>
   <a class="item{% if l.nav == "services" %} on{% endif %}" href="/services">Services</a>
+  <a class="item{% if l.nav == "policies" %} on{% endif %}" href="/escalation-policies">Escalation Policies</a>
+  <a class="item{% if l.nav == "people" %} on{% endif %}" href="/people">People</a>
   <a class="item{% if l.nav == "integrations" %} on{% endif %}" href="/integrations">Integrations</a>
+  <a class="item{% if l.nav == "maintenance" %} on{% endif %}" href="/maintenance">Maintenance</a>
   <span class="spacer"></span>
   <form method="post" action="/sign-out" class="me">
     <span class="avatar" title="{{ l.name }}">{{ l.initials }}</span>

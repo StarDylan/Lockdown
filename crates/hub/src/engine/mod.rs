@@ -5,11 +5,22 @@
 
 mod actions;
 mod close;
+mod deliver;
+mod escalate;
 mod event;
 mod ingest;
+mod jobs;
+mod outside;
+mod routing;
+mod status;
 
 pub use actions::Manual;
 pub use event::{Event, IngestError, IngestResult, Link, Outcome};
+pub use jobs::run_timers;
+#[cfg(test)]
+pub use outside::fake::FakeOutside;
+pub use outside::{Notifier, Presence, Unconnected};
+pub use routing::AssignTo;
 
 use crate::db::Person;
 use crate::model::Status;
@@ -17,7 +28,7 @@ use crate::time::{Clock, Millis};
 use anyhow::Result;
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use std::sync::Arc;
-use tokio::sync::{broadcast, Mutex};
+use tokio::sync::{broadcast, Mutex, Notify};
 
 /// Something about this incident changed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,8 +64,11 @@ pub struct Engine {
     pub clock: Arc<dyn Clock>,
     /// How people reach the hub, for links in API responses.
     pub public_url: String,
+    pub notifier: Arc<dyn Notifier>,
+    pub presence: Arc<dyn Presence>,
     changes: broadcast::Sender<Change>,
     write: Mutex<()>,
+    wake: Notify,
 }
 
 type Tx<'a> = Transaction<'a, Sqlite>;
@@ -65,9 +79,21 @@ impl Engine {
             db,
             clock,
             public_url: public_url.trim_end_matches('/').to_string(),
+            notifier: Arc::new(Unconnected),
+            presence: Arc::new(Unconnected),
             changes: broadcast::channel(256).0,
             write: Mutex::new(()),
+            wake: Notify::new(),
         }
+    }
+
+    /// Uses these senders and presence instead of the unconnected ones.
+    /// The real ones arrive with Home Assistant (phase 3) and the agents (phase 4).
+    #[cfg(test)]
+    pub fn with_outside(mut self, n: Arc<dyn Notifier>, p: Arc<dyn Presence>) -> Self {
+        self.notifier = n;
+        self.presence = p;
+        self
     }
 
     pub fn now(&self) -> Millis {
@@ -110,57 +136,6 @@ async fn log(
     .bind(detail.filter(|d| !d.is_empty()))
     .execute(&mut **tx)
     .await?;
-    Ok(())
-}
-
-/// Moves an incident to a new status, with the bookkeeping each one needs.
-/// Resolving also resolves the incident's alerts that are still triggered.
-async fn set_status(
-    tx: &mut Tx<'_>,
-    number: i64,
-    to: Status,
-    by: &Actor,
-    at: Millis,
-) -> Result<()> {
-    match to {
-        Status::Acknowledged => {
-            sqlx::query(
-                "UPDATE incidents SET status = 'acknowledged', acknowledged_at = ?, acknowledged_by = ?
-                 WHERE number = ?",
-            )
-            .bind(at)
-            .bind(by.person_id())
-            .bind(number)
-            .execute(&mut **tx)
-            .await?;
-        }
-        Status::Triggered => {
-            sqlx::query(
-                "UPDATE incidents SET status = 'triggered', acknowledged_at = NULL, acknowledged_by = NULL
-                 WHERE number = ?",
-            )
-            .bind(number)
-            .execute(&mut **tx)
-            .await?;
-        }
-        Status::Resolved => {
-            sqlx::query(
-                "UPDATE incidents SET status = 'resolved', resolved_at = ? WHERE number = ?",
-            )
-            .bind(at)
-            .bind(number)
-            .execute(&mut **tx)
-            .await?;
-            sqlx::query(
-                "UPDATE alerts SET status = 'resolved', resolved_at = ?
-                 WHERE incident = ? AND status = 'triggered'",
-            )
-            .bind(at)
-            .bind(number)
-            .execute(&mut **tx)
-            .await?;
-        }
-    }
     Ok(())
 }
 

@@ -48,7 +48,24 @@
     document.querySelectorAll("details.more[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
   });
 
-  const init = () => { updateSelection(); connect(); };
+  // The rule form shows only the style picker for the chosen contact method.
+  const ruleStyles = () => {
+    const target = document.querySelector("[data-rule-form] select[name=target]");
+    if (!target) return;
+    const kind = target.selectedOptions[0]?.dataset.kind;
+    document.querySelectorAll("[data-style-for]").forEach((el) => { el.hidden = el.dataset.styleFor !== kind; });
+  };
+  document.addEventListener("change", (e) => { if (e.target.matches("[data-rule-form] select[name=target]")) ruleStyles(); });
+
+  // The trigger page's code tabs keep the chosen language as the examples refresh.
+  const restoreLang = () => {
+    const id = sessionStorage.getItem("lang");
+    const r = id && document.getElementById(id);
+    if (r) r.checked = true;
+  };
+  document.addEventListener("change", (e) => { if (e.target.matches("input[name=lang]")) sessionStorage.setItem("lang", e.target.id); });
+
+  const init = () => { updateSelection(); ruleStyles(); restoreLang(); connect(); };
   document.addEventListener("DOMContentLoaded", init);
-  document.addEventListener("htmx:afterSettle", updateSelection);
+  document.addEventListener("htmx:afterSettle", () => { updateSelection(); ruleStyles(); restoreLang(); });
 })();

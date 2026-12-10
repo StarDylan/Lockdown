@@ -4,13 +4,17 @@
     <span class="count" data-selected>Select incidents to act on them</span>
     <button class="btn sm" name="action" value="acknowledge" data-needs-selection>✓ Acknowledge</button>
     <button class="btn sm" name="action" value="resolve" data-needs-selection>✓✓ Resolve</button>
+    <button class="btn sm" name="action" value="snooze" data-needs-selection>Snooze…</button>
+    <button class="btn sm" name="action" value="reassign" data-needs-selection>Reassign…</button>
+    <button class="btn sm" name="action" value="escalate" data-needs-selection>Escalate…</button>
+    <button class="btn sm" name="action" value="merge" data-needs-selection>Merge…</button>
     <span class="spacer"></span>
     <span class="muted small">{{ rows.len() }} shown · Updated {{ updated }}</span>
   </div>
   {% if rows.is_empty() %}
   <div class="empty">
     <b>No incidents match these filters.</b>
-    <p class="muted">Things look quiet. Send a test alert from a service's Integrations tab to see one arrive.</p>
+    <p class="muted">Things look quiet. Trigger an alert from a service's page to see one arrive.</p>
   </div>
   {% else %}
   <table class="t incidents">
@@ -18,7 +22,7 @@
       <tr>
         <th class="tick"><input type="checkbox" data-select-all aria-label="Select all"></th>
         <th>#</th><th>Status</th><th>Priority</th><th>Urgency</th><th>Title</th>
-        <th>Service</th><th>Created</th><th>Alerts</th><th>Acknowledged by</th><th>Last note</th>
+        <th>Service</th><th>Created</th><th>Alerts</th><th>Assigned to</th><th>Last note</th>
       </tr>
     </thead>
     <tbody>
@@ -34,7 +38,7 @@
         <td class="nw"><a href="/services/{{ r.service_id }}">{{ r.service }}</a></td>
         <td class="nw">{{ r.created }}<div class="sub">{{ r.created_ago }}</div></td>
         <td>{{ r.alerts }}</td>
-        <td class="nw">{% if r.acked_by.is_empty() %}<span class="muted">—</span>{% else %}{{ r.acked_by }}{% endif %}</td>
+        <td class="nw">{% if r.assigned.is_empty() %}<span class="muted">—</span>{% else %}{{ r.assigned }}{% endif %}</td>
         <td class="note">{% if r.last_note.is_empty() %}<span class="muted">—</span>{% else %}{{ r.last_note }}{% endif %}</td>
       </tr>
       {% endfor %}

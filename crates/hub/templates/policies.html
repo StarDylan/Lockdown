@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head">
+  <h1>Escalation Policies</h1>
+  <span class="spacer"></span>
+  {% if l.is_admin %}<a class="btn primary" href="/escalation-policies/new">+ New Escalation Policy</a>{% endif %}
+</div>
+<p class="muted lede">A policy says who is assigned to a service's incidents, layer by layer. If nobody acknowledges within a layer's time, the next layer's people are added.</p>
+<div class="card">
+  {% if rows.is_empty() %}
+  <div class="empty">
+    <b>No escalation policies yet.</b>
+    <p class="muted">Without one, a service's incidents are assigned to nobody and only show on the Incidents page.</p>
+    {% if l.is_admin %}<p><a class="btn primary" href="/escalation-policies/new">Create the first policy</a></p>{% endif %}
+  </div>
+  {% else %}
+  <table class="t">
+    <thead><tr><th>Name</th><th>Layers</th><th>Repeats</th><th>Services</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="title"><a href="/escalation-policies/{{ r.p.id }}">{{ r.p.name }}</a>{% if !r.p.description.is_empty() %}<div class="sub">{{ r.p.description }}</div>{% endif %}</td>
+        <td class="small">{% for l in r.layers %}<div>{{ loop.index }}. {{ l.targets() }} <span class="muted">· {{ l.delay_min }} min</span></div>{% endfor %}</td>
+        <td>{% if r.p.repeat_count == 0 %}<span class="muted">No</span>{% else %}{{ r.p.repeat_count }}×{% endif %}</td>
+        <td class="small">{% for (id, name) in r.services %}<a href="/services/{{ id }}">{{ name }}</a>{% if !loop.last %}, {% endif %}{% else %}<span class="muted">None</span>{% endfor %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

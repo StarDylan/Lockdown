@@ -11,11 +11,16 @@
 <div class="tiles">
   <a class="tile red" href="{{ f.with("status", "triggered") }}"><div class="n">{{ counts.triggered }}</div><div class="l">Triggered</div></a>
   <a class="tile amber" href="{{ f.with("status", "acknowledged") }}"><div class="n">{{ counts.acknowledged }}</div><div class="l">Acknowledged</div></a>
-  <a class="tile" href="{{ f.with("status", "open") }}"><div class="n">{{ counts.triggered + counts.acknowledged }}</div><div class="l">Open</div></a>
+  <a class="tile blue" href="{{ f.with("who", "mine") }}"><div class="n">{{ counts.mine }}</div><div class="l">Open and assigned to me</div></a>
   <a class="tile green" href="{{ f.with("status", "resolved") }}"><div class="n">{{ counts.resolved_since }}</div><div class="l">Resolved in the last 7 days</div></a>
 </div>
 
 <div class="filters">
+  <span class="seg">
+    {% for (v, label) in [("mine", "Assigned to me"), ("all", "All")] %}
+    <a{% if f.who() == *v %} class="on"{% endif %} href="{{ f.with("who", v) }}">{{ label }}</a>
+    {% endfor %}
+  </span>
   <span class="seg">
     {% for (v, label) in [("open", "Open"), ("triggered", "Triggered"), ("acknowledged", "Acknowledged"), ("resolved", "Resolved"), ("any", "Any status")] %}
     <a{% if f.status() == *v %} class="on"{% endif %} href="{{ f.with("status", v) }}">{{ label }}</a>
@@ -27,7 +32,7 @@
     {% endfor %}
   </span>
   <form method="get" action="/incidents" class="inline-filter">
-    <input type="hidden" name="status" value="{{ f.status() }}"><input type="hidden" name="urgency" value="{{ f.urgency() }}">
+    <input type="hidden" name="who" value="{{ f.who() }}"><input type="hidden" name="status" value="{{ f.status() }}"><input type="hidden" name="urgency" value="{{ f.urgency() }}">
     <select name="service" onchange="this.form.requestSubmit()" aria-label="Service">
       <option value="">Any service</option>
       {% for s in services %}<option value="{{ s.id }}"{% if f.service == s.id.to_string() %} selected{% endif %}>{{ s.name }}</option>{% endfor %}

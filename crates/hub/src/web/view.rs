@@ -38,11 +38,12 @@ pub struct IncidentRow {
     pub created: String,
     pub created_ago: String,
     pub alerts: i64,
-    pub acked_by: String,
     pub last_note: String,
     pub icon: SourceIcon,
     pub source: String,
     pub open: bool,
+    /// "Dylan, Sam"; filled in by `many`.
+    pub assigned: String,
 }
 
 impl IncidentRow {
@@ -70,12 +71,35 @@ impl IncidentRow {
             created: date_time(i.created_at),
             created_ago: ago(i.created_at, now),
             alerts: i.alert_count,
-            acked_by: i.acknowledged_by_name.clone().unwrap_or_default(),
             last_note: i.last_note.clone().unwrap_or_default(),
             icon: source_icon(kind),
             source: i.source_name.clone().unwrap_or_default(),
             open: i.is_open(),
+            assigned: String::new(),
         }
+    }
+
+    /// Rows for a list, with who each is assigned to.
+    pub async fn many(
+        pool: &sqlx::SqlitePool,
+        found: &[Incident],
+        now: Millis,
+    ) -> anyhow::Result<Vec<IncidentRow>> {
+        let numbers: Vec<i64> = found.iter().map(|i| i.number).collect();
+        let names = crate::db::assignee_names(pool, &numbers).await?;
+        Ok(found
+            .iter()
+            .map(|i| {
+                let mut r = IncidentRow::new(i, now);
+                let mine: Vec<&str> = names
+                    .iter()
+                    .filter(|(n, _)| *n == i.number)
+                    .map(|(_, name)| name.as_str())
+                    .collect();
+                r.assigned = mine.join(", ");
+                r
+            })
+            .collect())
     }
 }
 

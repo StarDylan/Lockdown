@@ -161,14 +161,3 @@ async fn the_setup_guide_never_shows_the_whole_key() {
         "only admins see New key and Delete"
     );
 }
-
-#[tokio::test]
-async fn anyone_can_send_a_test_alert() {
-    let h = hub().await;
-    let r = h
-        .post(&format!("/services/{}/test", h.service.id), &h.member, "")
-        .await;
-    assert_eq!(r.status, StatusCode::SEE_OTHER);
-    let page = h.get(&r.location, &h.member).await;
-    assert!(page.body.contains("Test alert from Sam") && page.body.contains("Low urgency"));
-}

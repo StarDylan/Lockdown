@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><h1>People</h1></div>
+<p class="muted lede">Everyone who has signed in. Each person sets how they're told: their contact methods and their notification rules for high and low urgency.</p>
+<div class="card">
+  <table class="t">
+    <thead><tr><th>Name</th><th>Contact methods</th><th>Rules</th><th>Escalation policies</th><th></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="title"><a class="who" href="/people/{{ r.p.id }}"><span class="avatar sm">{{ r.p.initials() }}</span>{{ r.p.name }}</a>{% if r.p.is_admin %} <span class="muted small">Admin</span>{% endif %}</td>
+        <td>{{ r.methods }}</td>
+        <td>{{ r.rules }}</td>
+        <td>{{ r.policies }}</td>
+        <td class="small">{% if r.unreachable %}<span class="warn-text">⚠ High urgency reaches nothing</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

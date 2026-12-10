@@ -1,7 +1,7 @@
 //! Services and their integrations. Integration keys are stored hashed (V20).
 
 use super::{hash_token, random_token};
-use crate::model::Urgency;
+use crate::model::{SeverityMap, Urgency};
 use crate::time::Millis;
 use anyhow::Result;
 use serde::Serialize;
@@ -15,11 +15,33 @@ pub struct Service {
     pub default_urgency: String,
     pub group_window_min: i64,
     pub created_at: Millis,
+    pub policy_id: Option<i64>,
+    pub policy_name: Option<String>,
+    pub trigger_delay_min: i64,
+    pub ack_timeout_min: i64,
+    pub auto_resolve_min: i64,
+    pub severity_map: String,
 }
 
 impl Service {
     pub fn urgency(&self) -> Urgency {
         Urgency::parse(&self.default_urgency).unwrap_or(Urgency::High)
+    }
+    pub fn mapping(&self) -> SeverityMap {
+        SeverityMap::from_db(&self.severity_map)
+    }
+    pub fn fields(&self) -> ServiceFields {
+        ServiceFields {
+            name: self.name.clone(),
+            description: self.description.clone(),
+            default_urgency: self.urgency(),
+            group_window_min: self.group_window_min,
+            policy_id: self.policy_id,
+            trigger_delay_min: self.trigger_delay_min,
+            ack_timeout_min: self.ack_timeout_min,
+            auto_resolve_min: self.auto_resolve_min,
+            mapping: self.mapping(),
+        }
     }
 }
 
@@ -30,30 +52,55 @@ pub struct ServiceFields {
     pub description: String,
     pub default_urgency: Urgency,
     pub group_window_min: i64,
+    pub policy_id: Option<i64>,
+    pub trigger_delay_min: i64,
+    pub ack_timeout_min: i64,
+    pub auto_resolve_min: i64,
+    pub mapping: SeverityMap,
 }
 
-const SERVICE_COLS: &str = "id, name, description, default_urgency, group_window_min, created_at";
+impl ServiceFields {
+    /// A service with just a name and the defaults.
+    pub fn named(name: &str) -> ServiceFields {
+        ServiceFields {
+            name: name.into(),
+            description: String::new(),
+            default_urgency: Urgency::High,
+            group_window_min: 0,
+            policy_id: None,
+            trigger_delay_min: 0,
+            ack_timeout_min: 0,
+            auto_resolve_min: 0,
+            mapping: SeverityMap::default(),
+        }
+    }
+}
+
+const SERVICE_COLS: &str = "s.id, s.name, s.description, s.default_urgency, s.group_window_min,
+    s.created_at, s.policy_id, p.name AS policy_name, s.trigger_delay_min, s.ack_timeout_min,
+    s.auto_resolve_min, s.severity_map";
+const SERVICE_FROM: &str = "services s LEFT JOIN escalation_policies p ON p.id = s.policy_id";
 
 pub async fn services(pool: &SqlitePool) -> Result<Vec<Service>> {
     Ok(sqlx::query_as(&format!(
-        "SELECT {SERVICE_COLS} FROM services ORDER BY name"
+        "SELECT {SERVICE_COLS} FROM {SERVICE_FROM} ORDER BY s.name"
     ))
     .fetch_all(pool)
     .await?)
 }
 
 pub async fn service(pool: &SqlitePool, id: i64) -> Result<Option<Service>> {
-    Ok(
-        sqlx::query_as(&format!("SELECT {SERVICE_COLS} FROM services WHERE id = ?"))
-            .bind(id)
-            .fetch_optional(pool)
-            .await?,
-    )
+    Ok(sqlx::query_as(&format!(
+        "SELECT {SERVICE_COLS} FROM {SERVICE_FROM} WHERE s.id = ?"
+    ))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?)
 }
 
 pub async fn service_by_name(pool: &SqlitePool, name: &str) -> Result<Option<Service>> {
     Ok(sqlx::query_as(&format!(
-        "SELECT {SERVICE_COLS} FROM services WHERE name = ?"
+        "SELECT {SERVICE_COLS} FROM {SERVICE_FROM} WHERE s.name = ?"
     ))
     .bind(name.trim())
     .fetch_optional(pool)
@@ -62,13 +109,19 @@ pub async fn service_by_name(pool: &SqlitePool, name: &str) -> Result<Option<Ser
 
 pub async fn create_service(pool: &SqlitePool, f: &ServiceFields, now: Millis) -> Result<i64> {
     Ok(sqlx::query(
-        "INSERT INTO services (name, description, default_urgency, group_window_min, created_at)
-         VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO services (name, description, default_urgency, group_window_min, policy_id,
+           trigger_delay_min, ack_timeout_min, auto_resolve_min, severity_map, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&f.name)
     .bind(&f.description)
     .bind(f.default_urgency.as_str())
     .bind(f.group_window_min)
+    .bind(f.policy_id)
+    .bind(f.trigger_delay_min)
+    .bind(f.ack_timeout_min)
+    .bind(f.auto_resolve_min)
+    .bind(f.mapping.to_db())
     .bind(now)
     .execute(pool)
     .await?
@@ -77,13 +130,20 @@ pub async fn create_service(pool: &SqlitePool, f: &ServiceFields, now: Millis) -
 
 pub async fn update_service(pool: &SqlitePool, id: i64, f: &ServiceFields) -> Result<()> {
     sqlx::query(
-        "UPDATE services SET name = ?, description = ?, default_urgency = ?, group_window_min = ?
+        "UPDATE services SET name = ?, description = ?, default_urgency = ?, group_window_min = ?,
+           policy_id = ?, trigger_delay_min = ?, ack_timeout_min = ?, auto_resolve_min = ?,
+           severity_map = ?
          WHERE id = ?",
     )
     .bind(&f.name)
     .bind(&f.description)
     .bind(f.default_urgency.as_str())
     .bind(f.group_window_min)
+    .bind(f.policy_id)
+    .bind(f.trigger_delay_min)
+    .bind(f.ack_timeout_min)
+    .bind(f.auto_resolve_min)
+    .bind(f.mapping.to_db())
     .bind(id)
     .execute(pool)
     .await?;

@@ -70,7 +70,10 @@ async fn notes_urgency_and_priority_are_logged() {
         .into_iter()
         .map(|l| l.kind)
         .collect();
-    assert_eq!(kinds, ["priority", "urgency", "note", "triggered"]);
+    assert_eq!(
+        kinds,
+        ["priority", "urgency", "note", "assigned", "triggered"]
+    );
     assert!(w.engine.add_note(n, &w.dylan, " ").await.is_err());
 }
 

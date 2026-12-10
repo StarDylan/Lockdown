@@ -55,3 +55,8 @@ Dylan said the mockup "looks good" without answering the four follow-up question
 | V22 | **Timers are rows in SQLite** (`jobs`), so a restart loses none. | v1 rebuilt its timers from state, which was harder to test |
 | V23 | **The first sign-in creates the person.** There's no linking step. | v1's linking page existed only because people were made before they signed in |
 | V24 | **The trigger API answers with plain-language errors** and accepts common alternative field names (`summary`, `message`, `dedup_key`, `ack`). | "Way more friendly" (V1) |
+| V25 | **Each service has a Trigger an alert page** that sends through the same parser and engine as `POST /api/v2/alerts`, optionally as one of the service's integrations, and shows the same call as curl, Python, a Home Assistant `rest_command` and JavaScript. There's no separately labelled test alert. | Dylan asked to trigger from the UI "the same as the API" and to see the options, and said a "test" path isn't needed |
+| V26 | **Reassign and Escalate put an acknowledged incident back to triggered.** | The new assignees are being asked to act, so their rules must run |
+| V27 | **A rule can target "every desktop" or "every phone"** instead of one contact method; new people's default rules do. | The defaults work as soon as a device is added, with no rules to edit |
+| V28 | **Until the HA integration exists, HA contact methods are typed in** (service or script name), and deliveries are recorded as not connected. | Phase 2 can be built and tested before phase 3 |
+| V29 | **Anyone signed in can start, plan and end maintenance;** escalation policies and service settings stay admin-only. | Whoever is working on the freezer is the one who knows to silence it |

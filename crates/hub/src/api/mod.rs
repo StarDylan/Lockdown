@@ -5,6 +5,8 @@
 mod events_v2;
 mod native;
 
+pub use native::{answer, parse};
+
 use crate::db::{self, Integration, Service};
 use crate::engine::{IngestError, IngestResult, Outcome};
 use crate::web::AppState;

@@ -18,16 +18,19 @@ The UI is **light mode only** and its layout follows PagerDuty's (V1). It's serv
 | `/` | Redirects to `/incidents` | 1 |
 | `/incidents` | Summary tiles; filters (assigned to me / all; open, triggered, acknowledged, resolved, any; urgency; service; time); chips for active filters; table with checkboxes and bulk actions; paging (50 a page) | 1 (assigned to me, reassign, snooze and merge in 2) |
 | `/incidents/{n}` | Header with badges and actions; alerts table; timeline with an add-note box; details, "who's been told" and source-data panels | 1 (who's been told in 2) |
-| `/incidents/{n}/{action}` | A small confirm sheet with a note box, for people without JavaScript or for bulk actions; htmx shows it as a modal | 1 |
+| `/incidents/{n}/{action}` | A small sheet with a note box for acknowledge, resolve, un-acknowledge, reassign (a person or a policy), escalate, snooze (1, 4, 8 or 24 hours, or custom) and merge (pick the other open incidents) | 1 (the last four in 2) |
+| `/incidents/act/{action}?n=…` | The same sheet for several incidents, from the list's bulk buttons | 2 |
 | `/services` | Table: name, status (triggered or OK), open incidents, policy, integrations | 1 |
 | `/services/new`, `/services/{id}/settings` | Name, description, default urgency, grouping window (and in phase 2, policy, severity mapping, trigger delay, ack timeout, auto-resolve) | 1 |
-| `/services/{id}` | Header buttons **Send a test alert** (opens a low-urgency incident) and **+ Add integration**. Tabs: **Activity** (recent incidents and suppressed alerts), **Integrations** (each row has a **Setup guide** button, plus copy-paste examples for curl and Grafana), **Settings**, **Incidents**. The sidebar is read-only: a settings summary with an **Edit settings** button, and the severity mapping. No forms in the sidebar | 1 |
+| `/services/{id}` | Header buttons **Trigger an alert**, **Start maintenance ▾** (1, 2, 4 or 24 hours) and **+ Add integration**. A banner shows a current maintenance window. Tabs: **Activity** (recent incidents and suppressed alerts), **Integrations** (each row has a **Setup guide** button, plus copy-paste examples for curl and Grafana), **Settings**, **Incidents**. The sidebar is read-only: a settings summary with an **Edit settings** button, and the severity mapping. No forms in the sidebar | 1 |
 | `/services/{id}/integrations/new` | A card per kind (Grafana, Lockdown API, Events v2, Home Assistant), each with an **Add** button; the key is shown once, with its setup steps | 1 (Home Assistant in 3) |
 | `/integrations/{id}` | Setup guide: service, type, key hint, last alert and the steps, with the key left as a placeholder; admins get **New key** and **Delete** | 1 |
-| `/escalation-policies`, `/escalation-policies/{id}` | Layers editor: targets, delay, repeat; warnings | 2 |
-| `/people`, `/people/{id}` | Rules by urgency, contact methods, "right now" presence, policies they're on; tabs for Presence and Incidents | 2 |
+| `/services/{id}/trigger` | **Trigger an alert**: a form with every trigger API field (through this page or one of the service's integrations; trigger, acknowledge or resolve). Beside it, the same call as curl, Python, a Home Assistant `rest_command` and JavaScript, updated as you type. Sending shows the API's answer and a link to the incident (V25) | 2 |
+| `/escalation-policies`, `/escalation-policies/{id}`, `…/new`, `…/{id}/edit` | List; a policy's layers, the services using it and warnings; the layers editor (targets, delay, add and remove layers, repeat). Admin only for changes | 2 |
+| `/people`, `/people/{id}` | List; a person's rules by urgency, contact methods, "right now" presence, policies they're on; tabs for Incidents and Notifications (their deliveries). A person edits their own rules; admins can edit anyone's | 2 (Presence tab in 3) |
+| `/people/{id}/rules/new`, `/people/{id}/rules/{rule}`, `/people/{id}/methods/new` | Rule form (urgency, delay, a contact method or "every phone"/"every desktop", style, repeat, conditions) and contact-method form | 2 |
 | `/integrations` | Every integration across services, plus the Home Assistant connection | 1 (HA connection in 3) |
-| `/maintenance` | Current and planned windows | 2 |
+| `/maintenance`, `/maintenance/new` | Current and planned windows, each with **End** (or **Delete** if it hasn't started); plan a window for some services with a start and end | 2 |
 | `/sign-in`, `/auth/callback`, `/sign-out` | OIDC (D46) | 1 |
 
 ## Live updates

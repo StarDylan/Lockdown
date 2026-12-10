@@ -2,7 +2,8 @@
 //! raising its incident's urgency and priority (model.md).
 
 use super::event::{ignored, result, IngestError, IngestResult, Outcome};
-use super::{log, set_status, status_of, Actor, Tx};
+use super::status::set_status;
+use super::{log, status_of, Actor, Tx};
 use crate::db::{self, Service};
 use crate::model::{Action, Priority, Status, Urgency};
 use crate::time::Millis;

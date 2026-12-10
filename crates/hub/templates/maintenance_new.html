@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/maintenance">Maintenance</a> › Plan</div>
+<form method="post" action="/maintenance/new" class="card pad sheet">
+  <h1>Plan maintenance</h1>
+  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
+  <label>Services</label>
+  <div class="people-pick">
+    {% for s in services %}<label class="choice"><input type="checkbox" name="service" value="{{ s.id }}"{% if picked.contains(s.id) %} checked{% endif %}> {{ s.name }}</label>{% endfor %}
+  </div>
+  <div class="row">
+    <div><label for="start">From</label><input id="start" type="datetime-local" name="start" value="{{ start }}"></div>
+    <div><label for="end">Until</label><input id="end" type="datetime-local" name="end" value="{{ end }}"></div>
+  </div>
+  <label for="description">Description <span class="muted">(optional)</span></label>
+  <input id="description" name="description" maxlength="200" value="{{ description }}" placeholder="Replacing the freezer's smart plug">
+  <div class="row"><button class="btn primary">Save window</button><a class="btn" href="/maintenance">Cancel</a></div>
+</form>
+{% endblock %}

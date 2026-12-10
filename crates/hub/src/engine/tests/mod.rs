@@ -6,10 +6,15 @@ use crate::model::{Action, Priority, Severity, Urgency};
 use crate::time::{FakeClock, MINUTE};
 
 mod actions;
+mod escalation;
+mod routing;
+mod support;
+mod timers;
 
 pub(crate) struct World {
     pub engine: Arc<Engine>,
     pub clock: Arc<FakeClock>,
+    pub out: Arc<FakeOutside>,
     pub service: Service,
     pub dylan: Actor,
 }
@@ -21,12 +26,13 @@ pub(crate) async fn world() -> World {
 pub(crate) async fn world_with(group_window_min: i64) -> World {
     let pool = db::memory().await.unwrap();
     let clock = Arc::new(FakeClock::new(1_765_000_000_000));
-    let engine = Arc::new(Engine::new(pool.clone(), clock.clone(), "http://hub.test"));
+    let out = Arc::new(FakeOutside::default());
+    let engine = Engine::new(pool.clone(), clock.clone(), "http://hub.test")
+        .with_outside(out.clone(), out.clone());
+    let engine = Arc::new(engine);
     let fields = ServiceFields {
-        name: "Appliances".into(),
-        description: String::new(),
-        default_urgency: Urgency::High,
         group_window_min,
+        ..ServiceFields::named("Appliances")
     };
     let id = db::create_service(&pool, &fields, 0).await.unwrap();
     let service = db::service(&pool, id).await.unwrap().unwrap();
@@ -36,6 +42,7 @@ pub(crate) async fn world_with(group_window_min: i64) -> World {
     World {
         engine,
         clock,
+        out,
         service,
         dylan: Actor::Person(dylan),
     }
@@ -78,9 +85,14 @@ async fn a_trigger_opens_an_incident_with_the_service_default() {
     );
     assert_eq!(i.alert_count, 1);
     let log = db::timeline(&w.engine.db, i.number).await.unwrap();
-    assert_eq!(log[0].kind, "triggered");
+    let last = log.last().unwrap();
+    assert_eq!(last.kind, "triggered");
     assert_eq!(
-        log[0].detail.as_deref(),
+        log[0].text,
+        "Nobody assigned: the service has no escalation policy"
+    );
+    assert_eq!(
+        last.detail.as_deref(),
         Some("The service's default urgency: high.")
     );
 }

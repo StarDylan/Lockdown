@@ -23,17 +23,26 @@ Notes from building it:
 - Links in alerts are kept only if they start with `http://` or `https://`.
 - Until the HA integration exists (phase 3), Home Assistant can send alerts with a `rest_command` that calls the Lockdown API.
 
-## Phase 2: escalation and notifications  ← next
-- Escalation policies (layers, repeat), with assignment and escalation.
-- People pages, contact methods (desktop and HA kinds, though deliveries go nowhere until phases 3 and 4), and notification rules with conditions.
-- The `jobs` table and timer loop: rules, repeats, escalation, trigger delay, ack timeout, snooze and auto-resolve.
-- Reassign, Escalate, Snooze and Merge, single and bulk.
-- Maintenance windows and suppressed alerts; drills; the severity-mapping editor.
-- A delivery trait with fake senders; engine scenarios for every row of `notifications.md`.
+## Phase 2: escalation and notifications  ✓ built
+- [x] Escalation policies (layers, repeat), with assignment and escalation.
+- [x] People pages, contact methods (desktop and HA kinds, though deliveries go nowhere until phases 3 and 4), and notification rules with conditions.
+- [x] The `jobs` table and timer loop: rules, repeats, escalation, trigger delay, ack timeout, snooze and auto-resolve.
+- [x] Reassign, Escalate, Snooze and Merge, single and bulk.
+- [x] Maintenance windows and suppressed alerts; drills; the severity-mapping editor.
+- [x] A delivery trait with fake senders; engine scenarios for every row of `notifications.md`.
+- [x] A **Trigger an alert** page on each service (V25), added at Dylan's request.
 
-**Done when** the engine tests cover the freezer story in the mockup's timeline end to end.
+**Done when** the engine tests cover the freezer story in the mockup's timeline end to end. ✓ `engine/tests/escalation.rs` runs it: the alert, grouping, layer 1, the rules with their conditions, escalation to layer 2, the ack, and the resolve notices.
 
-## Phase 3: Home Assistant
+Notes from building it:
+- Until phase 3, HA contact methods (push, notify, script) are typed in by hand (V28), and every delivery is recorded as **not connected**. Until phases 3 and 4, every presence signal is unknown, so rules with conditions run anyway and the timeline says so.
+- New people's default rules name "every desktop" and "every phone" rather than a contact method, so they work as soon as a method is added (V27).
+- A condition that is false skips that one notification; a repeating rule tries again at its next repeat.
+- Reassign and Escalate put an acknowledged incident back to triggered, because someone new is being asked to act (V26).
+- There's no separate "test alert" path. Dylan tests with the trigger page, and context says it's a test.
+- Anyone signed in can start or end maintenance (V29). Escalation policies and service settings are admin-only.
+
+## Phase 3: Home Assistant  ← next
 - Hub: `/api/v2/ha/ws`, connection tokens, catalog storage, presence watching, the HA sender, push actions.
 - `custom_components/lockdown` (Python), `hacs.json`, config flow, actions, entities and notification-action relay; pytest suite; `.woodpecker/homeassistant.yaml`.
 - Presence tab and conditions running for real.

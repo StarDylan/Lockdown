@@ -88,7 +88,7 @@ impl FromRequestParts<Arc<AppState>> for User {
                 "That request came from another site.".into(),
             ));
         }
-        let triggered = db::counts(&s.engine.db, 0).await?.triggered;
+        let triggered = db::counts(&s.engine.db, 0, person.id).await?.triggered;
         Ok(User { person, triggered })
     }
 }

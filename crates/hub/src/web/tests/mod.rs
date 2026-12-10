@@ -9,6 +9,7 @@ use axum::body::Body;
 use axum::http::Request;
 use tower::ServiceExt;
 
+mod phase2;
 mod setup;
 
 /// A hub with one service, an admin (Dylan) and a member (Sam).
@@ -24,10 +25,8 @@ pub(crate) async fn hub() -> Hub {
     let clock = Arc::new(FakeClock::new(1_765_000_000_000));
     let engine = Arc::new(Engine::new(pool.clone(), clock, "http://hub.test"));
     let fields = db::ServiceFields {
-        name: "Appliances".into(),
         description: "Fridge and freezer".into(),
-        default_urgency: crate::model::Urgency::High,
-        group_window_min: 0,
+        ..db::ServiceFields::named("Appliances")
     };
     let id = db::create_service(&pool, &fields, 0).await.unwrap();
     let service = db::service(&pool, id).await.unwrap().unwrap();
@@ -138,9 +137,7 @@ async fn the_incident_page_shows_alerts_and_timeline() {
     let r = h.get(&format!("/incidents/{n}"), &h.member).await;
     assert_eq!(r.status, StatusCode::OK);
     assert!(r.body.contains("Water leak under the sink"));
-    assert!(r
-        .body
-        .contains("Triggered through the API integration on Appliances"));
+    assert!(r.body.contains("Triggered by API on Appliances"));
     assert!(r.body.contains("✓ Acknowledge"));
     let part = h
         .get(&format!("/incidents/{n}?partial=timeline"), &h.member)

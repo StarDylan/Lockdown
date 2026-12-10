@@ -28,6 +28,9 @@ pub struct Filters {
     pub service: String,
     #[serde(default)]
     pub since: String,
+    /// `mine` for "Assigned to me"; anything else is everyone's.
+    #[serde(default)]
+    pub who: String,
     #[serde(default)]
     pub page: Option<i64>,
     #[serde(default)]
@@ -49,6 +52,13 @@ impl Filters {
             &self.urgency
         }
     }
+    fn who(&self) -> &str {
+        if self.who == "mine" {
+            "mine"
+        } else {
+            "all"
+        }
+    }
     fn since(&self) -> &str {
         if self.since.is_empty() {
             "7d"
@@ -67,6 +77,7 @@ impl Filters {
     /// This page's URL with one filter changed (and back to page 1).
     pub fn with(&self, key: &str, value: &str) -> String {
         let mut pairs = [
+            ("who", self.who()),
             ("status", self.status()),
             ("urgency", self.urgency()),
             ("service", self.service.as_str()),
@@ -96,7 +107,7 @@ impl Filters {
     fn page(&self) -> i64 {
         self.page.unwrap_or(1).max(1)
     }
-    fn to_db(&self, now: i64) -> IncidentFilter {
+    fn to_db(&self, now: i64, me: i64) -> IncidentFilter {
         let statuses = match self.status() {
             "any" => vec![],
             "open" => vec![Status::Triggered, Status::Acknowledged],
@@ -113,6 +124,7 @@ impl Filters {
             urgency: Urgency::parse(self.urgency()),
             service: self.service.parse().ok(),
             since,
+            assigned_to: (self.who() == "mine").then_some(me),
             limit: PAGE + 1,
             offset: (self.page() - 1) * PAGE,
         }
@@ -146,10 +158,10 @@ struct TablePart {
 
 pub async fn list(State(s): St, u: User, Query(f): Query<Filters>) -> WebResult<Response> {
     let now = s.engine.now();
-    let mut found = db::incidents(&s.engine.db, &f.to_db(now)).await?;
+    let mut found = db::incidents(&s.engine.db, &f.to_db(now, u.person.id)).await?;
     let more = found.len() as i64 > PAGE;
     found.truncate(PAGE as usize);
-    let rows: Vec<IncidentRow> = found.iter().map(|i| IncidentRow::new(i, now)).collect();
+    let rows = IncidentRow::many(&s.engine.db, &found, now).await?;
     let (page, updated) = (f.page(), crate::time::clock_time(now));
     if f.partial.is_some() {
         return Ok(render(&TablePart {
@@ -168,7 +180,7 @@ pub async fn list(State(s): St, u: User, Query(f): Query<Filters>) -> WebResult<
         .unwrap_or_default();
     Ok(render(&ListPage {
         l: u.layout("incidents", "Incidents"),
-        counts: db::counts(&s.engine.db, now - 7 * DAY).await?,
+        counts: db::counts(&s.engine.db, now - 7 * DAY, u.person.id).await?,
         since_label: f.since_label(),
         f,
         rows,
@@ -180,7 +192,8 @@ pub async fn list(State(s): St, u: User, Query(f): Query<Filters>) -> WebResult<
     }))
 }
 
-/// Acknowledge or resolve the ticked incidents.
+/// Acknowledge or resolve the ticked incidents, or open the sheet for an
+/// action that needs choices.
 pub async fn bulk(State(s): St, u: User, body: Bytes) -> WebResult<Response> {
     let numbers: Vec<i64> = form_values(&body, "n")
         .iter()
@@ -195,6 +208,16 @@ pub async fn bulk(State(s): St, u: User, body: Bytes) -> WebResult<Response> {
     match action.as_str() {
         "acknowledge" => s.engine.acknowledge(&numbers, &by, "").await?,
         "resolve" => s.engine.resolve(&numbers, &by, "").await?,
+        // These need choices first: show the sheet for the ticked incidents.
+        "reassign" | "snooze" | "merge" | "escalate" => {
+            let mut q = url::form_urlencoded::Serializer::new(String::new());
+            for n in &numbers {
+                q.append_pair("n", &n.to_string());
+            }
+            q.append_pair("back", &back);
+            let to = format!("/incidents/act/{action}?{}", q.finish());
+            return Ok(Redirect::to(&to).into_response());
+        }
         other => return Err(bad_request(format!("Unknown action {other:?}."))),
     };
     Ok(Redirect::to(&back).into_response())

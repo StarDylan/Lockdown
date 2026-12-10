@@ -1,9 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="crumbs"><a href="/services">Services</a> › New service</div>
-<form method="post" action="/services/new" class="card pad sheet">
+<form method="post" action="/services/new" class="card pad sheet wide">
   <h1>New service</h1>
-  {% let name = "" %}{% let description = "" %}{% let urgency = "high" %}{% let window = 0 %}
   {% include "_service_form.html" %}
   <div class="row"><button class="btn primary">Create service</button><a class="btn" href="/services">Cancel</a></div>
 </form>

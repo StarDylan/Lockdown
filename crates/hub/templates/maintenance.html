@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head">
+  <h1>Maintenance</h1>
+  <span class="spacer"></span>
+  <a class="btn primary" href="/maintenance/new">+ Plan maintenance</a>
+</div>
+<p class="muted lede">While a window covers a service, alerts already open keep updating and resolving, but new alerts are recorded as suppressed and open no incidents.</p>
+<div class="card">
+  <div class="card-head pad"><h2>Current and planned</h2></div>
+  {% if open.is_empty() %}<div class="empty"><b>No maintenance right now.</b><p class="muted">Start one from a service's page, or plan one here.</p></div>{% else %}
+  {% let rows = open %}{% include "_windows.html" %}
+  {% endif %}
+</div>
+{% if !past.is_empty() %}
+<div class="card spaced">
+  <div class="card-head pad"><h2>Recently ended</h2></div>
+  {% let rows = past %}{% include "_windows.html" %}
+</div>
+{% endif %}
+{% endblock %}

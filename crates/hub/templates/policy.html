@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/escalation-policies">Escalation Policies</a> › {{ r.p.name }}</div>
+<div class="head">
+  <h1>{{ r.p.name }}</h1>
+  <span class="spacer"></span>
+  {% if l.is_admin %}
+  <a class="btn primary" href="/escalation-policies/{{ r.p.id }}/edit">Edit policy</a>
+  <form method="post" action="/escalation-policies/{{ r.p.id }}/delete" class="inline" hx-confirm="Delete {{ r.p.name }}? Services that use it will assign nobody."><button class="btn danger">Delete</button></form>
+  {% endif %}
+</div>
+{% if !r.p.description.is_empty() %}<p class="muted lede">{{ r.p.description }}</p>{% endif %}
+{% for w in warnings %}<p class="warn">⚠ {{ w }}</p>{% endfor %}
+<div class="grid2">
+  <div class="card pad">
+    <h2>Layers</h2>
+    <ol class="layers">
+      {% for l in r.layers %}
+      <li>
+        <div class="layer-head"><b>Layer {{ loop.index }}</b><span class="muted small">{% if loop.last %}{% if r.p.repeat_count > 0 %}then back to layer 1 after {{ l.delay_min }} minutes{% else %}the last layer{% endif %}{% else %}escalates after {{ l.delay_min }} minutes{% endif %}</span></div>
+        <div>{% if l.everyone %}<span class="who"><span class="avatar sm">ALL</span>Everyone</span>{% else %}{% for (id, name) in l.people %}<a class="who" href="/people/{{ id }}"><span class="avatar sm">{{ name.chars().take(2).collect::<String>().to_uppercase() }}</span>{{ name }}</a>{% else %}<span class="muted">Nobody</span>{% endfor %}{% endif %}</div>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="muted small">{% if r.p.repeat_count == 0 %}After the last layer it stops: the incident stays triggered and assigned.{% else %}After the last layer it starts again from layer 1, {{ r.p.repeat_count }} more time{% if r.p.repeat_count > 1 %}s{% endif %}.{% endif %} Acknowledging stops it at any point.</p>
+  </div>
+  <div class="stack">
+    <div class="card pad">
+      <h3>Services</h3>
+      {% if r.services.is_empty() %}<p class="muted small">No service uses this policy yet. Pick it in a service's settings.</p>{% else %}
+      <ul class="plain">{% for (id, name) in r.services %}<li><a href="/services/{{ id }}">{{ name }}</a></li>{% endfor %}</ul>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

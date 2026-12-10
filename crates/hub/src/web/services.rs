@@ -3,14 +3,12 @@
 
 use super::auth::Layout;
 use super::view::{IncidentRow, IntegrationRow};
-use super::{bad_request, not_found, render, St, User, WebResult};
-use crate::db::{self, Service, ServiceFields};
-use crate::model::Urgency;
+use super::{not_found, render, St, User, WebResult};
+use crate::db::{self, Service};
+use crate::model::Mapped;
 use askama::Template;
 use axum::extract::{Path, State};
-use axum::response::{IntoResponse, Redirect, Response};
-use axum::Form;
-use serde::Deserialize;
+use axum::response::Response;
 
 pub struct ServiceRow {
     pub s: Service,
@@ -66,6 +64,17 @@ pub struct ServicePage {
     pub integrations: Vec<IntegrationRow>,
     pub base: String,
     pub error: Option<String>,
+    pub policies: Vec<db::Policy>,
+    pub mapping: Vec<(&'static str, Mapped)>,
+    /// "until 3:15 PM", if a maintenance window covers it now.
+    pub maintenance: Option<(i64, String)>,
+    pub suppressed: Vec<SuppressedRow>,
+}
+
+pub struct SuppressedRow {
+    pub title: String,
+    pub source: String,
+    pub at: String,
 }
 
 pub async fn service_page(
@@ -91,8 +100,26 @@ pub async fn service_page(
         .iter()
         .map(|i| IntegrationRow::new(i, &s.name))
         .collect();
+    let maintenance = db::service_windows(db, id, now)
+        .await?
+        .into_iter()
+        .find(|w| w.is_active(now))
+        .map(|w| (w.id, format!("until {}", crate::time::date_time(w.end_at))));
+    let suppressed = db::suppressed_alerts(db, id, 25)
+        .await?
+        .into_iter()
+        .map(|x| SuppressedRow {
+            title: x.title,
+            source: x.integration_name.unwrap_or(x.source),
+            at: crate::time::date_time(x.at),
+        })
+        .collect();
     Ok(ServicePage {
         l: u.layout("services", s.name.clone()),
+        policies: db::policies(db).await?,
+        mapping: s.mapping().rows(),
+        maintenance,
+        suppressed,
         s,
         tab,
         triggered,
@@ -115,143 +142,4 @@ pub async fn integrations(State(s): St, u: User, Path(id): Path<i64>) -> WebResu
 
 pub async fn settings(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
     Ok(render(&service_page(&s, &u, id, "settings", None).await?))
-}
-
-#[derive(Deserialize)]
-pub struct ServiceForm {
-    name: String,
-    #[serde(default)]
-    description: String,
-    default_urgency: String,
-    #[serde(default)]
-    group_window_min: String,
-}
-
-impl ServiceForm {
-    fn fields(&self) -> Result<ServiceFields, String> {
-        let name = self.name.trim();
-        if name.is_empty() || name.chars().count() > 80 {
-            return Err("The name must be 1 to 80 characters.".into());
-        }
-        let window = match self.group_window_min.trim() {
-            "" => 0,
-            w => w
-                .parse::<i64>()
-                .ok()
-                .filter(|w| (0..=1440).contains(w))
-                .ok_or("The grouping window is 0 to 1440 minutes.")?,
-        };
-        Ok(ServiceFields {
-            name: name.into(),
-            description: self.description.trim().chars().take(500).collect(),
-            default_urgency: Urgency::parse(&self.default_urgency).unwrap_or(Urgency::High),
-            group_window_min: window,
-        })
-    }
-}
-
-#[derive(Template)]
-#[template(path = "service_new.html")]
-struct NewPage {
-    l: Layout,
-    error: Option<String>,
-}
-
-pub async fn new_form(u: User) -> WebResult<Response> {
-    u.require_admin()?;
-    Ok(render(&NewPage {
-        l: u.layout("services", "New service"),
-        error: None,
-    }))
-}
-
-pub async fn create(State(s): St, u: User, Form(f): Form<ServiceForm>) -> WebResult<Response> {
-    u.require_admin()?;
-    let fields = match f.fields() {
-        Ok(x) => x,
-        Err(e) => {
-            return Ok(render(&NewPage {
-                l: u.layout("services", "New service"),
-                error: Some(e),
-            }))
-        }
-    };
-    let db = &s.engine.db;
-    if db::service_by_name(db, &fields.name).await?.is_some() {
-        let error = Some(format!("There's already a service called {}.", fields.name));
-        return Ok(render(&NewPage {
-            l: u.layout("services", "New service"),
-            error,
-        }));
-    }
-    let now = s.engine.now();
-    let id = db::create_service(db, &fields, now).await?;
-    db::audit(
-        db,
-        now,
-        Some(u.person.id),
-        "service",
-        &id.to_string(),
-        &serde_json::json!({ "created": fields.name }),
-    )
-    .await?;
-    Ok(Redirect::to(&format!("/services/{id}/integrations")).into_response())
-}
-
-pub async fn save(
-    State(s): St,
-    u: User,
-    Path(id): Path<i64>,
-    Form(f): Form<ServiceForm>,
-) -> WebResult<Response> {
-    u.require_admin()?;
-    let db = &s.engine.db;
-    let fields = match f.fields() {
-        Ok(x) => x,
-        Err(e) => {
-            return Ok(render(
-                &service_page(&s, &u, id, "settings", Some(e)).await?,
-            ))
-        }
-    };
-    if db::service_by_name(db, &fields.name)
-        .await?
-        .is_some_and(|x| x.id != id)
-    {
-        let e = format!("There's already a service called {}.", fields.name);
-        return Ok(render(
-            &service_page(&s, &u, id, "settings", Some(e)).await?,
-        ));
-    }
-    db::service(db, id)
-        .await?
-        .ok_or_else(|| bad_request("There's no such service."))?;
-    db::update_service(db, id, &fields).await?;
-    let change = serde_json::json!({ "name": fields.name, "default_urgency": fields.default_urgency, "group_window_min": fields.group_window_min });
-    db::audit(
-        db,
-        s.engine.now(),
-        Some(u.person.id),
-        "service",
-        &id.to_string(),
-        &change,
-    )
-    .await?;
-    Ok(Redirect::to(&format!("/services/{id}/settings")).into_response())
-}
-
-/// Send a test alert: opens a low-urgency incident on the service, so
-/// everyone can see what one looks like.
-pub async fn test_alert(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
-    let svc = db::service(&s.engine.db, id)
-        .await?
-        .ok_or_else(|| not_found("such service"))?;
-    let m = crate::engine::Manual {
-        title: format!("Test alert from {}", u.person.name),
-        urgency: Urgency::Low,
-        priority: None,
-        drill: false,
-    };
-    let n = s.engine.open_manual(&svc, &u.actor(), m).await?;
-    Ok(Redirect::to(&format!("/incidents/{n}")).into_response())
 }

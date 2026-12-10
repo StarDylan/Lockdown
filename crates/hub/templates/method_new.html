@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/people">People</a> › <a href="/people/{{ p.id }}">{{ p.name }}</a> › Add a contact method</div>
+<form method="post" action="/people/{{ p.id }}/methods/new" class="card pad sheet">
+  <h1>Add a contact method</h1>
+  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
+  <p class="muted">Once Home Assistant is connected (phase 3), phones, notify services and scripts are picked from what it finds, and desktops appear when an agent is paired (phase 4). Until then, type them in.</p>
+  <label>Kind</label>
+  <div class="people-pick">
+    {% for k in kinds %}<label class="choice"><input type="radio" name="kind" value="{{ k.as_str() }}"{% if loop.first %} checked{% endif %}> {{ k.label() }}</label>{% endfor %}
+  </div>
+  <label for="name">Name</label>
+  <input id="name" name="name" maxlength="80" placeholder="iPhone">
+  <label for="address">Home Assistant service or script <span class="muted">(not needed for a desktop)</span></label>
+  <input id="address" name="address" maxlength="200" placeholder="notify.mobile_app_dylans_iphone">
+  <div class="row"><button class="btn primary">Add contact method</button><a class="btn" href="/people/{{ p.id }}">Cancel</a></div>
+</form>
+{% endblock %}

@@ -33,7 +33,7 @@ A **contact method** belongs to one person.
 | **Notify** | Any other HA `notify.*` service (a TV, Alexa, a Matrix room…) | message only |
 | **Script** | A Home Assistant `script.*` | run with the fields `incident`, `number`, `title`, `urgency`, `priority`, `service`, `url`, `drill` and `event` (`triggered`, `acknowledged` or `resolved`), so one script can flash the lights red and later put them back |
 
-Contact methods from HA are picked from a list the integration reports, never typed (`homeassistant.md`). **Send a test** on each one sends a clearly marked test.
+Contact methods from HA are picked from a list the integration reports, never typed (`homeassistant.md`). Until that integration exists (phase 3) they're typed in by hand, with the HA service or script name (V28).
 
 ## Notification rules
 
@@ -42,9 +42,9 @@ Each person has two lists of rules: **high urgency** and **low urgency**. A rule
 | Field | Values |
 |---|---|
 | **When** | Immediately, or *N* minutes after they were assigned (0 to 1440) |
-| **Contact method** and style | e.g. Mac · takeover, iPhone · critical push, Script: Flash kitchen lights red |
+| **Contact method** and style | e.g. Mac · takeover, iPhone · critical push, Script: Flash kitchen lights red; or **every** desktop or phone the person has (V27) |
 | **Repeat** | Never, or every *N* minutes until acknowledged (minimum 1) |
-| **Only if** | Any of: home / away, awake / asleep, at a computer / not at a computer, in a meeting / not in a meeting. Each is checked when the rule is due. A rule whose condition is false is skipped and logged, and isn't retried |
+| **Only if** | Any of: home / away, awake / asleep, at a computer / not at a computer, in a meeting / not in a meeting. Each is checked when the rule is due. A rule whose condition is false is skipped and logged, and isn't retried; a repeating rule checks again at its next repeat |
 
 New people get these defaults:
 

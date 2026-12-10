@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/people">People</a> › {{ p.name }}</div>
+<div class="head">
+  <span class="avatar lg">{{ p.initials() }}</span>
+  <div><h1>{{ p.name }}</h1><div class="muted small">{% if p.is_admin %}Admin{% endif %}{% if let Some(e) = p.email %}{% if p.is_admin %} · {% endif %}{{ e }}{% endif %}</div></div>
+</div>
+{% for w in warnings %}<p class="warn">⚠ {{ w }}</p>{% endfor %}
+<div class="tabs">
+  <a{% if tab == "rules" %} class="on"{% endif %} href="/people/{{ p.id }}">Contact methods &amp; rules</a>
+  <a{% if tab == "incidents" %} class="on"{% endif %} href="/people/{{ p.id }}?tab=incidents">Incidents <span class="pill">{{ incidents.len() }}</span></a>
+  <a{% if tab == "notifications" %} class="on"{% endif %} href="/people/{{ p.id }}?tab=notifications">Notifications</a>
+</div>
+
+{% if tab == "rules" %}
+<div class="grid2">
+  <div class="stack">
+    {% let heading = "High-urgency notification rules" %}{% let urgency = "high" %}{% let rules = high %}
+    {% include "_rules.html" %}
+    {% let heading = "Low-urgency notification rules" %}{% let urgency = "low" %}{% let rules = low %}
+    {% include "_rules.html" %}
+    <div class="card">
+      <div class="card-head pad"><h2>Contact methods</h2><span class="spacer"></span>{% if can_edit %}<a class="btn sm" href="/people/{{ p.id }}/methods/new">+ Add contact method</a>{% endif %}</div>
+      {% if methods.is_empty() %}
+      <div class="empty"><b>No contact methods yet.</b><p class="muted">Add a phone, a desktop or a Home Assistant script so rules have somewhere to send.</p></div>
+      {% else %}
+      <table class="t">
+        <thead><tr><th>Name</th><th>Kind</th><th>Comes from</th><th>Styles</th><th>Last used</th>{% if can_edit %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+          {% for r in methods %}
+          <tr>
+            <td class="title">{{ r.m.name }}</td>
+            <td>{{ r.kind_label }}</td>
+            <td>{% if r.m.address.is_empty() %}<span class="muted">—</span>{% else %}<code>{{ r.m.address }}</code>{% endif %}</td>
+            <td class="small">{{ r.styles }}</td>
+            <td class="nw small">{{ r.last_used }}</td>
+            {% if can_edit %}<td><form method="post" action="/people/{{ p.id }}/methods/{{ r.m.id }}/delete" class="inline" hx-confirm="Delete {{ r.m.name }}? Rules that name it are deleted too."><button class="btn sm danger">Delete</button></form></td>{% endif %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+  </div>
+  <div class="stack">
+    <div class="card pad">
+      <h3>Right now</h3>
+      <dl class="kv small">{% for (signal, state) in presence %}<dt>{{ signal }}</dt><dd class="muted">{{ state }}</dd>{% endfor %}</dl>
+      <p class="muted small">Presence comes from Home Assistant (phase 3) and the desktop agents (phase 4). Until then, rules that depend on it run anyway and the timeline says so.</p>
+    </div>
+    <div class="card pad">
+      <h3>On escalation policies</h3>
+      {% if policies.is_empty() %}<p class="muted small">None yet.</p>{% else %}
+      <ul class="plain">{% for (id, name, layer) in policies %}<li><a href="/escalation-policies/{{ id }}">{{ name }}</a> <span class="muted small">layer {{ layer }}</span></li>{% endfor %}</ul>{% endif %}
+    </div>
+  </div>
+</div>
+{% else if tab == "incidents" %}
+<div class="card">
+  {% if incidents.is_empty() %}<div class="empty"><b>Nothing open is assigned to {{ p.name }}.</b></div>{% else %}
+  <table class="t">
+    <thead><tr><th>#</th><th>Status</th><th>Urgency</th><th>Title</th><th>Service</th><th>Created</th></tr></thead>
+    <tbody>{% for r in incidents %}
+      <tr><td class="muted">#{{ r.number }}</td><td><span class="badge {{ r.status }}">{{ r.status_label }}</span></td><td><span class="urg {{ r.urgency }}">{{ r.urgency_label }}</span></td>
+        <td class="title"><a href="/incidents/{{ r.number }}">{{ r.title }}</a></td><td>{{ r.service }}</td><td class="nw">{{ r.created }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% endif %}
+</div>
+{% else %}
+<div class="card">
+  {% if sent.is_empty() %}<div class="empty"><b>No notifications yet.</b></div>{% else %}
+  <table class="t">
+    <thead><tr><th>When</th><th>Incident</th><th>Sent to</th><th>Result</th><th></th></tr></thead>
+    <tbody>{% for d in sent %}
+      <tr><td class="nw">{{ d.at }}</td><td><a href="/incidents/{{ d.incident }}">#{{ d.incident }}</a></td><td>{{ d.label }}</td>
+        <td class="nw"><span class="result {{ d.result.replace(" ", "_") }}">{{ d.result }}</span></td><td class="small muted">{{ d.reason }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

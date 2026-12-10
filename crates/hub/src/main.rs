@@ -73,6 +73,7 @@ async fn serve(cfg: Config) -> Result<()> {
         Arc::new(time::SystemClock),
         &cfg.public_url,
     ));
+    tokio::spawn(engine::run_timers(engine.clone()));
     let oidc = match cfg.oidc {
         Some(c) => Some(web::Oidc::new(c, &cfg.public_url)?),
         None => {

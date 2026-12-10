@@ -49,6 +49,8 @@ pub enum Outcome {
     Acknowledged,
     Resolved,
     Ignored,
+    /// Recorded during a maintenance window; no incident (V21).
+    Suppressed,
 }
 
 #[derive(Debug, Clone, Serialize)]

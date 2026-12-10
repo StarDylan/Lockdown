@@ -8,12 +8,20 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePo
 use std::path::Path;
 use std::str::FromStr;
 
+mod assign;
 mod incidents;
+mod maintenance;
+mod notify;
 mod people;
+mod policies;
 mod services;
 
+pub use assign::*;
 pub use incidents::*;
+pub use maintenance::*;
+pub use notify::*;
 pub use people::*;
+pub use policies::*;
 pub use services::*;
 
 pub async fn open(path: &Path) -> Result<SqlitePool> {

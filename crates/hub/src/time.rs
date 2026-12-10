@@ -62,6 +62,17 @@ pub fn date_time(ms: Millis) -> String {
     local(ms).format("%b %-d, %-I:%M %p").to_string()
 }
 
+/// A `datetime-local` input's value, in the hub's zone.
+pub fn input_value(ms: Millis) -> String {
+    local(ms).format("%Y-%m-%dT%H:%M").to_string()
+}
+
+/// Reads a `datetime-local` input's value, in the hub's zone.
+pub fn parse_input(s: &str) -> Option<Millis> {
+    let t = chrono::NaiveDateTime::parse_from_str(s.trim(), "%Y-%m-%dT%H:%M").ok()?;
+    Some(Local.from_local_datetime(&t).earliest()?.timestamp_millis())
+}
+
 /// "just now", "14 min ago", "2 h ago", "3 d ago".
 pub fn ago(ms: Millis, now: Millis) -> String {
     let d = (now - ms).max(0);
@@ -86,6 +97,13 @@ mod tests {
         assert_eq!(ago(0, 14 * MINUTE + 59 * SECOND), "14 min ago");
         assert_eq!(ago(0, 2 * HOUR), "2 h ago");
         assert_eq!(ago(0, 3 * DAY), "3 d ago");
+    }
+
+    #[test]
+    fn inputs_round_trip_to_the_minute() {
+        let now = 1_765_000_000_000 - 1_765_000_000_000 % MINUTE;
+        assert_eq!(parse_input(&input_value(now)), Some(now));
+        assert_eq!(parse_input("soon"), None);
     }
 
     #[test]

@@ -1,7 +1,10 @@
 //! What people do to incidents: acknowledge, un-acknowledge, resolve, add
 //! notes, change urgency and priority, and open one by hand (model.md).
 
-use super::{log, note, set_status, status_of, Actor, Engine, Tx};
+use super::escalate::begin;
+use super::outside::NoticeEvent;
+use super::status::set_status;
+use super::{log, note, status_of, Actor, Engine, Tx};
 use crate::db::{self, Service};
 use crate::model::{Priority, Status, Urgency};
 use crate::time::Millis;
@@ -84,16 +87,27 @@ impl Engine {
                 Some(s) if allowed(s) => {}
                 _ => continue,
             }
-            set_status(&mut tx, n, to, by, now).await?;
             let text = format!("{verb} by {}", by.name());
             log(&mut tx, n, now, kind, by.person_id(), &text, None).await?;
+            set_status(&mut tx, n, to, by, now).await?;
             if !with_note.trim().is_empty() {
                 note(&mut tx, n, now, by, with_note.trim()).await?;
             }
             changed.push(n);
         }
         tx.commit().await?;
+        drop(_w);
         self.announce(changed.iter().copied());
+        self.kick();
+        let event = match to {
+            Status::Acknowledged => Some(NoticeEvent::Acknowledged),
+            Status::Resolved => Some(NoticeEvent::Resolved),
+            Status::Triggered => None,
+        };
+        if let Some(e) = event {
+            let closed: Vec<_> = changed.iter().map(|&n| (n, e)).collect();
+            self.follow_up(&closed).await?;
+        }
         Ok(changed.len())
     }
 
@@ -181,8 +195,11 @@ impl Engine {
         let what = if m.drill { "Drill started" } else { "Opened" };
         let text = format!("{what} by {} on {}", by.name(), service.name);
         log(&mut tx, n, now, "triggered", by.person_id(), &text, None).await?;
+        begin(&mut tx, n, now).await?;
         tx.commit().await?;
+        drop(_w);
         self.announce([n]);
+        self.kick();
         Ok(n)
     }
 }
