@@ -19,15 +19,12 @@ steps:
   - name: lint
     image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
     commands:
-      - uvx ruff@0.16.9 format --check
-      - uvx ruff@0.16.9 check
+      - uv run --locked --project tests/lockdown_ha --only-group lint ruff format --check
+      - uv run --locked --project tests/lockdown_ha --only-group lint ruff check
       - python -c "import json; [json.load(open(f)) for f in ('hacs.json', 'custom_components/lockdown/manifest.json', 'custom_components/lockdown/strings.json', 'custom_components/lockdown/translations/en.json')]"
       - cmp custom_components/lockdown/strings.json custom_components/lockdown/translations/en.json
 
   - name: test
     image: ghcr.io/astral-sh/uv:python3.13-bookworm
-    environment:
-      UV_SYSTEM_PYTHON: "1"
     commands:
-      - uv pip install -r tests/lockdown_ha/requirements.txt
-      - cd tests/lockdown_ha && python -m pytest -q -p no:sugar
+      - cd tests/lockdown_ha && uv run --locked pytest -q -p no:sugar

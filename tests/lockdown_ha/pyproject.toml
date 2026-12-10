@@ -1,0 +1,17 @@
+# The Lockdown Home Assistant integration's tests and lint
+# (custom_components/lockdown). Not a package: uv only keeps the environment.
+# Lint and format settings are in the root ruff.toml; pytest's in pytest.ini.
+[project]
+name = "lockdown-ha-tests"
+version = "0"
+# Home Assistant 2026.2 needs 3.13.2 or later.
+requires-python = ">=3.13.2,<3.14"
+dependencies = []
+
+[dependency-groups]
+test = ["pytest-homeassistant-custom-component==0.13.316"]
+lint = ["ruff==0.16.9"]
+
+[tool.uv]
+package = false
+default-groups = ["test", "lint"]
