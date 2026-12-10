@@ -19,7 +19,7 @@ pub use event::{Event, IngestError, IngestResult, Link, Outcome};
 pub use jobs::run_timers;
 #[cfg(test)]
 pub use outside::fake::FakeOutside;
-pub use outside::{Notifier, Presence, Unconnected};
+pub use outside::{Notice, NoticeEvent, Notifier, Presence, Sent, Unconnected};
 pub use routing::AssignTo;
 
 use crate::db::Person;
@@ -87,9 +87,8 @@ impl Engine {
         }
     }
 
-    /// Uses these senders and presence instead of the unconnected ones.
-    /// The real ones arrive with Home Assistant (phase 3) and the agents (phase 4).
-    #[cfg(test)]
+    /// Uses these senders and presence instead of the unconnected ones:
+    /// Home Assistant in the hub, fakes in tests.
     pub fn with_outside(mut self, n: Arc<dyn Notifier>, p: Arc<dyn Presence>) -> Self {
         self.notifier = n;
         self.presence = p;

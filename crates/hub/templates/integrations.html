@@ -2,6 +2,20 @@
 {% block content %}
 <div class="head"><h1>Integrations</h1></div>
 <p class="muted lede">Every way alerts come in, across all services. Add one from its service's Integrations tab.</p>
+<div class="card pad ha-card" id="home-assistant">
+  <div class="card-head">
+    <span class="src"><i class="ha">HA</i></span><h2>Home Assistant</h2>
+    <span class="conn {{ ha.state }}">{{ ha.headline }}</span>
+    <span class="spacer"></span>
+    {% if l.is_admin %}
+    <form method="post" action="/integrations/home-assistant/connect" class="inline"><button class="btn{% if ha.state == "none" %} primary{% endif %}">{% if ha.state == "none" %}Connect Home Assistant{% else %}New connection token{% endif %}</button></form>
+    {% if ha.state != "none" %}<form method="post" action="/integrations/home-assistant/disconnect" class="inline" hx-confirm="Disconnect Home Assistant? Pushes, scripts and presence stop until it's connected again."><button class="btn danger">Disconnect</button></form>{% endif %}
+    {% endif %}
+  </div>
+  <p class="muted small">One connection for the whole hub. Through it, people pick their phones, notify services and scripts as contact methods, presence comes from HA's entities, automations call <code>lockdown.trigger</code>, and HA gets Lockdown entities for dashboards and lights.</p>
+  {% if !ha.facts.is_empty() %}<dl class="kv small">{% for (k, v) in ha.facts %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>{% endif %}
+  {% if let Some(t) = ha.token_until %}<p class="small muted">A connection token is waiting to be used, until {{ t }}.</p>{% endif %}
+</div>
 <div class="card">
   {% if rows.is_empty() %}
   <div class="empty"><b>No integrations yet.</b><p class="muted">Open a <a href="/services">service</a> and add one from its Integrations tab.</p></div>

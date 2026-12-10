@@ -32,10 +32,8 @@ pub struct Notice {
     pub style: String,
 }
 
-/// What became of one delivery. Until the real senders arrive (phases 3
-/// and 4), only the test sender delivers or fails.
+/// What became of one delivery.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(test), allow(dead_code))]
 pub enum Sent {
     /// Delivered; the text says where, e.g. "Shown on Dylan's MacBook Pro".
     Delivered(String),

@@ -261,3 +261,11 @@ table.mapping select { width: auto; }
 #lang-curl:checked ~ pre[data-lang=curl], #lang-py:checked ~ pre[data-lang=py], #lang-ha:checked ~ pre[data-lang=ha], #lang-js:checked ~ pre[data-lang=js] { display: block; }
 .result-box { margin-bottom: 16px; border-left: 4px solid #1f9a4f; }
 @media (max-width: 900px) { .grid2.even { grid-template-columns: 1fr; } }
+.conn { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: var(--line-2); }
+.conn.connected { color: var(--green); background: var(--green-bg); border-color: var(--green-line); }
+.conn.offline { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-line); }
+.ha-card { margin-bottom: 18px; }
+.t.presence input { min-width: 0; }
+details.typed { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+details.typed summary { cursor: pointer; color: var(--link); }
+.keybox + h2 { margin-top: 20px; }

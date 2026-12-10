@@ -1,0 +1,2 @@
+# The Lockdown Home Assistant integration's tests (custom_components/lockdown).
+pytest-homeassistant-custom-component==0.13.316

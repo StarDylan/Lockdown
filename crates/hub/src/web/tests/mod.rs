@@ -10,6 +10,7 @@ use axum::http::Request;
 use tower::ServiceExt;
 
 mod phase2;
+mod phase3;
 mod setup;
 
 /// A hub with one service, an admin (Dylan) and a member (Sam).
@@ -23,7 +24,10 @@ pub(crate) struct Hub {
 pub(crate) async fn hub() -> Hub {
     let pool = db::memory().await.unwrap();
     let clock = Arc::new(FakeClock::new(1_765_000_000_000));
-    let engine = Arc::new(Engine::new(pool.clone(), clock, "http://hub.test"));
+    let ha = Arc::new(crate::ha::HaHub::new(pool.clone()));
+    let engine = Arc::new(
+        Engine::new(pool.clone(), clock, "http://hub.test").with_outside(ha.clone(), ha.clone()),
+    );
     let fields = db::ServiceFields {
         description: "Fridge and freezer".into(),
         ..db::ServiceFields::named("Appliances")
@@ -39,6 +43,7 @@ pub(crate) async fn hub() -> Hub {
     }
     let state = Arc::new(AppState {
         engine,
+        ha,
         oidc: None,
         logins: Default::default(),
     });

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="/integrations">Integrations</a> › Connect Home Assistant</div>
+<div class="card pad sheet wide">
+  <h1>Connect Home Assistant</h1>
+  <p class="callout">This connection token works <b>once</b>, until <b>{{ until }}</b>. Home Assistant swaps it for its own long-lived token, which Lockdown keeps only a fingerprint of.{% if relink %} Using it replaces the current connection.{% endif %}</p>
+  <label for="token">Connection token</label>
+  <div class="keybox"><input id="token" value="{{ token }}" readonly data-select><button class="btn" type="button" data-copy="#token">Copy</button></div>
+  <h2>In Home Assistant</h2>
+  <ol class="steps">
+    <li>Install <b>Lockdown</b> with HACS: <b>HACS › ⋮ › Custom repositories</b>, add <code>https://github.com/StarDylan/Lockdown</code> as an <b>Integration</b>, download <b>Lockdown</b> (until v2 reaches <code>main</code>, pick the <code>lockdown-v2</code> branch as the version), then restart Home Assistant.</li>
+    <li>Go to <b>Settings › Devices &amp; services › Add integration</b> and pick <b>Lockdown</b>.</li>
+    <li>For the hub's address, use <code>{{ base }}</code>, or the hub's address on the Docker network, like <code>http://lockdown-hub:8080</code>.</li>
+    <li>Paste the connection token above.</li>
+  </ol>
+  <p>Once it's connected, the <a href="/integrations#home-assistant">Integrations page</a> says <b>Connected</b> and lists what Home Assistant found. Then add phones and scripts as contact methods, and set up presence, on each person's page.</p>
+  <p><a class="btn" href="/integrations">Done</a></p>
+</div>
+{% endblock %}

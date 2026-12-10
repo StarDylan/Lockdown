@@ -6,7 +6,7 @@ use super::auth::Layout;
 use super::view::IncidentRow;
 use super::{not_found, render, St, User, WebError, WebResult};
 use crate::db::{self, ContactMethod, IncidentFilter, Person, Rule};
-use crate::model::{Signal, Status, Urgency};
+use crate::model::{Status, Urgency};
 use crate::time::{ago, date_time};
 use askama::Template;
 use axum::extract::{Path, Query, State};
@@ -89,7 +89,7 @@ struct PersonPage {
     low: Vec<Rule>,
     methods: Vec<MethodRow>,
     policies: Vec<(i64, String, i64)>,
-    presence: Vec<(&'static str, &'static str)>,
+    presence: super::presence::Presence,
     sent: Vec<SentRow>,
     incidents: Vec<IncidentRow>,
     warnings: Vec<String>,
@@ -112,6 +112,7 @@ pub async fn page(
     let tab = match q.tab.as_deref() {
         Some("incidents") => "incidents",
         Some("notifications") => "notifications",
+        Some("presence") => "presence",
         _ => "rules",
     };
     let methods = db::contact_methods(db, id)
@@ -170,12 +171,7 @@ pub async fn page(
         low: db::rules(db, id, Some(Urgency::Low)).await?,
         methods,
         policies: db::person_policies(db, id).await?,
-        // Presence comes from Home Assistant in phase 3 and the desktop
-        // agents in phase 4; until then every signal is unknown.
-        presence: Signal::ALL
-            .iter()
-            .map(|s| (s.phrase(true), "Not set up yet"))
-            .collect(),
+        presence: super::presence::presence(&s, id).await?,
         sent,
         incidents: IncidentRow::many(db, &found, now).await?,
         warnings,

@@ -9,6 +9,7 @@
 <div class="tabs">
   <a{% if tab == "rules" %} class="on"{% endif %} href="/people/{{ p.id }}">Contact methods &amp; rules</a>
   <a{% if tab == "incidents" %} class="on"{% endif %} href="/people/{{ p.id }}?tab=incidents">Incidents <span class="pill">{{ incidents.len() }}</span></a>
+  <a{% if tab == "presence" %} class="on"{% endif %} href="/people/{{ p.id }}?tab=presence">Presence</a>
   <a{% if tab == "notifications" %} class="on"{% endif %} href="/people/{{ p.id }}?tab=notifications">Notifications</a>
 </div>
 
@@ -45,8 +46,8 @@
   <div class="stack">
     <div class="card pad">
       <h3>Right now</h3>
-      <dl class="kv small">{% for (signal, state) in presence %}<dt>{{ signal }}</dt><dd class="muted">{{ state }}</dd>{% endfor %}</dl>
-      <p class="muted small">Presence comes from Home Assistant (phase 3) and the desktop agents (phase 4). Until then, rules that depend on it run anyway and the timeline says so.</p>
+      <dl class="kv small">{% for r in presence.now %}<dt>{{ r.label }}</dt><dd class="{{ r.class }}">{{ r.value }}</dd>{% endfor %}</dl>
+      <p class="muted small">Rules that depend on something unknown run anyway, and the timeline says so. <a href="/people/{{ p.id }}?tab=presence">Set up presence</a></p>
     </div>
     <div class="card pad">
       <h3>On escalation policies</h3>
@@ -55,6 +56,8 @@
     </div>
   </div>
 </div>
+{% else if tab == "presence" %}
+{% include "_presence.html" %}
 {% else if tab == "incidents" %}
 <div class="card">
   {% if incidents.is_empty() %}<div class="empty"><b>Nothing open is assigned to {{ p.name }}.</b></div>{% else %}

@@ -1,0 +1,15 @@
+{
+  "domain": "lockdown",
+  "name": "Lockdown",
+  "codeowners": ["@StarDylan"],
+  "config_flow": true,
+  "dependencies": [],
+  "after_dependencies": ["mobile_app", "notify", "script"],
+  "documentation": "https://github.com/StarDylan/Lockdown/blob/lockdown-v2/docs/v2/homeassistant.md",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/StarDylan/Lockdown/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.3.0"
+}

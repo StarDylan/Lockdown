@@ -9,5 +9,10 @@
   <h3>Grafana</h3>
   <p class="small">In Grafana, go to <b>Alerting › Contact points</b> and add a <b>PagerDuty</b> contact point. Set <b>Integration Key</b> to the key of a Grafana integration, and under <b>Optional settings</b> set the <b>API URL</b> to <code>{{ base }}/v2/enqueue</code> (or the hub's address on the Docker network). Grafana resolves the incident by itself when the alert clears.</p>
   <h3>Home Assistant</h3>
-  <p class="small muted">The Lockdown Home Assistant integration (with its <code>lockdown.trigger</code> action) arrives in phase 3. Until then, use a <code>rest_command</code> with the curl above.</p>
+  <p class="small">With the Lockdown integration <a href="/integrations#home-assistant">connected</a>, an automation calls an action. No key is needed.</p>
+  <pre class="code">action: lockdown.trigger
+data:
+  service: {{ s.name }}
+  title: Washer finished but door not opened
+  dedup: washer-door</pre>
 </div>

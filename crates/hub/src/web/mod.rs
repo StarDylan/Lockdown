@@ -2,6 +2,8 @@
 //! `/healthz` and `/metrics`.
 
 mod auth;
+mod examples;
+mod ha;
 mod incident;
 mod incidents;
 mod integrations;
@@ -11,6 +13,7 @@ mod oidc;
 mod people;
 mod people_edit;
 mod policies;
+mod presence;
 mod service_settings;
 mod services;
 mod sheet;
@@ -33,6 +36,7 @@ use std::sync::Arc;
 
 pub struct AppState {
     pub engine: Arc<Engine>,
+    pub ha: Arc<crate::ha::HaHub>,
     pub oidc: Option<Oidc>,
     pub logins: Pending,
 }
@@ -88,6 +92,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/escalation-policies/{id}/delete", post(policies::delete))
         .route("/people", get(people::list))
         .route("/people/{id}", get(people::page))
+        .route("/people/{id}/presence", post(presence::save))
         .route(
             "/people/{id}/methods/new",
             get(methods::method_form).post(methods::method_create),
@@ -121,6 +126,11 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/maintenance/{id}/end", post(maintenance::end))
         .route("/services/{id}/maintenance", post(maintenance::start_now))
         .route("/integrations", get(integrations::list))
+        .route("/integrations/home-assistant/connect", post(ha::connect))
+        .route(
+            "/integrations/home-assistant/disconnect",
+            post(ha::disconnect),
+        )
         .route("/integrations/{id}", get(integrations::guide))
         .route("/integrations/{id}/rotate", post(integrations::rotate))
         .route("/integrations/{id}/delete", post(integrations::delete))
@@ -131,6 +141,7 @@ pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .merge(pages)
         .merge(crate::api::router())
+        .merge(crate::ha::router())
         .route("/healthz", get(healthz))
         .route("/metrics", get(metrics))
         .route(

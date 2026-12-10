@@ -4,6 +4,7 @@
 mod api;
 mod db;
 mod engine;
+mod ha;
 mod metrics;
 mod model;
 mod time;
@@ -68,12 +69,13 @@ async fn serve(cfg: Config) -> Result<()> {
     std::fs::create_dir_all(&cfg.data_dir)
         .with_context(|| format!("creating {}", cfg.data_dir.display()))?;
     let pool = db::open(&cfg.data_dir.join("lockdown.db")).await?;
-    let engine = Arc::new(Engine::new(
-        pool,
-        Arc::new(time::SystemClock),
-        &cfg.public_url,
-    ));
+    let ha = Arc::new(ha::HaHub::new(pool.clone()));
+    let engine = Arc::new(
+        Engine::new(pool, Arc::new(time::SystemClock), &cfg.public_url)
+            .with_outside(ha.clone(), ha.clone()),
+    );
     tokio::spawn(engine::run_timers(engine.clone()));
+    tokio::spawn(ha::follow(engine.clone(), ha.clone()));
     let oidc = match cfg.oidc {
         Some(c) => Some(web::Oidc::new(c, &cfg.public_url)?),
         None => {
@@ -85,6 +87,7 @@ async fn serve(cfg: Config) -> Result<()> {
     };
     let state = Arc::new(web::AppState {
         engine,
+        ha,
         oidc,
         logins: Default::default(),
     });

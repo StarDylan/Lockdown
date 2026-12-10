@@ -1,0 +1,8 @@
+# Lint and format settings for the Home Assistant integration and its tests.
+line-length = 120
+target-version = "py313"
+include = ["custom_components/**/*.py", "tests/lockdown_ha/**/*.py"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE"]
+ignore = ["B017"]

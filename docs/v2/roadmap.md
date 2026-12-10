@@ -42,14 +42,21 @@ Notes from building it:
 - There's no separate "test alert" path. Dylan tests with the trigger page, and context says it's a test.
 - Anyone signed in can start or end maintenance (V29). Escalation policies and service settings are admin-only.
 
-## Phase 3: Home Assistant  ← next
-- Hub: `/api/v2/ha/ws`, connection tokens, catalog storage, presence watching, the HA sender, push actions.
-- `custom_components/lockdown` (Python), `hacs.json`, config flow, actions, entities and notification-action relay; pytest suite; `.woodpecker/homeassistant.yaml`.
-- Presence tab and conditions running for real.
+## Phase 3: Home Assistant  ✓ built
+- [x] Hub: `/api/v2/ha/ws`, connection tokens, catalog storage, presence watching, the HA sender, push actions.
+- [x] `custom_components/lockdown` (Python), `hacs.json`, config flow, actions, entities and notification-action relay; pytest suite; `.woodpecker/homeassistant.yaml`.
+- [x] Presence tab and conditions running for real.
 
-**Done when** an HA automation calling `lockdown.trigger` sends a critical push to Dylan's iPhone, whose Acknowledge button acknowledges the incident.
+**Done when** an HA automation calling `lockdown.trigger` sends a critical push to Dylan's iPhone, whose Acknowledge button acknowledges the incident. ✓ Checked three ways. The hub's test (`ha/tests/mod.rs`) runs it against a fake HA, and the integration's tests run its side against a fake hub. Then the real integration, under HA's test harness, ran against a real local hub: it was set up through the config flow with a token from the hub page, `lockdown.trigger` sent a critical push and ran the lights script, pressing Acknowledge acknowledged as Dylan and cleared the push, `lockdown.resolve` closed it, and presence read a `person` entity. Still to try for real: HACS on Dylan's Home Assistant and a real iPhone.
 
-## Phase 4: desktop agent and Stream Deck
+Notes from building it:
+- The Acknowledge action is `LOCKDOWN_ACK_<incident>_<contact method>`, so the hub knows exactly whose phone it was (V30).
+- Notify services (a TV, a speaker) aren't told about acknowledgements or resolves (V31); phones are cleared and scripts run again.
+- The integration's tests are in `tests/lockdown_ha/` (not under a folder named `homeassistant`, which would shadow HA's own package), linted with ruff (V32). CI runs them on pushes to `lockdown-v2` as well as `main`.
+- HACS downloads the default branch, so until v2 reaches `main`, pick the `lockdown-v2` branch when downloading.
+- The trigger page's Home Assistant example is now a `lockdown.trigger` action rather than a `rest_command`.
+
+## Phase 4: desktop agent and Stream Deck  ← next
 - Protocol v2 (`clients.md`): `Urgency` and `Priority` replace `Level`.
 - The hub's agent WebSocket and pairing.
 - The agent adapted: styles per delivery, close, resolve, and the tray list of incidents.

@@ -1,11 +1,11 @@
-//! Adding and deleting contact methods (notifications.md). Until Home
-//! Assistant and the desktop agents connect (phases 3 and 4), they're typed
-//! in by hand.
+//! Adding and deleting contact methods (notifications.md). Phones, notify
+//! services and scripts are picked from what Home Assistant reported; they
+//! can still be typed in, and so are desktops until the agents pair (phase 4).
 
 use super::auth::Layout;
 use super::people::load;
 use super::{form_values, not_found, render, St, User, WebResult};
-use crate::db::{self, Person};
+use crate::db::{self, Catalog, Person};
 use crate::model::MethodKind;
 use askama::Template;
 use axum::body::Bytes;
@@ -18,6 +18,7 @@ struct MethodPage {
     l: Layout,
     p: Person,
     kinds: [MethodKind; 4],
+    catalog: Catalog,
     error: Option<String>,
 }
 
@@ -27,6 +28,7 @@ pub async fn method_form(State(s): St, u: User, Path(id): Path<i64>) -> WebResul
         l: u.layout("people", format!("Add a contact method for {}", p.name)),
         p,
         kinds: MethodKind::ALL,
+        catalog: db::ha_link(&s.engine.db).await?.catalog,
         error: None,
     }))
 }
@@ -39,9 +41,18 @@ pub async fn method_create(
 ) -> WebResult<Response> {
     let p = load(&s, &u, id, true).await?;
     let one = |k: &str| form_values(&body, k).pop().unwrap_or_default();
-    let kind = MethodKind::parse(&one("kind"));
-    let name = one("name").trim().chars().take(80).collect::<String>();
-    let address = one("address").trim().chars().take(200).collect::<String>();
+    let catalog = db::ha_link(&s.engine.db).await?.catalog;
+    // Picked from Home Assistant's list ("push|notify.mobile_app_x"), or typed.
+    let pick = one("pick");
+    let (kind, mut name, address) = match pick.split_once('|') {
+        Some((k, a)) => (MethodKind::parse(k), one("pick_name"), a.to_string()),
+        None => (MethodKind::parse(&one("kind")), one("name"), one("address")),
+    };
+    if name.trim().is_empty() && !pick.is_empty() {
+        name = catalog.name_of(&address).unwrap_or(&address).to_string();
+    }
+    let name = name.trim().chars().take(80).collect::<String>();
+    let address = address.trim().chars().take(200).collect::<String>();
     let error = match kind {
         None => Some("Pick a kind."),
         Some(_) if name.is_empty() => Some("Give it a name, like iPhone or Mac."),
@@ -55,6 +66,7 @@ pub async fn method_create(
             l: u.layout("people", format!("Add a contact method for {}", p.name)),
             p,
             kinds: MethodKind::ALL,
+            catalog,
             error: error.map(String::from),
         }));
     };

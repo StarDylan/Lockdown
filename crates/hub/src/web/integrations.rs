@@ -16,6 +16,7 @@ use serde::Deserialize;
 #[template(path = "integrations.html")]
 struct ListPage {
     l: Layout,
+    ha: super::ha::HaCard,
     rows: Vec<IntegrationRow>,
 }
 
@@ -36,6 +37,7 @@ pub async fn list(State(s): St, u: User) -> WebResult<Response> {
         .collect();
     Ok(render(&ListPage {
         l: u.layout("integrations", "Integrations"),
+        ha: super::ha::card(&s).await?,
         rows,
     }))
 }

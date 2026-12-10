@@ -3,6 +3,7 @@
 //! in curl, Python, Home Assistant and JavaScript as the form is filled in.
 
 use super::auth::Layout;
+use super::examples::{examples, Examples};
 use super::{form_values, not_found, render, St, User, WebResult};
 use crate::db::{self, Integration, Service};
 use crate::engine::IngestError;
@@ -90,65 +91,6 @@ impl Fields {
     }
 }
 
-/// The same call, four ways.
-pub struct Examples {
-    pub curl: String,
-    pub python: String,
-    pub home_assistant: String,
-    pub javascript: String,
-}
-
-/// Python's spelling of a JSON value.
-fn python(v: &Value, indent: usize) -> String {
-    let pad = " ".repeat(indent + 4);
-    let end = " ".repeat(indent);
-    match v {
-        Value::Null => "None".into(),
-        Value::Bool(b) => if *b { "True" } else { "False" }.into(),
-        Value::Array(a) if a.is_empty() => "[]".into(),
-        Value::Array(a) => {
-            let items: Vec<String> = a
-                .iter()
-                .map(|x| format!("{pad}{},", python(x, indent + 4)))
-                .collect();
-            format!("[\n{}\n{end}]", items.join("\n"))
-        }
-        Value::Object(o) if o.is_empty() => "{}".into(),
-        Value::Object(o) => {
-            let items: Vec<String> = o
-                .iter()
-                .map(|(k, x)| format!("{pad}{}: {},", json!(k), python(x, indent + 4)))
-                .collect();
-            format!("{{\n{}\n{end}}}", items.join("\n"))
-        }
-        other => other.to_string(),
-    }
-}
-
-pub fn examples(base: &str, body: &Value) -> Examples {
-    let url = format!("{base}/api/v2/alerts");
-    let compact = body.to_string();
-    let pretty = serde_json::to_string_pretty(body).unwrap_or_default();
-    let indented = pretty.replace('\n', "\n  ");
-    Examples {
-        curl: format!(
-            "curl {url} \\\n  -H \"Authorization: Bearer $LOCKDOWN_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{}'",
-            compact.replace('\'', "'\\''")
-        ),
-        python: format!(
-            "import os\nimport requests\n\nr = requests.post(\n    \"{url}\",\n    headers={{\"Authorization\": f\"Bearer {{os.environ['LOCKDOWN_KEY']}}\"}},\n    json={},\n    timeout=10,\n)\nprint(r.json())",
-            python(body, 4)
-        ),
-        home_assistant: format!(
-            "# configuration.yaml\nrest_command:\n  lockdown_alert:\n    url: \"{url}\"\n    method: post\n    headers:\n      Authorization: !secret lockdown_auth  # \"Bearer <key>\" in secrets.yaml\n    content_type: \"application/json\"\n    payload: '{}'\n\n# Then, in an automation:\naction: rest_command.lockdown_alert",
-            compact.replace('\'', "''")
-        ),
-        javascript: format!(
-            "const r = await fetch(\"{url}\", {{\n  method: \"POST\",\n  headers: {{\n    Authorization: `Bearer ${{process.env.LOCKDOWN_KEY}}`,\n    \"Content-Type\": \"application/json\",\n  }},\n  body: JSON.stringify({indented}),\n}});\nconsole.log(await r.json());"
-        ),
-    }
-}
-
 #[derive(Template)]
 #[template(path = "trigger.html")]
 struct Page {
@@ -183,7 +125,7 @@ pub async fn form(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Respo
         action: "trigger".into(),
         ..Fields::default()
     };
-    let ex = examples(&s.engine.public_url, &f.body());
+    let ex = examples(&s.engine.public_url, &svc.name, &f.body());
     Ok(render(&Page {
         l: u.layout("services", format!("Trigger an alert on {}", svc.name)),
         s: svc,
@@ -197,10 +139,16 @@ pub async fn form(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Respo
 }
 
 /// The examples for what's in the form now (htmx, as the form changes).
-pub async fn preview(State(s): St, _u: User, body: Bytes) -> WebResult<Response> {
+pub async fn preview(
+    State(s): St,
+    _u: User,
+    Path(id): Path<i64>,
+    body: Bytes,
+) -> WebResult<Response> {
+    let (svc, _) = load(&s, id).await?;
     let f = Fields::read(&body);
     Ok(render(&Part {
-        ex: examples(&s.engine.public_url, &f.body()),
+        ex: examples(&s.engine.public_url, &svc.name, &f.body()),
     }))
 }
 
@@ -208,7 +156,7 @@ pub async fn send(State(s): St, u: User, Path(id): Path<i64>, body: Bytes) -> We
     let (svc, integrations) = load(&s, id).await?;
     let f = Fields::read(&body);
     let json = f.body();
-    let ex = examples(&s.engine.public_url, &json);
+    let ex = examples(&s.engine.public_url, &svc.name, &json);
     let integration = integrations
         .iter()
         .find(|i| i.id.to_string() == f.integration);
@@ -223,7 +171,7 @@ pub async fn send(State(s): St, u: User, Path(id): Path<i64>, body: Bytes) -> We
         Err(e) => (None, None, Some(e)),
         Ok(ev) => match s.engine.ingest(&svc, integration, ev).await {
             Ok(r) => {
-                let a = crate::api::answer(&s, &r);
+                let a = crate::api::answer(&s.engine, &r);
                 (serde_json::to_string_pretty(&a).ok(), r.incident, None)
             }
             Err(IngestError::Invalid(e)) => (None, None, Some(e)),
@@ -262,11 +210,13 @@ mod tests {
         assert_eq!(b["details"]["temp"], 2.1);
         assert_eq!(b["links"][0]["text"], "Panel");
         assert_eq!(b["links"][1], "https://wiki.lan/freezer");
-        let ex = examples("http://hub.lan", &b);
+        let ex = examples("http://hub.lan", "Appliances", &b);
         assert!(ex.curl.starts_with("curl http://hub.lan/api/v2/alerts"));
         assert!(ex.python.contains("\"door_open\": True,"));
         assert!(ex.javascript.contains("\"title\": \"Freezer warm\""));
-        assert!(ex.home_assistant.contains("rest_command:"));
+        assert!(ex
+            .home_assistant
+            .starts_with("action: lockdown.trigger\ndata:\n  service: \"Appliances\"\n"));
         // Every example's body parses back to the same event.
         assert!(crate::api::parse(b.to_string().as_bytes()).is_ok());
     }
@@ -278,8 +228,8 @@ mod tests {
             title: "Dylan's freezer".into(),
             ..Fields::default()
         };
-        let ex = examples("http://hub.lan", &f.body());
+        let ex = examples("http://hub.lan", "Appliances", &f.body());
         assert!(ex.curl.contains(r#"Dylan'\''s freezer"#));
-        assert!(ex.home_assistant.contains("Dylan''s freezer"));
+        assert!(ex.home_assistant.contains(r#"title: "Dylan's freezer""#));
     }
 }

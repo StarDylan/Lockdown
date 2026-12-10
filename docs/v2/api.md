@@ -127,7 +127,7 @@ Grafana sends `resolve` with the same dedup key when the alert clears, so the in
 
 ## Home Assistant
 
-The HA integration's `lockdown.trigger`, `lockdown.acknowledge` and `lockdown.resolve` actions take the same fields, plus `service` (`homeassistant.md`). They don't need a key: the integration's connection token is enough.
+The HA integration's `lockdown.trigger`, `lockdown.acknowledge` and `lockdown.resolve` actions take the same fields, plus `service` (`homeassistant.md`). They don't need a key: the integration's own long-lived token is enough. The integration's endpoints, `POST /api/v2/ha/connect` and `GET /api/v2/ha/ws`, are described in `homeassistant.md`.
 
 ## Scripts API (phase 5)
 

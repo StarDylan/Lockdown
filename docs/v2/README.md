@@ -2,7 +2,7 @@
 
 A rewrite of Lockdown as its own PagerDuty-style incident system: services, integrations with a friendly trigger API (and a PagerDuty Events v2-compatible endpoint), escalation policies, incidents, and each person's notification rules. Grafana and Home Assistant are just sources and contact methods. The UI is light mode only and follows PagerDuty's layout. Read [`decisions.md`](decisions.md) first.
 
-Status: **phases 1 and 2 built** (the core hub, the trigger API, the incident pages, escalation and notification rules); **phase 3, Home Assistant, is next** ([`roadmap.md`](roadmap.md)).
+Status: **phases 1 to 3 built** (the core hub, the trigger API, the incident pages, escalation and notification rules, and the Home Assistant integration); **phase 4, the desktop agent and Stream Deck, is next** ([`roadmap.md`](roadmap.md)).
 
 | Doc | What's in it |
 |---|---|

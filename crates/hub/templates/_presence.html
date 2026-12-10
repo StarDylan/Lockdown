@@ -1,0 +1,29 @@
+<div class="grid2">
+  <form method="post" action="/people/{{ p.id }}/presence" class="card pad">
+    <h2>Where {{ p.name }}'s presence comes from</h2>
+    <p class="muted small">Pick a Home Assistant entity for each, and the states that count as yes. A person entity is home when it's <code>home</code>; a binary sensor, input boolean or calendar is yes when it's <code>on</code>. Leave the entity empty to turn a signal off.</p>
+    {% if !presence.connected %}<p class="warn">⚠ Home Assistant isn't connected, so every signal is unknown. <a href="/integrations#home-assistant">Connect it</a></p>{% endif %}
+    <table class="t presence">
+      <thead><tr><th>Signal</th><th>Entity</th><th>Counts as yes when it's</th><th>Now</th></tr></thead>
+      <tbody>
+        {% for r in presence.rows %}
+        <tr>
+          <td class="nw"><b>{{ r.label }}</b></td>
+          <td><input name="entity_{{ r.key }}" value="{{ r.entity }}" list="ha-entities" placeholder="{% if r.key == "home" %}person.{{ p.name.to_lowercase() }}{% else if r.key == "awake" %}input_boolean.{{ p.name.to_lowercase() }}_awake{% else %}calendar.work{% endif %}"{% if !can_edit %} disabled{% endif %}></td>
+          <td><input name="yes_{{ r.key }}" value="{{ r.yes }}" placeholder="home, on…"{% if !can_edit %} disabled{% endif %}></td>
+          <td class="nw small">{% if r.state.is_empty() %}<span class="muted">—</span>{% else %}<code>{{ r.state }}</code>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        <tr><td class="nw"><b>at a computer</b></td><td colspan="3" class="muted small">From the desktop agents: online and in use (phase 4).</td></tr>
+      </tbody>
+    </table>
+    <datalist id="ha-entities">{% for e in presence.entities %}<option value="{{ e.id }}">{{ e.label() }}</option>{% endfor %}</datalist>
+    {% if can_edit %}<div class="row"><button class="btn primary">Save presence</button></div>{% endif %}
+  </form>
+  <div class="stack">
+    <div class="card pad">
+      <h3>Right now</h3>
+      <dl class="kv small">{% for r in presence.now %}<dt>{{ r.label }}</dt><dd class="{{ r.class }}">{{ r.value }}</dd>{% endfor %}</dl>
+    </div>
+  </div>
+</div>

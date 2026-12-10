@@ -1,0 +1,29 @@
+# The Home Assistant integration (custom_components/lockdown, phase 3):
+# lint, then run its tests against a fake hub with
+# pytest-homeassistant-custom-component. Nothing here needs a real Home
+# Assistant or hub. HACS installs straight from the repository, so there's
+# nothing to publish.
+when:
+  - event: [push, manual]
+    branch: [main, lockdown-v2]
+    path:
+      include: [custom_components/**, tests/lockdown_ha/**, hacs.json, ruff.toml, .woodpecker/homeassistant.yaml]
+  - event: pull_request
+    path:
+      include: [custom_components/**, tests/lockdown_ha/**, hacs.json, ruff.toml, .woodpecker/homeassistant.yaml]
+
+steps:
+  - name: lint
+    image: python:3.13-slim
+    commands:
+      - pip install --no-cache-dir ruff==0.16.9
+      - ruff format --check
+      - ruff check
+      - python -c "import json; [json.load(open(f)) for f in ('hacs.json', 'custom_components/lockdown/manifest.json', 'custom_components/lockdown/strings.json', 'custom_components/lockdown/translations/en.json')]"
+      - cmp custom_components/lockdown/strings.json custom_components/lockdown/translations/en.json
+
+  - name: test
+    image: python:3.13-slim
+    commands:
+      - pip install --no-cache-dir -r tests/lockdown_ha/requirements.txt
+      - cd tests/lockdown_ha && python -m pytest -q -p no:sugar

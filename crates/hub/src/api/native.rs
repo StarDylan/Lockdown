@@ -92,7 +92,7 @@ async fn handle(s: &AppState, key: Option<&str>, body: Result<Bytes, BytesReject
             } else {
                 StatusCode::OK
             };
-            (status, Json(answer(s, &r))).into_response()
+            (status, Json(answer(&s.engine, &r))).into_response()
         }
         Err(IngestError::Invalid(msg)) => error(StatusCode::BAD_REQUEST, msg, docs),
         Err(IngestError::Internal(_)) => error(
@@ -104,14 +104,14 @@ async fn handle(s: &AppState, key: Option<&str>, body: Result<Bytes, BytesReject
 }
 
 /// The body of a successful answer (api.md).
-pub fn answer(s: &AppState, r: &crate::engine::IngestResult) -> Value {
+pub fn answer(engine: &crate::engine::Engine, r: &crate::engine::IngestResult) -> Value {
     let mut v = json!({
         "ok": true,
         "result": r.result,
         "dedup": r.dedup,
         "alert": r.alert,
         "incident": r.incident,
-        "incident_url": r.incident.map(|n| s.engine.incident_url(n)),
+        "incident_url": r.incident.map(|n| engine.incident_url(n)),
         "urgency": r.urgency,
         "priority": r.priority.map(|p| p.label()),
     });

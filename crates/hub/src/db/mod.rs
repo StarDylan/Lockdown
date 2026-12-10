@@ -9,19 +9,23 @@ use std::path::Path;
 use std::str::FromStr;
 
 mod assign;
+mod ha;
 mod incidents;
 mod maintenance;
 mod notify;
 mod people;
 mod policies;
+mod presence;
 mod services;
 
 pub use assign::*;
+pub use ha::*;
 pub use incidents::*;
 pub use maintenance::*;
 pub use notify::*;
 pub use people::*;
 pub use policies::*;
+pub use presence::*;
 pub use services::*;
 
 pub async fn open(path: &Path) -> Result<SqlitePool> {

@@ -33,7 +33,7 @@ A **contact method** belongs to one person.
 | **Notify** | Any other HA `notify.*` service (a TV, Alexa, a Matrix room…) | message only |
 | **Script** | A Home Assistant `script.*` | run with the fields `incident`, `number`, `title`, `urgency`, `priority`, `service`, `url`, `drill` and `event` (`triggered`, `acknowledged` or `resolved`), so one script can flash the lights red and later put them back |
 
-Contact methods from HA are picked from a list the integration reports, never typed (`homeassistant.md`). Until that integration exists (phase 3) they're typed in by hand, with the HA service or script name (V28).
+Contact methods from HA are picked from the list the integration reports (`homeassistant.md`), named after what HA calls them unless given a name. They can still be typed in, which is how they were added before HA was connected (V28).
 
 ## Notification rules
 
@@ -53,7 +53,7 @@ New people get these defaults:
 
 ### Presence
 
-Each person's presence is set on their page's **Presence** tab. For each signal (home, awake, in a meeting), pick a Home Assistant entity and the states that count as "yes" (as in v1's D45). **At a computer** comes from the desktop agents: an agent online and in use. A signal that isn't set up counts as unknown, and a rule that depends on an unknown signal runs anyway, and the timeline says so.
+Each person's presence is set on their page's **Presence** tab. For each signal (home, awake, in a meeting), pick a Home Assistant entity and the states that count as "yes" (as in v1's D45). Left empty, "yes" is `home` for person and device tracker entities and `on` for the rest (`homeassistant.md`, "Presence"). **At a computer** comes from the desktop agents: an agent online and in use. A signal that isn't set up counts as unknown, and a rule that depends on an unknown signal runs anyway, and the timeline says so.
 
 ## Notifications going out
 
