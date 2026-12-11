@@ -127,7 +127,7 @@ mod tests {
         let n: HubMessage = serde_json::from_str(
             r#"{"type":"notify","style":"takeover","sound":true,"delivery":9,
                 "incident":{"number":1041,"title":"Freezer warm","service":"Appliances",
-                "status":"triggered","urgency":"high","priority":"P1","created_at":0}}"#,
+                "status":"triggered","urgency":"emergency","created_at":0}}"#,
         )
         .unwrap();
         let HubMessage::Notify {
@@ -138,8 +138,8 @@ mod tests {
         };
         assert_eq!(style, Style::Takeover);
         assert_eq!(incident.colour(), Colour::Red);
-        assert_eq!(incident.heading(), "P1 · Appliances · #1041");
-        assert!(!incident.acked_by_me && !incident.drill);
+        assert_eq!(incident.heading(), "Emergency · Appliances · #1041");
+        assert!(!incident.acked_by_me);
         let c: HubMessage = serde_json::from_str(r#"{"type":"close","incident":1041}"#).unwrap();
         assert_eq!(c, HubMessage::Close { incident: 1041 });
     }

@@ -1,4 +1,4 @@
-//! Events from sources: dedup, grouping, urgency and priority (model.md).
+//! Events from sources: dedup, grouping, and urgency (model.md).
 
 use super::close::{close, raise};
 use super::escalate::{auto_resolve_timer, begin, routing};
@@ -6,7 +6,7 @@ use super::event::{result, Event, IngestError, IngestResult, Outcome};
 use super::outside::NoticeEvent;
 use super::{log, Actor, Engine, Tx};
 use crate::db::{self, Integration, Service};
-use crate::model::{Action, Priority, Severity, Urgency};
+use crate::model::{Action, Severity, Urgency};
 use crate::time::Millis;
 
 impl Engine {
@@ -69,29 +69,20 @@ impl Engine {
     }
 }
 
-/// Urgency and priority from the event, then the severity mapping, then the
-/// service default (model.md).
-fn classify(service: &Service, ev: &Event) -> (Urgency, Option<Priority>) {
-    let mapped = ev.severity.map(|s| service.mapping().get(s));
-    let urgency = ev
-        .urgency
-        .or(mapped.map(|m| m.urgency))
-        .unwrap_or(service.urgency());
-    let priority = ev.priority.or(mapped.and_then(|m| m.priority));
-    (urgency, priority)
+/// The event's own urgency, then its severity through the fixed mapping,
+/// then the service default (model.md, V44).
+fn classify(service: &Service, ev: &Event) -> Urgency {
+    ev.urgency
+        .or(ev.severity.map(Severity::urgency))
+        .unwrap_or(service.urgency())
 }
 
-fn why(ev: &Event, urgency: Urgency, priority: Option<Priority>) -> String {
-    let p = priority
-        .map(|p| format!(", {}", p.label()))
-        .unwrap_or_default();
-    match (ev.urgency.is_some() || ev.priority.is_some(), ev.severity) {
-        (true, _) => format!(
-            "Urgency and priority from the event: {}{p}.",
-            urgency.as_str()
-        ),
-        (false, Some(s)) => format!("Severity {} → {} urgency{p}.", s.as_str(), urgency.as_str()),
-        (false, None) => format!("The service's default urgency: {}.", urgency.as_str()),
+fn why(ev: &Event, urgency: Urgency) -> String {
+    let level = urgency.label();
+    match (ev.urgency.is_some(), ev.severity) {
+        (true, _) => format!("Urgency from the event: {level}."),
+        (false, Some(s)) => format!("Severity {} → {level}.", s.as_str()),
+        (false, None) => format!("The service's default urgency: {level}."),
     }
 }
 
@@ -117,7 +108,7 @@ async fn trigger(
     let details = ev.details.to_string();
     let links = serde_json::to_string(&ev.links).unwrap_or_else(|_| "[]".into());
     let severity = ev.severity.map(Severity::as_str);
-    let (urgency, priority) = classify(service, &ev);
+    let urgency = classify(service, &ev);
 
     if let Some(a) = db::open_alert(&mut **tx, service.id, &dedup).await? {
         sqlx::query(
@@ -202,10 +193,10 @@ async fn trigger(
                 "alert_added",
                 None,
                 &text,
-                Some(&why(&ev, urgency, priority)),
+                Some(&why(&ev, urgency)),
             )
             .await?;
-            raise(tx, n, urgency, priority, now).await?;
+            raise(tx, n, urgency, now).await?;
             if let Some(r) = routing(tx, n).await? {
                 auto_resolve_timer(tx, &r, now).await?;
             }
@@ -213,13 +204,12 @@ async fn trigger(
         }
         None => {
             let n = sqlx::query(
-                "INSERT INTO incidents (service_id, title, status, urgency, priority, created_at)
-                 VALUES (?, ?, 'triggered', ?, ?, ?)",
+                "INSERT INTO incidents (service_id, title, status, urgency, created_at)
+                 VALUES (?, ?, 'triggered', ?, ?)",
             )
             .bind(service.id)
             .bind(&title)
             .bind(urgency.as_str())
-            .bind(priority.map(|p| p.0))
             .bind(now)
             .execute(&mut **tx)
             .await?
@@ -238,7 +228,7 @@ async fn trigger(
                 "triggered",
                 None,
                 &text,
-                Some(&why(&ev, urgency, priority)),
+                Some(&why(&ev, urgency)),
             )
             .await?;
             (n, Outcome::Created)
@@ -269,7 +259,6 @@ async fn trigger(
     }
     Ok(IngestResult {
         urgency: Some(urgency),
-        priority,
         ..result(outcome, &dedup, Some(alert), Some(number))
     })
 }

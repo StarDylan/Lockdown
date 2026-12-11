@@ -1,63 +1,28 @@
 //! A source acknowledging or resolving an alert, and a grouped alert
-//! raising its incident's urgency and priority (model.md).
+//! raising its incident's urgency (model.md).
 
 use super::event::{ignored, result, IngestError, IngestResult, Outcome};
 use super::status::set_status;
 use super::{log, status_of, Actor, Tx};
 use crate::db::{self, Service};
-use crate::model::{Action, Priority, Status, Urgency};
+use crate::model::{Action, Status, Urgency};
 use crate::time::Millis;
 
-/// A grouped alert raises the incident's urgency and priority, never lowers them.
-pub(super) async fn raise(
-    tx: &mut Tx<'_>,
-    n: i64,
-    u: Urgency,
-    p: Option<Priority>,
-    now: Millis,
-) -> anyhow::Result<()> {
-    let (cur_u, cur_p): (String, Option<i64>) =
-        sqlx::query_as("SELECT urgency, priority FROM incidents WHERE number = ?")
-            .bind(n)
-            .fetch_one(&mut **tx)
-            .await?;
-    let cur_u = Urgency::parse(&cur_u).unwrap_or(Urgency::High);
-    let cur_p = Priority::from_db(cur_p);
-    let (new_u, new_p) = (cur_u.max(u), Priority::worst(cur_p, p));
-    if new_u != cur_u {
+/// A grouped or merged alert raises the incident's urgency, never lowers it.
+pub(super) async fn raise(tx: &mut Tx<'_>, n: i64, u: Urgency, now: Millis) -> anyhow::Result<()> {
+    let cur: String = sqlx::query_scalar("SELECT urgency FROM incidents WHERE number = ?")
+        .bind(n)
+        .fetch_one(&mut **tx)
+        .await?;
+    let cur = Urgency::parse(&cur).unwrap_or(Urgency::Urgent);
+    if u > cur {
         sqlx::query("UPDATE incidents SET urgency = ? WHERE number = ?")
-            .bind(new_u.as_str())
+            .bind(u.as_str())
             .bind(n)
             .execute(&mut **tx)
             .await?;
-        log(
-            tx,
-            n,
-            now,
-            "urgency",
-            None,
-            "Urgency raised to high by a new alert",
-            None,
-        )
-        .await?;
-    }
-    if new_p != cur_p {
-        let label = new_p.map(|p| p.label()).unwrap_or_default();
-        sqlx::query("UPDATE incidents SET priority = ? WHERE number = ?")
-            .bind(new_p.map(|p| p.0))
-            .bind(n)
-            .execute(&mut **tx)
-            .await?;
-        log(
-            tx,
-            n,
-            now,
-            "priority",
-            None,
-            &format!("Priority raised to {label} by a new alert"),
-            None,
-        )
-        .await?;
+        let text = format!("Urgency raised to {} by a new alert", u.label());
+        log(tx, n, now, "urgency", None, &text, None).await?;
     }
     Ok(())
 }

@@ -5,7 +5,7 @@
 use super::AgentHub;
 use crate::db::ContactMethod;
 use crate::engine::{Notice, NoticeEvent, Sent};
-use crate::model::{Priority, Urgency};
+use crate::model::Urgency;
 use lockdown_protocol as p;
 use lockdown_protocol::{AgentIncident, HubMessage, IncidentStatus, Style};
 
@@ -19,13 +19,10 @@ pub fn style(s: &str) -> Style {
 
 pub fn urgency(u: Urgency) -> p::Urgency {
     match u {
-        Urgency::High => p::Urgency::High,
+        Urgency::Emergency => p::Urgency::Emergency,
+        Urgency::Urgent => p::Urgency::Urgent,
         Urgency::Low => p::Urgency::Low,
     }
-}
-
-pub fn priority(pr: Option<Priority>) -> Option<p::Priority> {
-    pr.and_then(|pr| p::Priority::new(pr.0))
 }
 
 fn incident(n: &Notice) -> AgentIncident {
@@ -35,8 +32,6 @@ fn incident(n: &Notice) -> AgentIncident {
         service: n.service.clone(),
         status: IncidentStatus::Triggered,
         urgency: urgency(n.urgency),
-        priority: priority(n.priority),
-        drill: n.drill,
         acked_by_me: false,
         created_at: n.created_at,
     }

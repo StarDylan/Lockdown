@@ -151,7 +151,6 @@ pub fn parse(o: &Map<String, Value>) -> Result<Event, Vec<String>> {
         dedup: str_of(o, "dedup_key").map(str::to_string),
         title,
         urgency: None,
-        priority: None,
         severity,
         details: if details.is_empty() {
             Value::Null

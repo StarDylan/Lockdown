@@ -1,28 +1,77 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="crumbs"><a href="/incidents">Incidents</a> › {% if drill %}Start a drill{% else %}New incident{% endif %}</div>
-<form method="post" action="/incidents/new" class="card pad sheet">
-  <h1>{% if drill %}Start a drill{% else %}New incident{% endif %}</h1>
-  {% if drill %}<p class="muted">A drill behaves like a real incident, but it's titled "DRILL:" and labelled as a drill everywhere.</p>{% endif %}
+<div class="crumbs"><a href="/incidents">Incidents</a> › New incident</div>
+{% if services.is_empty() %}
+<div class="card pad sheet">
+  <h1>New incident</h1>
+  <p>Incidents belong to a service, and there are no services yet. {% if l.is_admin %}<a href="/services/new">Create one</a> first.{% else %}Ask an admin to create one.{% endif %}</p>
+</div>
+{% else %}
+<form method="post" action="/incidents/new" class="card pad sheet wide" id="trigger-form" data-new-incident>
+  <h1>New incident</h1>
+  <p class="muted">Tell Lockdown what's wrong. The service's escalation policy decides who's told, and each person's rules for this urgency decide how.</p>
   {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
-  {% if services.is_empty() %}
-    <p>There are no services yet. <a href="/services/new">Create one</a> first.</p>
-  {% else %}
-  {% if drill %}<input type="hidden" name="drill" value="1">{% endif %}
+  {% if let Some(a) = answer %}
+  <div class="result-box card pad"><h3>Sent. The API's answer</h3><pre class="code">{{ a }}</pre></div>
+  {% endif %}
+
   <label for="service">Service</label>
-  <select id="service" name="service">{% for s in services %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
-  <label for="title">Title</label>
-  <input id="title" name="title" required maxlength="1024" placeholder="{% if drill %}Smoke in the garage{% else %}What's wrong?{% endif %}">
+  <select id="service" name="service">
+    {% for s in services %}<option value="{{ s.id }}" data-urgency="{{ s.default_urgency }}"{% if f.service == s.id.to_string() %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  </select>
+
+  <label for="title">What's wrong?</label>
+  <input id="title" name="title" required maxlength="1024" value="{{ f.title }}" placeholder="Water under the dishwasher">
+
+  <fieldset class="levels">
+    <legend>How urgent?</legend>
+    {% for v in levels %}
+    <label class="level {{ v.as_str() }}"><input type="radio" name="urgency" value="{{ v.as_str() }}"{% if f.urgency == v.as_str() %} checked{% endif %}>
+      <span><b>{{ v.label() }}</b><span class="muted small">{{ v.hint() }}</span></span></label>
+    {% endfor %}
+  </fieldset>
+
+  <details class="advanced"{% if advanced %} open{% endif %}>
+    <summary>Advanced: send it the way the API would</summary>
+    <p class="hint">Filling in any of these sends this as an API event: dedup keys, grouping and maintenance windows apply, exactly as for a script.</p>
+    <label for="integration">Send through</label>
+    <select id="integration" name="integration">
+      <option value="">This page, as {{ l.name }}</option>
+      {% for (i, svc) in integrations %}<option value="{{ i.id }}" data-service="{{ i.service_id }}"{% if f.integration == i.id.to_string() %} selected{% endif %}>{{ svc }} · {{ i.name }} ({{ i.kind_label() }})</option>{% endfor %}
+    </select>
+    <label>Action</label>
+    <div class="people-pick">
+      {% for (v, label) in [("trigger", "Trigger"), ("acknowledge", "Acknowledge"), ("resolve", "Resolve")] %}
+      <label class="choice"><input type="radio" name="action" value="{{ v }}"{% if f.action == *v || (f.action.is_empty() && loop.first) %} checked{% endif %}> {{ label }}</label>
+      {% endfor %}
+    </div>
+    <div class="row">
+      <div><label for="dedup"><code>dedup</code></label>
+        <input id="dedup" name="dedup" maxlength="255" value="{{ f.dedup }}" placeholder="dishwasher-leak">
+        <p class="hint">Sending the same key again updates the open alert. Acknowledge and resolve need it.</p></div>
+      <div><label for="severity"><code>severity</code></label>
+        <select id="severity" name="severity">
+          {% for v in ["", "critical", "error", "warning", "info"] %}<option value="{{ v }}"{% if f.severity == *v %} selected{% endif %}>{% if v.is_empty() %}None: use the urgency above{% else %}{{ v }}{% endif %}</option>{% endfor %}
+        </select>
+        <p class="hint">PagerDuty's Events v2 severities, which Grafana sends: critical is an Emergency, error Urgent, warning and info Can wait.</p></div>
+    </div>
+    <label for="source"><code>source</code></label>
+    <input id="source" name="source" maxlength="255" value="{{ f.source }}" placeholder="binary_sensor.dishwasher_leak">
+    <label for="details"><code>details</code> <span class="muted">(JSON, or plain text)</span></label>
+    <textarea id="details" name="details" rows="3" placeholder='{"sensor": "wet"}'>{{ f.details }}</textarea>
+    <label for="links"><code>links</code> <span class="muted">(one URL per line, then its text)</span></label>
+    <textarea id="links" name="links" rows="2" placeholder="https://grafana.lan/d/leaks Leak sensors">{{ f.links }}</textarea>
+    <h3>The same call as code</h3>
+    <p class="hint">Set <code>LOCKDOWN_KEY</code> to an integration's key: it's shown in full only when the integration is made or given a new key.</p>
+    <div id="examples" hx-post="/incidents/new/preview" hx-include="#trigger-form" hx-trigger="input from:#trigger-form delay:250ms, change from:#trigger-form" hx-swap="innerHTML">
+      {% include "_trigger_examples.html" %}
+    </div>
+  </details>
+
   <div class="row">
-    <div><label for="urgency">Urgency</label>
-      <select id="urgency" name="urgency"><option value="high">▲ High</option><option value="low">▼ Low</option></select></div>
-    <div><label for="priority">Priority</label>
-      <select id="priority" name="priority"><option value="">None</option>{% for p in ["P1", "P2", "P3", "P4", "P5"] %}<option>{{ p }}</option>{% endfor %}</select></div>
-  </div>
-  <div class="row">
-    <button class="btn primary">{% if drill %}Start the drill{% else %}Open the incident{% endif %}</button>
+    <button class="btn primary">Open incident</button>
     <a class="btn" href="/incidents">Cancel</a>
   </div>
-  {% endif %}
 </form>
+{% endif %}
 {% endblock %}

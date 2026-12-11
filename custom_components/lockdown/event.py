@@ -14,7 +14,7 @@ from . import LockdownEntry
 from .const import EVENT_TYPES, SIGNAL_INCIDENT
 from .entity import LockdownEntity
 
-FIELDS = ("number", "title", "service", "status", "urgency", "priority", "drill", "url")
+FIELDS = ("number", "title", "service", "status", "urgency", "url")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LockdownEntry, add: AddConfigEntryEntitiesCallback) -> None:

@@ -1,22 +1,20 @@
 //! What people do to incidents: acknowledge, un-acknowledge, resolve, add
-//! notes, change urgency and priority, and open one by hand (model.md).
+//! notes, change urgency, and open one by hand (model.md).
 
 use super::escalate::begin;
 use super::outside::NoticeEvent;
 use super::status::set_status;
 use super::{log, note, status_of, Actor, Engine, Tx};
 use crate::db::{self, Service};
-use crate::model::{Priority, Status, Urgency};
+use crate::model::{Status, Urgency};
 use crate::time::Millis;
 use anyhow::{bail, Result};
 
-/// An incident opened from the Incidents page: New Incident, or Start a drill.
+/// An incident opened by hand from the New incident page.
 #[derive(Debug, Clone)]
 pub struct Manual {
     pub title: String,
     pub urgency: Urgency,
-    pub priority: Option<Priority>,
-    pub drill: bool,
 }
 
 impl Engine {
@@ -133,20 +131,7 @@ impl Engine {
             by,
             "urgency",
             Some(urgency.as_str().into()),
-            &format!("Urgency changed to {} by {}", urgency.as_str(), by.name()),
-        )
-        .await
-    }
-
-    pub async fn set_priority(&self, number: i64, by: &Actor, p: Option<Priority>) -> Result<()> {
-        let label = p.map(|p| p.label()).unwrap_or_else(|| "none".into());
-        let text = format!("Priority changed to {label} by {}", by.name());
-        self.set_field(
-            number,
-            by,
-            "priority",
-            p.map(|p| i64::from(p.0).to_string()),
-            &text,
+            &format!("Urgency changed to {} by {}", urgency.label(), by.name()),
         )
         .await
     }
@@ -165,7 +150,7 @@ impl Engine {
         if status_of(&mut tx, number).await?.is_none() {
             bail!("there's no incident #{number}");
         }
-        // `field` is one of two fixed column names, never user input.
+        // `field` is a fixed column name, never user input.
         sqlx::query(&format!(
             "UPDATE incidents SET {field} = ? WHERE number = ?"
         ))
@@ -179,21 +164,17 @@ impl Engine {
         Ok(())
     }
 
-    /// Opens an incident by hand. Drills are titled "DRILL: …" (V15).
+    /// Opens an incident by hand.
     pub async fn open_manual(&self, service: &Service, by: &Actor, m: Manual) -> Result<i64> {
-        let mut title = m.title.trim().chars().take(1024).collect::<String>();
+        let title = m.title.trim().chars().take(1024).collect::<String>();
         if title.is_empty() {
             bail!("the incident needs a title");
-        }
-        if m.drill && !title.to_ascii_uppercase().starts_with("DRILL") {
-            title = format!("DRILL: {title}");
         }
         let _w = self.write.lock().await;
         let now = self.now();
         let mut tx = self.db.begin().await?;
         let n = insert_manual(&mut tx, service, &title, &m, now).await?;
-        let what = if m.drill { "Drill started" } else { "Opened" };
-        let text = format!("{what} by {} on {}", by.name(), service.name);
+        let text = format!("Opened by {} on {}", by.name(), service.name);
         log(&mut tx, n, now, "triggered", by.person_id(), &text, None).await?;
         begin(&mut tx, n, now).await?;
         tx.commit().await?;
@@ -212,19 +193,17 @@ async fn insert_manual(
     now: Millis,
 ) -> Result<i64> {
     let n = sqlx::query(
-        "INSERT INTO incidents (service_id, title, status, urgency, priority, is_drill, created_at)
-         VALUES (?, ?, 'triggered', ?, ?, ?, ?)",
+        "INSERT INTO incidents (service_id, title, status, urgency, created_at)
+         VALUES (?, ?, 'triggered', ?, ?)",
     )
     .bind(service.id)
     .bind(title)
     .bind(m.urgency.as_str())
-    .bind(m.priority.map(|p| p.0))
-    .bind(m.drill)
     .bind(now)
     .execute(&mut **tx)
     .await?
     .last_insert_rowid();
-    let source = if m.drill { "drill" } else { "manual" };
+    let source = "manual";
     sqlx::query(
         "INSERT INTO alerts (incident, service_id, dedup_key, title, source, status, created_at, last_event_at)
          VALUES (?, ?, ?, ?, ?, 'triggered', ?, ?)",

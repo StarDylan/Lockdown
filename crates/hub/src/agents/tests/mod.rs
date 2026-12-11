@@ -5,7 +5,7 @@ use super::ws::handle;
 use super::Out;
 use crate::db::{self, Device};
 use crate::engine::Event;
-use crate::model::{MethodKind, Priority, Signal, Urgency};
+use crate::model::{MethodKind, Signal, Urgency};
 use crate::time::MINUTE;
 use crate::web::tests::Hub;
 use crate::web::AppState;
@@ -81,10 +81,13 @@ async fn ready() -> (Hub, i64) {
     let (h, dylan, _iphone) = crate::ha::tests::ready().await;
     let e = h.state.engine.clone();
     tokio::spawn(super::follow(e.clone(), h.state.agents.clone()));
-    for r in db::rules(&e.db, dylan, Some(Urgency::High)).await.unwrap() {
+    for r in db::rules(&e.db, dylan, Some(Urgency::Emergency))
+        .await
+        .unwrap()
+    {
         if r.kind() == MethodKind::Push {
             let f = db::RuleFields {
-                urgency: Urgency::High,
+                urgency: Urgency::Emergency,
                 delay_min: 5,
                 contact_method_id: None,
                 kind: MethodKind::Push,
@@ -101,7 +104,6 @@ async fn ready() -> (Hub, i64) {
 async fn trigger(h: &Hub, title: &str, urgency: Urgency) -> i64 {
     let ev = Event {
         urgency: Some(urgency),
-        priority: Some(Priority(1)),
         ..Event::trigger(title)
     };
     let e = &h.state.engine;
@@ -129,7 +131,7 @@ async fn a_takeover_on_the_mac_and_its_ack_stops_the_iphone_rule() {
     let (h, dylan) = ready().await;
     let (mac, _) = pair(&h, dylan, "Dylan's Mac").await;
     let agent = FakeAgent::connect(&h.state, &mac);
-    let n = trigger(&h, "Smoke in the kitchen", Urgency::High).await;
+    let n = trigger(&h, "Smoke in the kitchen", Urgency::Emergency).await;
 
     let notify = agent
         .wait("the takeover", |m| matches!(m, HubMessage::Notify { .. }))
@@ -145,7 +147,7 @@ async fn a_takeover_on_the_mac_and_its_ack_stops_the_iphone_rule() {
     };
     assert_eq!((style, sound), (Style::Takeover, true));
     assert_eq!(incident.number, n);
-    assert_eq!(incident.heading(), format!("P1 · Appliances · #{n}"));
+    assert_eq!(incident.heading(), format!("Emergency · Appliances · #{n}"));
     crate::ha::tests::until("the delivery is recorded", || async {
         deliveries(&h, n).await.iter().any(|d| d.1 == "sent")
     })
@@ -179,7 +181,7 @@ async fn a_takeover_on_the_mac_and_its_ack_stops_the_iphone_rule() {
 async fn a_computer_that_isnt_connected_is_recorded_and_the_phone_still_fires() {
     let (h, dylan) = ready().await;
     pair(&h, dylan, "Dylan's Mac").await;
-    let n = trigger(&h, "Freezer warm", Urgency::High).await;
+    let n = trigger(&h, "Freezer warm", Urgency::Emergency).await;
     crate::ha::tests::until("the Mac's delivery", || async {
         !deliveries(&h, n).await.is_empty()
     })

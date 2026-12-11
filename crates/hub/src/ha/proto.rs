@@ -85,7 +85,7 @@ pub struct Snapshot {
     pub open: usize,
     pub triggered: usize,
     pub acknowledged: usize,
-    /// "none", "low" or "high", counting only triggered incidents.
+    /// "none", "low", "urgent" or "emergency", counting only triggered incidents.
     pub highest_urgency: &'static str,
     /// The worst triggered incident.
     pub worst: Option<i64>,
@@ -100,8 +100,6 @@ pub struct Brief {
     pub service: String,
     pub status: String,
     pub urgency: String,
-    pub priority: Option<String>,
-    pub drill: bool,
     pub url: String,
 }
 
@@ -113,7 +111,6 @@ pub struct ServiceState {
     pub triggered: bool,
     pub incident: Option<i64>,
     pub urgency: Option<String>,
-    pub priority: Option<String>,
 }
 
 /// The incident and contact method in a push button's action ID.

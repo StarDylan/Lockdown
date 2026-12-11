@@ -87,9 +87,45 @@ pub fn ago(ms: Millis, now: Millis) -> String {
     }
 }
 
+/// A length of time for people: "45 min", "2 h", "2 h 30 min", "3 d".
+pub fn span(d: Millis) -> String {
+    let d = d.max(0);
+    let (h, m) = (d / HOUR, (d % HOUR) / MINUTE);
+    if d < MINUTE {
+        "under a minute".into()
+    } else if d < HOUR {
+        format!("{m} min")
+    } else if d >= 2 * DAY && d % DAY == 0 || d >= 3 * DAY {
+        format!("{} d", (d + DAY / 2) / DAY)
+    } else if m == 0 {
+        format!("{h} h")
+    } else {
+        format!("{h} h {m} min")
+    }
+}
+
+/// "in 2 h" or "2 h ago", from now.
+pub fn relative(ms: Millis, now: Millis) -> String {
+    if ms >= now {
+        format!("in {}", span(ms - now))
+    } else {
+        format!("{} ago", span(now - ms))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spans_read_naturally() {
+        assert_eq!(span(45 * MINUTE), "45 min");
+        assert_eq!(span(2 * HOUR), "2 h");
+        assert_eq!(span(2 * HOUR + 30 * MINUTE), "2 h 30 min");
+        assert_eq!(span(2 * DAY), "2 d");
+        assert_eq!(relative(10 * HOUR, 8 * HOUR), "in 2 h");
+        assert_eq!(relative(8 * HOUR, 8 * HOUR + 35 * MINUTE), "35 min ago");
+    }
 
     #[test]
     fn ago_rounds_down() {

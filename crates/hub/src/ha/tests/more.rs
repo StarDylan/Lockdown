@@ -81,7 +81,7 @@ async fn the_entities_follow_every_incident() {
     else {
         unreachable!()
     };
-    assert_eq!((s.open, s.highest_urgency, s.worst), (1, "high", Some(n)));
+    assert_eq!((s.open, s.highest_urgency, s.worst), (1, "urgent", Some(n)));
     assert_eq!(s.services[0].name, "Appliances");
     assert!(s.services[0].triggered);
 
@@ -190,8 +190,6 @@ fn notice(event: NoticeEvent, style: &str) -> Notice {
         title: "Freezer above -10 °F".into(),
         service: "Appliances".into(),
         urgency: Urgency::Low,
-        priority: None,
-        drill: false,
         created_at: 0,
         url: "http://hub.test/incidents/1041".into(),
         person: "Dylan".into(),
@@ -219,14 +217,14 @@ fn each_kind_of_contact_method_gets_its_own_call() {
         quiet["data"]["push"],
         json!({"interruption-level": "passive"})
     );
-    assert_eq!(quiet["title"], "Appliances · #1041");
+    assert_eq!(quiet["title"], "Can wait · Appliances · #1041");
 
     let tv = method(MethodKind::Notify, "notify.living_room_tv");
     let (service, data) = call_for(&tv, &notice(NoticeEvent::Triggered, "message")).unwrap();
     assert_eq!(service, "notify.living_room_tv");
     assert_eq!(
         data,
-        json!({"message": "Freezer above -10 °F", "title": "Appliances · #1041"})
+        json!({"message": "Freezer above -10 °F", "title": "Can wait · Appliances · #1041"})
     );
     assert_eq!(call_for(&tv, &notice(NoticeEvent::Resolved, "")), None);
 

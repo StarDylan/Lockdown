@@ -57,11 +57,7 @@ fn fill_sheet(sheet: &Sheet, i: &AgentIncident) {
     sheet.set_heading(i.title.clone().into());
     sheet.set_colour(i.colour() as i32);
     sheet.set_level_name(i.heading().to_uppercase().into());
-    let mut detail = format!("Since {}", fmt::clock(i.created_at));
-    if i.drill {
-        detail.push_str(" · DRILL");
-    }
-    sheet.set_detail(detail.into());
+    sheet.set_detail(format!("Since {}", fmt::clock(i.created_at)).into());
     sheet.set_acked(i.status == IncidentStatus::Acknowledged);
     sheet.set_acked_by_me(i.acked_by_me);
 }

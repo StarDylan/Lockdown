@@ -17,30 +17,19 @@ use serde::Deserialize;
 struct ListPage {
     l: Layout,
     ha: super::ha::HaCard,
-    rows: Vec<IntegrationRow>,
+    /// How many alert keys there are, across every service.
+    keys: usize,
     /// The last nightly backup, and whether it worked.
     backup: Option<(String, bool)>,
 }
 
 pub async fn list(State(s): St, u: User) -> WebResult<Response> {
     let db = &s.engine.db;
-    let services = db::services(db).await?;
-    let rows = db::integrations(db, None)
-        .await?
-        .iter()
-        .map(|i| {
-            let name = services
-                .iter()
-                .find(|s| s.id == i.service_id)
-                .map(|s| s.name.as_str())
-                .unwrap_or("");
-            IntegrationRow::new(i, name)
-        })
-        .collect();
+    let keys = db::integrations(db, None).await?.len();
     Ok(render(&ListPage {
         l: u.layout("integrations", "Integrations"),
         ha: super::ha::card(&s).await?,
-        rows,
+        keys,
         backup: crate::backup::last_run(db)
             .await?
             .map(|r| (r.describe(), r.error.is_none())),
@@ -185,6 +174,14 @@ struct NewPage {
     l: Layout,
     service_id: i64,
     service: String,
+    /// The service's integrations: one of a kind is usually enough.
+    existing: Vec<db::Integration>,
+}
+
+impl NewPage {
+    fn first(&self, kind: &str) -> Option<&db::Integration> {
+        self.existing.iter().find(|i| i.kind == kind)
+    }
 }
 
 pub async fn new_form(State(s): St, u: User, Path(service): Path<i64>) -> WebResult<Response> {
@@ -195,6 +192,7 @@ pub async fn new_form(State(s): St, u: User, Path(service): Path<i64>) -> WebRes
     Ok(render(&NewPage {
         l: u.layout("services", format!("Add an integration to {}", svc.name)),
         service_id: svc.id,
+        existing: db::integrations(&s.engine.db, Some(svc.id)).await?,
         service: svc.name,
     }))
 }

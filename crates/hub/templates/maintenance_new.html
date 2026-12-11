@@ -1,19 +1,59 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="crumbs"><a href="/maintenance">Maintenance</a> › Plan</div>
-<form method="post" action="/maintenance/new" class="card pad sheet">
-  <h1>Plan maintenance</h1>
+<div class="crumbs"><a href="/maintenance">Maintenance</a> › {% if row.is_some() %}Window{% else %}Plan{% endif %}</div>
+<div class="grid2">
+<div class="stack">
+<form method="post" action="{% if let Some(r) = row %}/maintenance/{{ r.w.id }}{% else %}/maintenance/new{% endif %}" class="card pad" data-everything>
+  <h1>{% if let Some(r) = row %}{% if r.w.description.is_empty() %}Maintenance{% else %}{{ r.w.description }}{% endif %}{% else %}Plan maintenance{% endif %}</h1>
+  {% if let Some(r) = row %}<p class="muted" title="{{ r.exact }}"><span class="badge {% if r.state == "Now" %}acknowledged{% else if r.state == "Planned" %}planned{% else %}resolved{% endif %}">{{ r.state }}</span> {{ r.when }} · {{ r.length }}</p>{% endif %}
   {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
-  <label>Services</label>
-  <div class="people-pick">
-    {% for s in services %}<label class="choice"><input type="checkbox" name="service" value="{{ s.id }}"{% if picked.contains(s.id) %} checked{% endif %}> {{ s.name }}</label>{% endfor %}
-  </div>
+  <fieldset class="choices" {% if ended %}disabled{% endif %}>
+    <legend>Covers</legend>
+    <div class="people-pick" data-all-or-some>
+      <label class="choice everything"><input type="checkbox" name="service" value="all" data-all{% if f.everything %} checked{% endif %}> <b>Everything</b> <span class="muted small">(every service, including new ones)</span></label>
+      {% for s in services %}<label class="choice"><input type="checkbox" name="service" value="{{ s.id }}"{% if f.has(s) %} checked{% endif %}> {{ s.name }}</label>{% endfor %}
+    </div>
+  </fieldset>
+  <fieldset class="choices" {% if ended %}disabled{% endif %}>
+    <legend>Starts</legend>
+    {% if started %}
+    <p class="muted">It has started; you can still change what it covers and how long it lasts.</p>
+    {% else %}
+    <label class="choice"><input type="radio" name="starts" value="now"{% if f.starts != "later" %} checked{% endif %}> Now</label>
+    <label class="choice"><input type="radio" name="starts" value="later"{% if f.starts == "later" %} checked{% endif %}> Later, at <input type="datetime-local" name="start_at" value="{{ f.start_at }}" aria-label="Start time" class="auto"></label>
+    {% endif %}
+  </fieldset>
+  <fieldset class="choices" {% if ended %}disabled{% endif %}>
+    <legend>Lasts</legend>
+    <div class="inline-fields">
+      <input type="number" name="length" min="1" max="720" value="{{ f.length }}" class="short" aria-label="How long">
+      <select name="unit" aria-label="Unit" class="auto">
+        {% for (v, label) in [("min", "minutes"), ("h", "hours"), ("d", "days")] %}<option value="{{ v }}"{% if f.unit_is(v) %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      {% if started %}<span class="muted small">from when it started</span>{% endif %}
+    </div>
+  </fieldset>
+  <label for="description">Note <span class="muted">(optional)</span></label>
+  <input id="description" name="description" maxlength="200" value="{{ f.description }}" placeholder="Replacing the freezer's smart plug"{% if ended %} disabled{% endif %}>
   <div class="row">
-    <div><label for="start">From</label><input id="start" type="datetime-local" name="start" value="{{ start }}"></div>
-    <div><label for="end">Until</label><input id="end" type="datetime-local" name="end" value="{{ end }}"></div>
+    {% if !ended %}<button class="btn primary">{% if row.is_some() %}Save{% else %}Save window{% endif %}</button>{% endif %}
+    <a class="btn" href="/maintenance">{% if ended %}Back{% else %}Cancel{% endif %}</a>
   </div>
-  <label for="description">Description <span class="muted">(optional)</span></label>
-  <input id="description" name="description" maxlength="200" value="{{ description }}" placeholder="Replacing the freezer's smart plug">
-  <div class="row"><button class="btn primary">Save window</button><a class="btn" href="/maintenance">Cancel</a></div>
 </form>
+</div>
+{% if let Some(r) = row %}
+<div class="card" id="held">
+  <div class="card-head pad"><h2>Held back</h2><span class="pill">{{ suppressed.len() }}</span></div>
+  {% if suppressed.is_empty() %}<p class="muted pad-x">Nothing has arrived during this window.</p>{% else %}
+  <ul class="slist">
+    {% for (x, ago) in suppressed %}
+    <li class="srow"><div class="main"><span class="ttl">{{ x.title }}</span><div class="sub">{{ x.service_name }} · {% if let Some(n) = x.integration_name %}{{ n }}{% else %}{{ x.source }}{% endif %}{% if let Some(sev) = x.severity %} · {{ sev }}{% endif %}</div></div><span class="facts muted">{{ ago }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% else %}
+<div class="card pad help"><h3>How maintenance works</h3><p class="small">While a window covers a service, new alerts are held back and open no incidents. Alerts that are already open keep updating and can still resolve.</p><p class="small muted">Use <b>Everything</b> for house-wide work, like a network outage you're expecting.</p></div>
+{% endif %}
+</div>
 {% endblock %}

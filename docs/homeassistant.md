@@ -38,7 +38,7 @@ If HA is disconnected, deliveries to HA contact methods are recorded at once as 
 
 ```yaml
 message: "Freezer above -10 °F"
-title: "P2 · Appliances · #1041"
+title: "Emergency · Appliances · #1041"
 data:
   tag: lockdown-1041               # clears it later
   group: lockdown
@@ -57,13 +57,13 @@ When the incident is acknowledged or resolved, the hub sends `message: clear_not
 
 **Notify**: `message` and `title` only. A notify service isn't told when the incident is acknowledged or resolved (V31).
 
-**Script**: `script.turn_on` with `entity_id` and `variables` holding `incident`, `number`, `title`, `urgency`, `priority`, `service`, `url`, `drill` and `event` (`triggered`, `acknowledged` or `resolved`). A script that was run for an incident runs again when it's acknowledged and when it's resolved, so it can put the lights back.
+**Script**: `script.turn_on` with `entity_id` and `variables` holding `incident`, `number`, `title`, `urgency`, `service`, `url` and `event` (`triggered`, `acknowledged` or `resolved`). A script that was run for an incident runs again when it's acknowledged and when it's resolved, so it can put the lights back.
 
 ## Actions in Home Assistant
 
 | Action | Fields |
 |---|---|
-| `lockdown.trigger` | `service` (a Lockdown service's name or ID; required), `title` (required), `dedup`, `urgency`, `priority`, `severity`, `details`, `links`, `source` |
+| `lockdown.trigger` | `service` (a Lockdown service's name or ID; required), `title` (required), `dedup`, `urgency` (`emergency`, `urgent` or `low`), `severity`, `details`, `links`, `source` |
 | `lockdown.acknowledge` | `service` and `dedup`; or `incident` (number) |
 | `lockdown.resolve` | `service` and `dedup`; or `incident` (number) |
 
@@ -77,11 +77,11 @@ All belong to one **Lockdown** device.
 
 | Entity | State | Attributes |
 |---|---|---|
-| `sensor.lockdown_open_incidents` | number of open incidents | `triggered`, `acknowledged`, and a list of incidents (number, title, service, status, urgency, priority, drill, url) |
-| `sensor.lockdown_highest_urgency` | `none`, `low` or `high` (counting only triggered incidents) | `incident` (number of the worst one) |
-| `binary_sensor.lockdown_high_urgency_triggered` | on while a high-urgency incident is triggered | |
-| `binary_sensor.lockdown_<service>` | on while the service has a triggered incident; one appears for each service the hub reports | `incident`, `urgency`, `priority` |
-| `event.lockdown_incident` | fires `triggered`, `acknowledged`, `escalated` or `resolved` | number, title, service, status, urgency, priority, drill, url |
+| `sensor.lockdown_open_incidents` | number of open incidents | `triggered`, `acknowledged`, and a list of incidents (number, title, service, status, urgency, url) |
+| `sensor.lockdown_highest_urgency` | `none`, `low`, `urgent` or `emergency` (counting only triggered incidents) | `incident` (number of the worst one) |
+| `binary_sensor.lockdown_emergency_triggered` | on while an emergency is triggered | |
+| `binary_sensor.lockdown_<service>` | on while the service has a triggered incident; one appears for each service the hub reports | `incident`, `urgency` |
+| `event.lockdown_incident` | fires `triggered`, `acknowledged`, `escalated` or `resolved` | number, title, service, status, urgency, url |
 | `binary_sensor.lockdown_connected` | on while connected to the hub | |
 
 While HA isn't connected, the other entities are unavailable.

@@ -278,7 +278,7 @@ pub(super) async fn restart_rules(
     .bind(person)
     .fetch_one(&mut **tx)
     .await?;
-    let urgency = Urgency::parse(&r.urgency).unwrap_or(Urgency::High);
+    let urgency = Urgency::parse(&r.urgency).unwrap_or(Urgency::Urgent);
     for rule in db::rules(&mut **tx, person, Some(urgency)).await? {
         let job = Job {
             kind: "rule",

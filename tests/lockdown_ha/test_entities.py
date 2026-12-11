@@ -9,7 +9,7 @@ SNAPSHOT = {
     "open": 2,
     "triggered": 1,
     "acknowledged": 1,
-    "highest_urgency": "high",
+    "highest_urgency": "emergency",
     "worst": 1041,
     "incidents": [
         {
@@ -17,15 +17,13 @@ SNAPSHOT = {
             "title": "Freezer above -10 °F",
             "service": "Appliances",
             "status": "triggered",
-            "urgency": "high",
-            "priority": "P2",
-            "drill": False,
+            "urgency": "emergency",
             "url": "http://hub/incidents/1041",
         },
     ],
     "services": [
-        {"id": 2, "name": "Appliances", "triggered": True, "incident": 1041, "urgency": "high", "priority": "P2"},
-        {"id": 3, "name": "Home Safety", "triggered": False, "incident": None, "urgency": None, "priority": None},
+        {"id": 2, "name": "Appliances", "triggered": True, "incident": 1041, "urgency": "emergency"},
+        {"id": 3, "name": "Home Safety", "triggered": False, "incident": None, "urgency": None},
     ],
 }
 
@@ -41,9 +39,9 @@ async def test_the_entities_show_the_snapshot(hass, hub, entry):
     await settle(hass)
     assert hass.states.get("sensor.lockdown_open_incidents").state == "2"
     assert hass.states.get("sensor.lockdown_open_incidents").attributes["triggered"] == 1
-    assert hass.states.get("sensor.lockdown_highest_urgency").state == "high"
+    assert hass.states.get("sensor.lockdown_highest_urgency").state == "emergency"
     assert hass.states.get("sensor.lockdown_highest_urgency").attributes["incident"] == 1041
-    assert hass.states.get("binary_sensor.lockdown_high_urgency_triggered").state == "on"
+    assert hass.states.get("binary_sensor.lockdown_emergency_triggered").state == "on"
     assert hass.states.get("binary_sensor.lockdown_connected").state == "on"
     appliances = hass.states.get("binary_sensor.lockdown_appliances")
     assert appliances.state == "on" and appliances.attributes["incident"] == 1041

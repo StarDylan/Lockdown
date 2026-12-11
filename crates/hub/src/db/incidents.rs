@@ -1,7 +1,7 @@
 //! Incidents, alerts and timeline entries. The engine does every write,
 //! inside a transaction, so these take any executor.
 
-use crate::model::{Priority, Status, Urgency};
+use crate::model::{Status, Urgency};
 use crate::time::Millis;
 use anyhow::Result;
 use serde::Serialize;
@@ -15,8 +15,6 @@ pub struct Incident {
     pub title: String,
     pub status: String,
     pub urgency: String,
-    pub priority: Option<i64>,
-    pub is_drill: bool,
     pub created_at: Millis,
     pub acknowledged_at: Option<Millis>,
     pub acknowledged_by: Option<i64>,
@@ -24,7 +22,7 @@ pub struct Incident {
     pub resolved_at: Option<Millis>,
     pub last_note: Option<String>,
     pub alert_count: i64,
-    /// Where the first alert came from: an integration kind, or `drill`/`manual`.
+    /// Where the first alert came from: an integration kind, or `manual`.
     pub source_kind: Option<String>,
     pub source_name: Option<String>,
     pub policy_id: Option<i64>,
@@ -42,10 +40,7 @@ impl Incident {
         Status::parse(&self.status).unwrap_or(Status::Triggered)
     }
     pub fn urgency(&self) -> Urgency {
-        Urgency::parse(&self.urgency).unwrap_or(Urgency::High)
-    }
-    pub fn priority(&self) -> Option<Priority> {
-        Priority::from_db(self.priority)
+        Urgency::parse(&self.urgency).unwrap_or(Urgency::Urgent)
     }
     pub fn is_open(&self) -> bool {
         self.status() != Status::Resolved
@@ -53,7 +48,7 @@ impl Incident {
 }
 
 const INCIDENT_SELECT: &str = "SELECT i.number, i.service_id, s.name AS service_name, i.title,
-    i.status, i.urgency, i.priority, i.is_drill, i.created_at, i.acknowledged_at,
+    i.status, i.urgency, i.created_at, i.acknowledged_at,
     i.acknowledged_by, p.name AS acknowledged_by_name, i.resolved_at, i.last_note,
     (SELECT COUNT(*) FROM alerts a WHERE a.incident = i.number) AS alert_count,
     (SELECT g.kind FROM alerts a JOIN integrations g ON g.id = a.integration_id
@@ -227,11 +222,13 @@ pub struct LogEntry {
     pub person_name: Option<String>,
     pub text: String,
     pub detail: Option<String>,
+    pub edited_at: Option<Millis>,
 }
 
 pub async fn timeline(pool: &SqlitePool, incident: i64) -> Result<Vec<LogEntry>> {
     Ok(sqlx::query_as(
-        "SELECT l.id, l.incident, l.at, l.kind, l.person_id, p.name AS person_name, l.text, l.detail
+        "SELECT l.id, l.incident, l.at, l.kind, l.person_id, p.name AS person_name, l.text, l.detail,
+                l.edited_at
          FROM log_entries l LEFT JOIN people p ON p.id = l.person_id
          WHERE l.incident = ? ORDER BY l.at DESC, l.id DESC",
     )

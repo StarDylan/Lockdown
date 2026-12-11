@@ -2,69 +2,51 @@
 {% block content %}
 <div class="crumbs"><a href="/services">Services</a> › {{ s.name }}</div>
 <div class="head">
-  <h1>{{ s.name }}</h1>
-  {% if triggered > 0 %}<span class="badge triggered">{{ triggered }} triggered</span>{% endif %}
-  <span class="spacer"></span>
-  <a class="btn" href="/services/{{ s.id }}/trigger">Trigger an alert</a>
-  {% if maintenance.is_none() %}
-  <details class="more">
-    <summary class="btn">Start maintenance ▾</summary>
-    <div class="menu">
-      {% for (h, label) in [(1, "For 1 hour"), (2, "For 2 hours"), (4, "For 4 hours"), (24, "For 24 hours")] %}
-      <form method="post" action="/services/{{ s.id }}/maintenance"><input type="hidden" name="hours" value="{{ h }}"><button>{{ label }}</button></form>
-      {% endfor %}
-      <a href="/maintenance/new?service={{ s.id }}">Plan a window…</a>
-    </div>
-  </details>
-  {% endif %}
-  {% if l.is_admin %}<a class="btn primary" href="/services/{{ s.id }}/integrations/new">+ Add integration</a>{% endif %}
+  <div class="grow">
+    <h1>{{ s.name }} {% if triggered > 0 %}<span class="badge triggered">{{ triggered }} triggered</span>{% endif %}</h1>
+    {% if !s.description.is_empty() %}<div class="muted">{{ s.description }}</div>{% endif %}
+  </div>
+  <div class="actions">
+    <a class="btn" href="/incidents/new?service={{ s.id }}">New incident</a>
+    {% if maintenance.is_none() %}
+    <details class="more">
+      <summary class="btn">Start maintenance ▾</summary>
+      <div class="menu">
+        {% for (h, label) in [(1, "For 1 hour"), (2, "For 2 hours"), (4, "For 4 hours"), (24, "For 24 hours")] %}
+        <form method="post" action="/services/{{ s.id }}/maintenance"><input type="hidden" name="hours" value="{{ h }}"><button>{{ label }}</button></form>
+        {% endfor %}
+        <a href="/maintenance/new?service={{ s.id }}">Plan a window…</a>
+      </div>
+    </details>
+    {% endif %}
+    {% if l.is_admin %}<a class="btn primary" href="/services/{{ s.id }}/integrations/new">+ Add integration</a>{% endif %}
+  </div>
 </div>
-{% if !s.description.is_empty() %}<p class="muted lede">{{ s.description }}</p>{% endif %}
-{% if let Some((wid, until)) = maintenance %}
+{% if let Some((wid, ends)) = maintenance %}
 <div class="banner maint">
-  <span>🔧 <b>In maintenance</b> {{ until }}. New alerts are recorded as suppressed and open no incidents.</span>
+  <span>🔧 <b>In maintenance</b>, {{ ends }}. New alerts are held back and open no incidents. <a href="/maintenance/{{ wid }}">See the window</a></span>
   <form method="post" action="/maintenance/{{ wid }}/end" class="inline"><input type="hidden" name="back" value="/services/{{ s.id }}"><button class="btn sm">End now</button></form>
 </div>
 {% endif %}
 <div class="tabs">
-  <a{% if tab == "activity" %} class="on"{% endif %} href="/services/{{ s.id }}">Activity</a>
+  <a{% if tab == "activity" %} class="on"{% endif %} href="/services/{{ s.id }}">Open</a>
+  <a{% if tab == "incidents" %} class="on"{% endif %} href="/services/{{ s.id }}/incidents">All incidents</a>
   <a{% if tab == "integrations" %} class="on"{% endif %} href="/services/{{ s.id }}/integrations">Integrations <span class="pill">{{ integrations.len() }}</span></a>
   <a{% if tab == "settings" %} class="on"{% endif %} href="/services/{{ s.id }}/settings">Settings</a>
-  <a href="/incidents?service={{ s.id }}&amp;status=any&amp;since=all">Incidents</a>
 </div>
 
-{% if tab == "activity" %}
-<div class="card">
-  {% if incidents.is_empty() %}
-  <div class="empty"><b>No incidents yet.</b><p class="muted">Add an integration, or trigger an alert from the button above, to see one here.</p></div>
-  {% else %}
-  <table class="t">
-    <thead><tr><th>#</th><th>Status</th><th>Priority</th><th>Urgency</th><th>Title</th><th>Created</th></tr></thead>
-    <tbody>
-      {% for r in incidents %}
-      <tr>
-        <td class="muted">#{{ r.number }}</td>
-        <td><span class="badge {{ r.status }}">{{ r.status_label }}</span>{% if r.drill %} <span class="badge drill">Drill</span>{% endif %}</td>
-        <td>{% if !r.priority.is_empty() %}<span class="prio {{ r.priority_class }}">{{ r.priority }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-        <td><span class="urg {{ r.urgency }}">{{ r.urgency_label }}</span></td>
-        <td class="title"><a href="/incidents/{{ r.number }}">{{ r.title }}</a></td>
-        <td class="nw">{{ r.created }}<div class="sub">{{ r.created_ago }}</div></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
+{% if tab == "activity" || tab == "incidents" %}
+<div class="grid2">
+  <div class="card">
+    {% if incidents.is_empty() %}
+    <div class="empty">{% if tab == "activity" %}<b>All clear.</b><p class="muted">Nothing is open on {{ s.name }}. <a href="/services/{{ s.id }}/incidents">See past incidents</a></p>{% else %}<b>No incidents yet.</b><p class="muted">Add an integration so something can send alerts here.</p>{% endif %}</div>
+    {% else %}
+    {% let rows = incidents %}{% let ticks = false %}{% let show_service = false %}
+    {% include "_incident_rows.html" %}
+    {% endif %}
+  </div>
+  {% include "_service_side.html" %}
 </div>
-
-{% if !suppressed.is_empty() %}
-<div class="card spaced">
-  <div class="card-head pad"><h2>Suppressed during maintenance</h2></div>
-  <table class="t">
-    <thead><tr><th>Alert</th><th>Source</th><th>Received</th></tr></thead>
-    <tbody>{% for x in suppressed %}<tr><td>{{ x.title }}</td><td>{{ x.source }}</td><td class="nw">{{ x.at }}</td></tr>{% endfor %}</tbody>
-  </table>
-</div>
-{% endif %}
 
 {% else if tab == "integrations" %}
 {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
@@ -72,73 +54,40 @@
   <div class="stack">
     <div class="card">
       {% if integrations.is_empty() %}
-      <div class="empty"><b>No integrations yet.</b><p class="muted">An integration is a key a source uses to send alerts to {{ s.name }}.</p>{% if l.is_admin %}<p><a class="btn primary" href="/services/{{ s.id }}/integrations/new">+ Add integration</a></p>{% endif %}</div>
+      <div class="empty"><b>No integrations yet.</b><p class="muted">An integration is how a source, like a Grafana contact point or a script, sends alerts to {{ s.name }}.</p>{% if l.is_admin %}<p><a class="btn primary" href="/services/{{ s.id }}/integrations/new">+ Add integration</a></p>{% endif %}</div>
       {% else %}
-      <table class="t">
-        <thead><tr><th>Integration</th><th>Type</th><th>Key</th><th>Last alert</th><th></th></tr></thead>
-        <tbody>
-          {% for i in integrations %}
-          <tr>
-            <td class="title"><span class="src"><i class="{{ i.icon.class }}">{{ i.icon.letters }}</i></span> <a href="/integrations/{{ i.id }}">{{ i.name }}</a></td>
-            <td>{{ i.kind_label }}</td>
-            <td><code>{{ i.key_hint }}</code></td>
-            <td class="nw">{{ i.last_event }}</td>
-            <td class="nw"><a class="btn sm" href="/integrations/{{ i.id }}">Setup guide</a></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <ul class="slist">
+        {% for i in integrations %}
+        <li class="srow">
+          <span class="src big"><i class="{{ i.icon.class }}">{{ i.icon.letters }}</i></span>
+          <div class="main"><a class="ttl" href="/integrations/{{ i.id }}">{{ i.name }}</a><div class="sub">{{ i.kind_label }} · key ending <code>{{ i.key_hint }}</code></div></div>
+          <span class="facts">{% if i.never %}<span class="warn-text" title="Nothing has used its key yet">Never used</span>{% else %}<span class="muted">Last alert {{ i.last_event }}</span>{% endif %}</span>
+          <span class="row-actions">
+            <a class="btn sm" href="/integrations/{{ i.id }}">Setup guide</a>
+            {% if l.is_admin %}<form method="post" action="/integrations/{{ i.id }}/delete" class="inline" hx-confirm="Delete {{ i.name }}? Its key stops working at once."><button class="btn sm danger">Delete</button></form>{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
       {% endif %}
     </div>
     {% include "_send_examples.html" %}
   </div>
-  <div class="stack">
-    <div class="card pad">
-      <h3>Settings</h3>
-      <dl class="kv">
-        <dt>Default urgency</dt><dd><span class="urg {{ s.default_urgency }}">{% if s.default_urgency == "high" %}High{% else %}Low{% endif %}</span></dd>
-        <dt>Escalation</dt><dd>{% if let Some(pid) = s.policy_id %}<a href="/escalation-policies/{{ pid }}">{{ s.policy_name.as_deref().unwrap_or("") }}</a>{% else %}<span class="muted">None: assigns nobody</span>{% endif %}</dd>
-        <dt>Grouping</dt><dd>{% if s.group_window_min == 0 %}Off: each alert opens its own incident{% else %}Alerts within {{ s.group_window_min }} minutes join one incident{% endif %}</dd>
-        <dt>Trigger delay</dt><dd>{% if s.trigger_delay_min == 0 %}<span class="muted">Off</span>{% else %}{{ s.trigger_delay_min }} minutes{% endif %}</dd>
-        <dt>Ack timeout</dt><dd>{% if s.ack_timeout_min == 0 %}<span class="muted">Off</span>{% else %}{{ s.ack_timeout_min }} minutes{% endif %}</dd>
-        <dt>Auto-resolve</dt><dd>{% if s.auto_resolve_min == 0 %}<span class="muted">Off</span>{% else %}After {{ s.auto_resolve_min }} quiet minutes{% endif %}</dd>
-      </dl>
-      {% if l.is_admin %}<p class="side-action"><a class="btn sm" href="/services/{{ s.id }}/settings">Edit settings</a></p>{% endif %}
-    </div>
-    <div class="card pad">
-      <h3>Severity mapping</h3>
-      <table class="t">
-        <thead><tr><th>Severity</th><th>Urgency</th><th>Priority</th></tr></thead>
-        <tbody>
-          {% for (sev, m) in mapping %}
-          <tr><td><code>{{ sev }}</code></td><td><span class="urg {{ m.urgency.as_str() }}">{{ m.urgency.label() }}</span></td><td>{% if let Some(p) = m.priority %}<span class="prio p{{ p.0 }}">{{ p.label() }}</span>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      <p class="hint">An alert's own urgency or priority wins over this.</p>
-    </div>
-  </div>
+  {% include "_service_side.html" %}
 </div>
 
 {% else %}
 {% if l.is_admin %}
-<form method="post" action="/services/{{ s.id }}/settings" class="card pad sheet wide">
-  {% let f = s.fields() %}
-  {% include "_service_form.html" %}
-  <div class="row"><button class="btn primary">Save</button></div>
-</form>
-{% else %}
-<div class="card pad sheet">
-  <dl class="kv">
-    <dt>Default urgency</dt><dd><span class="urg {{ s.default_urgency }}">{% if s.default_urgency == "high" %}High{% else %}Low{% endif %}</span></dd>
-    <dt>Escalation</dt><dd>{{ s.policy_name.as_deref().unwrap_or("None") }}</dd>
-    <dt>Grouping</dt><dd>{% if s.group_window_min == 0 %}Off: every alert opens its own incident{% else %}Alerts within {{ s.group_window_min }} minutes join one incident{% endif %}</dd>
-    <dt>Trigger delay</dt><dd>{{ s.trigger_delay_min }} minutes</dd>
-    <dt>Ack timeout</dt><dd>{{ s.ack_timeout_min }} minutes</dd>
-    <dt>Auto-resolve</dt><dd>{{ s.auto_resolve_min }} minutes</dd>
-  </dl>
-  <p class="hint">Only admins can change these. 0 minutes is off.</p>
+<div class="grid2">
+  <form method="post" action="/services/{{ s.id }}/settings" class="card pad">
+    {% let f = s.fields() %}
+    {% include "_service_form.html" %}
+    <div class="row"><button class="btn primary">Save</button></div>
+  </form>
+  {% include "_service_help.html" %}
 </div>
+{% else %}
+<div class="sheet">{% include "_service_side.html" %}<p class="hint">Only admins can change these.</p></div>
 {% endif %}
 {% endif %}
 {% endblock %}

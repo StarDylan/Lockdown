@@ -28,17 +28,14 @@ async fn post(h: &Hub, path: &str, auth: Option<&str>, body: impl Into<Body>) ->
 async fn json_with_a_header_key_opens_an_incident() {
     let h = hub().await;
     let k = key(&h, "api").await;
-    let body = json!({"title": "Washer finished", "dedup": "washer", "urgency": "low", "priority": "p4", "details": {"cycle": "cotton"}});
+    let body = json!({"title": "Washer finished", "dedup": "washer", "urgency": "low", "details": {"cycle": "cotton"}});
     let (r, v) = post(&h, "/api/v2/alerts", Some(&k), body.to_string()).await;
     assert_eq!(r.status, StatusCode::CREATED, "{}", r.body);
     assert_eq!(
         (v["ok"].clone(), v["result"].clone(), v["dedup"].clone()),
         (json!(true), json!("created"), json!("washer"))
     );
-    assert_eq!(
-        (v["urgency"].clone(), v["priority"].clone()),
-        (json!("low"), json!("P4"))
-    );
+    assert_eq!(v["urgency"], json!("low"));
     let n = v["incident"].as_i64().unwrap();
     assert_eq!(
         v["incident_url"],
@@ -86,7 +83,7 @@ async fn plain_text_with_the_key_in_the_path() {
         .unwrap();
     assert_eq!(
         (i.title.as_str(), i.urgency.as_str()),
-        ("Printer is out of paper", "high")
+        ("Printer is out of paper", "urgent")
     );
     assert_eq!(i.source_name.as_deref(), Some("Washer script"));
 }
@@ -116,9 +113,9 @@ async fn errors_say_what_to_fix() {
         ),
         (
             Some(&k),
-            r#"{"title":"x","urgency":"urgent"}"#,
+            r#"{"title":"x","urgency":"high"}"#,
             StatusCode::BAD_REQUEST,
-            "urgency must be \"high\" or \"low\", not \"urgent\"",
+            "urgency must be \"emergency\", \"urgent\" or \"low\", not \"high\"",
         ),
         (
             Some(&k),
@@ -207,7 +204,7 @@ async fn grafana_through_events_v2_opens_and_resolves() {
     );
     let n = v["incident"].as_i64().unwrap();
     let i = db::incident(&h.state.engine.db, n).await.unwrap().unwrap();
-    assert_eq!((i.urgency.as_str(), i.priority), ("high", Some(2)));
+    assert_eq!(i.urgency.as_str(), "emergency");
     let a = &db::alerts_for(&h.state.engine.db, n).await.unwrap()[0];
     assert_eq!(a.source, "grafana.lan");
     let details: Value = serde_json::from_str(&a.details_json).unwrap();

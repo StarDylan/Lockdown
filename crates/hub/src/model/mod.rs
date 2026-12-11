@@ -1,67 +1,51 @@
-//! Urgency, priority, severity and statuses (docs/model.md, V6).
+//! Urgency, severity and statuses (docs/model.md, V43).
 
 use serde::{Deserialize, Serialize};
 
 mod notify;
 pub use notify::*;
 
+/// How bad an incident is, and so which of a person's rule lists runs
+/// (V43). Ordered least to most urgent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Urgency {
     Low,
-    High,
+    Urgent,
+    Emergency,
 }
 
 impl Urgency {
+    /// Most urgent first, as pages list them.
+    pub const ALL: [Urgency; 3] = [Urgency::Emergency, Urgency::Urgent, Urgency::Low];
     pub fn as_str(self) -> &'static str {
         match self {
-            Urgency::High => "high",
+            Urgency::Emergency => "emergency",
+            Urgency::Urgent => "urgent",
             Urgency::Low => "low",
         }
     }
     pub fn label(self) -> &'static str {
         match self {
-            Urgency::High => "High",
-            Urgency::Low => "Low",
+            Urgency::Emergency => "Emergency",
+            Urgency::Urgent => "Urgent",
+            Urgency::Low => "Can wait",
+        }
+    }
+    /// What each level is for, under the picker.
+    pub fn hint(self) -> &'static str {
+        match self {
+            Urgency::Emergency => "Wake people up: smoke, water, a door at night.",
+            Urgency::Urgent => "Needs someone soon, but not at 3 AM if it can wait.",
+            Urgency::Low => "Worth knowing about; handle it when convenient.",
         }
     }
     pub fn parse(s: &str) -> Option<Urgency> {
         match s.trim().to_ascii_lowercase().as_str() {
-            "high" => Some(Urgency::High),
+            "emergency" => Some(Urgency::Emergency),
+            "urgent" => Some(Urgency::Urgent),
             "low" => Some(Urgency::Low),
             _ => None,
-        }
-    }
-}
-
-/// P1 (worst) to P5, stored as 1 to 5.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct Priority(pub u8);
-
-impl Priority {
-    /// "P2", "p2", "2".
-    pub fn parse(s: &str) -> Option<Priority> {
-        let s = s.trim();
-        let digits = s.strip_prefix(['P', 'p']).unwrap_or(s);
-        match digits.parse::<u8>() {
-            Ok(n @ 1..=5) => Some(Priority(n)),
-            _ => None,
-        }
-    }
-    pub fn from_db(n: Option<i64>) -> Option<Priority> {
-        n.and_then(|n| u8::try_from(n).ok())
-            .filter(|n| (1..=5).contains(n))
-            .map(Priority)
-    }
-    pub fn label(self) -> String {
-        format!("P{}", self.0)
-    }
-    /// The worse (lower-numbered) of two priorities, where none is the least.
-    pub fn worst(a: Option<Priority>, b: Option<Priority>) -> Option<Priority> {
-        match (a, b) {
-            (Some(x), Some(y)) => Some(Priority(x.0.min(y.0))),
-            (x, None) => x,
-            (None, y) => y,
         }
     }
 }
@@ -94,13 +78,12 @@ impl Severity {
             Severity::Info => "info",
         }
     }
-    /// The default severity mapping (model.md). Each service can edit its own (`SeverityMap`).
-    pub fn mapping(self) -> (Urgency, Priority) {
+    /// The fixed severity mapping (model.md, V44).
+    pub fn urgency(self) -> Urgency {
         match self {
-            Severity::Critical => (Urgency::High, Priority(2)),
-            Severity::Error => (Urgency::High, Priority(3)),
-            Severity::Warning => (Urgency::Low, Priority(4)),
-            Severity::Info => (Urgency::Low, Priority(5)),
+            Severity::Critical => Urgency::Emergency,
+            Severity::Error => Urgency::Urgent,
+            Severity::Warning | Severity::Info => Urgency::Low,
         }
     }
 }
@@ -163,21 +146,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn priorities_parse_loosely() {
-        assert_eq!(Priority::parse("P1"), Some(Priority(1)));
-        assert_eq!(Priority::parse("p5"), Some(Priority(5)));
-        assert_eq!(Priority::parse(" 3 "), Some(Priority(3)));
-        assert_eq!(Priority::parse("P6"), None);
-        assert_eq!(Priority::parse("high"), None);
-    }
-
-    #[test]
-    fn worst_priority_wins() {
-        let (p2, p4) = (Some(Priority(2)), Some(Priority(4)));
-        assert_eq!(Priority::worst(p4, p2), p2);
-        assert_eq!(Priority::worst(None, p4), p4);
-        assert_eq!(Priority::worst(None, None), None);
-        assert!(Urgency::High > Urgency::Low);
+    fn urgency_parses_and_orders() {
+        assert_eq!(Urgency::parse(" Emergency "), Some(Urgency::Emergency));
+        assert_eq!(Urgency::parse("high"), None);
+        assert!(Urgency::Emergency > Urgency::Urgent && Urgency::Urgent > Urgency::Low);
+        assert_eq!(Severity::Critical.urgency(), Urgency::Emergency);
+        assert_eq!(Severity::Info.urgency(), Urgency::Low);
     }
 
     #[test]

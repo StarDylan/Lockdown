@@ -143,7 +143,7 @@ async fn a_trigger_from_ha_pushes_to_dylan_and_the_button_acknowledges() {
     };
     assert_eq!(service, "notify.mobile_app_dylans_iphone");
     assert_eq!(data["message"], "Freezer above -10 °F");
-    assert_eq!(data["title"], format!("P2 · Appliances · #{n}"));
+    assert_eq!(data["title"], format!("Emergency · Appliances · #{n}"));
     assert_eq!(data["data"]["push"]["interruption-level"], "critical");
     assert_eq!(data["data"]["push"]["sound"]["critical"], 1);
     assert_eq!(data["data"]["tag"], format!("lockdown-{n}"));
@@ -214,7 +214,7 @@ async fn deliveries_say_when_ha_is_away_or_refuses() {
     let away = d.iter().find(|d| d.result == "not_connected").unwrap();
     assert_eq!(
         away.reason.as_deref(),
-        Some("Not sent: Home Assistant isn't connected.")
+        Some("Not sent: Home Assistant isn't connected. Whether Dylan is at a computer is unknown, so it ran anyway.")
     );
 
     let ha = FakeHa::connect(&h.state);
@@ -241,7 +241,7 @@ async fn deliveries_say_when_ha_is_away_or_refuses() {
     let failed = d.iter().find(|d| d.result == "failed").unwrap();
     assert_eq!(
         failed.reason.as_deref(),
-        Some("Failed: Home Assistant said: Service not found.")
+        Some("Failed: Home Assistant said: Service not found. Whether Dylan is at a computer is unknown, so it ran anyway.")
     );
 }
 

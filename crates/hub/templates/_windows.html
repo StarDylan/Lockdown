@@ -1,16 +1,14 @@
-<table class="t">
-  <thead><tr><th>State</th><th>Services</th><th>From</th><th>Until</th><th>Suppressed</th><th>Description</th><th></th></tr></thead>
-  <tbody>
-    {% for r in rows %}
-    <tr>
-      <td><span class="badge {% if r.state == "Now" %}acknowledged{% else if r.state == "Planned" %}drill{% else %}resolved{% endif %}">{{ r.state }}</span></td>
-      <td>{{ r.w.service_names }}</td>
-      <td class="nw">{{ r.from }}</td>
-      <td class="nw">{{ r.to }}</td>
-      <td>{{ r.w.suppressed }}</td>
-      <td class="small">{{ r.w.description }}{% if let Some(n) = r.w.created_by_name %} <span class="muted">· {{ n }}</span>{% endif %}</td>
-      <td>{% if r.state != "Ended" %}<form method="post" action="/maintenance/{{ r.w.id }}/end" class="inline"><button class="btn sm">{% if r.state == "Now" %}End now{% else %}Cancel{% endif %}</button></form>{% endif %}</td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
+<ul class="slist">
+  {% for r in rows %}
+  <li class="srow">
+    <span class="state"><span class="badge {% if r.state == "Now" %}acknowledged{% else if r.state == "Planned" %}planned{% else %}resolved{% endif %}">{{ r.state }}</span></span>
+    <div class="main">
+      <a class="ttl" href="/maintenance/{{ r.w.id }}">{% if r.w.description.is_empty() %}{{ r.covers }}{% else %}{{ r.w.description }}{% endif %}</a>
+      <div class="sub">{% if r.w.all_services %}<b>Everything</b>{% else %}{{ r.covers }}{% endif %}{% if let Some(n) = r.w.created_by_name %} · <span class="muted">by {{ n }}</span>{% endif %}</div>
+    </div>
+    <span class="facts" title="{{ r.exact }}"><span>{{ r.when }}</span><span class="muted">{{ r.length }}</span></span>
+    <span class="facts"><a class="muted" href="/maintenance/{{ r.w.id }}#held">{{ r.w.suppressed }} held back</a></span>
+    <span class="row-actions">{% if r.state != "Ended" %}<a class="btn sm" href="/maintenance/{{ r.w.id }}">Edit</a><form method="post" action="/maintenance/{{ r.w.id }}/end" class="inline"><button class="btn sm">{% if r.state == "Now" %}End now{% else %}Cancel{% endif %}</button></form>{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>

@@ -7,7 +7,7 @@ use super::outside::NoticeEvent;
 use super::status::set_status;
 use super::{log, note, Actor, Engine, Tx};
 use crate::db;
-use crate::model::{Priority, Status, Urgency};
+use crate::model::{Status, Urgency};
 use crate::time::{clock_time, date_time, Millis, DAY, MINUTE};
 use anyhow::{bail, Result};
 
@@ -177,7 +177,7 @@ impl Engine {
             let text = format!("Merged #{n} into this incident by {who}: {}", i.title);
             log(&mut tx, into, now, "merged", by.person_id(), &text, None).await?;
             let u = Urgency::parse(&i.urgency).unwrap_or(Urgency::Low);
-            raise(&mut tx, into, u, Priority::from_db(i.priority), now).await?;
+            raise(&mut tx, into, u, now).await?;
             merged.push(n);
         }
         if !text.trim().is_empty() && !merged.is_empty() {

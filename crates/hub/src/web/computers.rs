@@ -11,6 +11,7 @@ use crate::db::{self, Device, Person};
 use crate::time::date_time;
 use askama::Template;
 use axum::extract::{Form, Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use axum::Router;
@@ -82,7 +83,12 @@ async fn link_form(State(s): St, u: User, Query(mut q): Query<LinkQuery>) -> Web
     }))
 }
 
-async fn link(State(s): St, u: User, Form(q): Form<LinkQuery>) -> WebResult<Response> {
+async fn link(
+    State(s): St,
+    u: User,
+    headers: HeaderMap,
+    Form(q): Form<LinkQuery>,
+) -> WebResult<Response> {
     if !q.is_from_agent() {
         return Err(bad_request(NOT_FROM_AGENT));
     }
@@ -104,7 +110,14 @@ async fn link(State(s): St, u: User, Form(q): Form<LinkQuery>) -> WebResult<Resp
         challenge: q.challenge.clone(),
         at: s.engine.now(),
     });
-    Ok(Redirect::to(&callback_url(q.port, &code, &q.state)).into_response())
+    let back = callback_url(q.port, &code, &q.state);
+    // htmx would follow a redirect itself, with its own headers, and the
+    // agent's one-page server refuses that cross-site request: tell it to
+    // send the browser there instead. (The form also opts out of htmx.)
+    if headers.contains_key("hx-request") {
+        return Ok(([("hx-redirect", back)], StatusCode::OK).into_response());
+    }
+    Ok(Redirect::to(&back).into_response())
 }
 
 /// Unpairs a computer: its token stops working, its connection closes and

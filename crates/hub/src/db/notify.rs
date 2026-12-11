@@ -1,5 +1,4 @@
-//! Each person's contact methods and notification rules, and the deliveries
-//! sent to them (notifications.md).
+//! Each person's contact methods and notification rules (notifications.md).
 
 use crate::model::{Condition, MethodKind, Urgency};
 use crate::time::Millis;
@@ -44,7 +43,7 @@ impl Rule {
         MethodKind::parse(&self.kind).unwrap_or(MethodKind::Notify)
     }
     pub fn urgency(&self) -> Urgency {
-        Urgency::parse(&self.urgency).unwrap_or(Urgency::High)
+        Urgency::parse(&self.urgency).unwrap_or(Urgency::Urgent)
     }
     pub fn conditions(&self) -> Vec<Condition> {
         Condition::parse_list(&self.conditions)
@@ -68,9 +67,13 @@ impl Rule {
             n => format!("After {n} minutes"),
         }
     }
-    /// "high urgency, immediately, only if home", for the timeline.
+    /// "Emergency incidents, immediately, only if home", for the timeline.
     pub fn summary(&self) -> String {
-        let mut s = format!("{} urgency, {}", self.urgency, self.when().to_lowercase());
+        let mut s = format!(
+            "{} incidents, {}",
+            self.urgency().label(),
+            self.when().to_lowercase()
+        );
         if self.repeat_min > 0 {
             s += &format!(", every {} min until acknowledged", self.repeat_min);
         }
@@ -242,50 +245,16 @@ pub fn default_rules() -> Vec<RuleFields> {
         conditions: Condition::parse_list(conditions),
     };
     vec![
-        r(Urgency::High, MethodKind::Desktop, "takeover", ""),
-        r(Urgency::High, MethodKind::Push, "critical", ""),
+        r(Urgency::Emergency, MethodKind::Desktop, "takeover", ""),
+        r(Urgency::Emergency, MethodKind::Push, "critical", ""),
+        r(Urgency::Urgent, MethodKind::Desktop, "popup", ""),
+        r(
+            Urgency::Urgent,
+            MethodKind::Push,
+            "time_sensitive",
+            "!at_computer",
+        ),
         r(Urgency::Low, MethodKind::Desktop, "banner", ""),
         r(Urgency::Low, MethodKind::Push, "quiet", "!at_computer"),
     ]
-}
-
-/// One notification and what became of it.
-#[derive(Debug, Clone, FromRow, Serialize)]
-pub struct Delivery {
-    pub id: i64,
-    pub incident: i64,
-    pub person_id: i64,
-    pub person_name: String,
-    pub contact_method_id: Option<i64>,
-    pub label: String,
-    pub at: Millis,
-    pub result: String,
-    pub reason: Option<String>,
-}
-
-const DELIVERY_SELECT: &str = "SELECT d.id, d.incident, d.person_id, p.name AS person_name,
-    d.contact_method_id, d.label, d.at, d.result, d.reason
-  FROM deliveries d JOIN people p ON p.id = d.person_id";
-
-pub async fn incident_deliveries(pool: &SqlitePool, incident: i64) -> Result<Vec<Delivery>> {
-    Ok(sqlx::query_as(&format!(
-        "{DELIVERY_SELECT} WHERE d.incident = ? ORDER BY d.at, d.id"
-    ))
-    .bind(incident)
-    .fetch_all(pool)
-    .await?)
-}
-
-pub async fn person_deliveries(
-    pool: &SqlitePool,
-    person: i64,
-    limit: i64,
-) -> Result<Vec<Delivery>> {
-    Ok(sqlx::query_as(&format!(
-        "{DELIVERY_SELECT} WHERE d.person_id = ? ORDER BY d.at DESC, d.id DESC LIMIT ?"
-    ))
-    .bind(person)
-    .bind(limit)
-    .fetch_all(pool)
-    .await?)
 }

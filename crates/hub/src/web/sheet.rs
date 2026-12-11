@@ -26,7 +26,7 @@ const ACTIONS: [(&str, &str, &str); 7] = [
 ];
 
 /// Snooze choices: (minutes, label).
-const SNOOZES: [(i64, &str); 5] = [
+pub const SNOOZES: [(i64, &str); 5] = [
     (60, "1 hour"),
     (240, "4 hours"),
     (480, "8 hours"),

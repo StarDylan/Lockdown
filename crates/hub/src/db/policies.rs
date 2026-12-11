@@ -210,3 +210,36 @@ pub async fn person_policies(pool: &SqlitePool, person: i64) -> Result<Vec<(i64,
     .fetch_all(pool)
     .await?)
 }
+
+/// Adds a person to one layer of a policy (`layer` counts from 1), from
+/// their profile. Returns false if the policy has no such layer.
+pub async fn add_to_layer(pool: &SqlitePool, policy: i64, layer: i64, person: i64) -> Result<bool> {
+    let id: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM policy_layers WHERE policy_id = ? ORDER BY position, id LIMIT 1 OFFSET ?",
+    )
+    .bind(policy)
+    .bind(layer - 1)
+    .fetch_optional(pool)
+    .await?;
+    let Some(id) = id else { return Ok(false) };
+    sqlx::query("INSERT OR IGNORE INTO layer_targets (layer_id, person_id) VALUES (?, ?)")
+        .bind(id)
+        .bind(person)
+        .execute(pool)
+        .await?;
+    Ok(true)
+}
+
+/// Takes a person out of every layer of a policy that names them. Layers
+/// set to Everyone still reach them.
+pub async fn remove_from_policy(pool: &SqlitePool, policy: i64, person: i64) -> Result<()> {
+    sqlx::query(
+        "DELETE FROM layer_targets WHERE person_id = ?
+           AND layer_id IN (SELECT id FROM policy_layers WHERE policy_id = ?)",
+    )
+    .bind(person)
+    .bind(policy)
+    .execute(pool)
+    .await?;
+    Ok(())
+}

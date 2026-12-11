@@ -1,0 +1,11 @@
+<li class="rule-edit"{% if let Some(id) = v.rule_id %} id="rule-{{ id }}"{% endif %}>
+  <form method="post" action="{% if let Some(id) = v.rule_id %}/people/{{ v.p.id }}/rules/{{ id }}{% else %}/people/{{ v.p.id }}/rules/new{% endif %}" data-rule-form hx-boost="false">
+    {% include "_rule_fields.html" %}
+    <div class="row tight">
+      <button class="btn sm primary">{% if v.rule_id.is_some() %}Save{% else %}Add rule{% endif %}</button>
+      <a class="btn sm" href="/people/{{ v.p.id }}">Cancel</a>
+      <span class="spacer"></span>
+      {% if let Some(id) = v.rule_id %}<button class="btn sm danger" formaction="/people/{{ v.p.id }}/rules/{{ id }}/delete" hx-confirm="Delete this rule?">Delete</button>{% endif %}
+    </div>
+  </form>
+</li>

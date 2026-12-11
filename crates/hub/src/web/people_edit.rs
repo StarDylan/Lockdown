@@ -1,10 +1,14 @@
 //! Adding, editing and deleting notification rules (notifications.md).
+//! The person page edits them in place (V50): `?inline=1` answers with just
+//! the form, which htmx puts in the list; without JavaScript the same form
+//! is a page of its own.
 
 use super::auth::Layout;
 use super::people::load;
-use super::{bad_request, form_values, not_found, render, St, User, WebResult};
+use super::rule_parse::parse;
+use super::{not_found, render, St, User, WebResult};
 use crate::db::{self, ContactMethod, Person, RuleFields};
-use crate::model::{Condition, MethodKind, Signal, Urgency};
+use crate::model::{MethodKind, Signal, Urgency};
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
@@ -18,12 +22,13 @@ struct Target {
     kind: MethodKind,
 }
 
-#[derive(Template)]
-#[template(path = "rule_form.html")]
-struct RulePage {
-    l: Layout,
+/// The rule form's values, shared by its page and its inline version.
+struct RuleView {
     p: Person,
     rule_id: Option<i64>,
+    /// Makes element IDs unique when several forms share a page.
+    key: String,
+    levels: [Urgency; 3],
     urgency: &'static str,
     delay: i64,
     target: String,
@@ -31,14 +36,29 @@ struct RulePage {
     repeat: i64,
     /// Signal, its two phrases, and "", "yes" or "no".
     conditions: Vec<(&'static str, &'static str, &'static str, &'static str)>,
+    has_conditions: bool,
     targets: Vec<Target>,
     kinds: [MethodKind; 4],
     error: Option<String>,
 }
 
+#[derive(Template)]
+#[template(path = "rule_form.html")]
+struct RulePage {
+    l: Layout,
+    v: RuleView,
+}
+
+#[derive(Template)]
+#[template(path = "_rule_inline.html")]
+struct RuleInline {
+    v: RuleView,
+}
+
 #[derive(Deserialize)]
 pub struct RuleQuery {
     urgency: Option<String>,
+    inline: Option<String>,
 }
 
 fn targets(methods: &[ContactMethod]) -> Vec<Target> {
@@ -65,6 +85,7 @@ async fn rule_page(
     rule_id: Option<i64>,
     f: &RuleFields,
     error: Option<String>,
+    inline: bool,
 ) -> WebResult<Response> {
     let methods = db::contact_methods(&s.engine.db, p.id).await?;
     let target = match f.contact_method_id {
@@ -88,20 +109,31 @@ async fn rule_page(
     } else {
         "Add a notification rule"
     };
-    Ok(render(&RulePage {
-        l: u.layout("people", format!("{title} for {}", p.name)),
+    let l = u.layout("people", format!("{title} for {}", p.name));
+    let v = RuleView {
+        key: rule_id.map_or_else(
+            || format!("new-{}", f.urgency.as_str()),
+            |id| id.to_string(),
+        ),
         p,
         rule_id,
+        levels: Urgency::ALL,
         urgency: f.urgency.as_str(),
         delay: f.delay_min,
         target,
         style: f.style.clone(),
         repeat: f.repeat_min,
         conditions,
+        has_conditions: !f.conditions.is_empty(),
         targets: targets(&methods),
         kinds: MethodKind::ALL,
         error,
-    }))
+    };
+    Ok(if inline {
+        render(&RuleInline { v })
+    } else {
+        render(&RulePage { l, v })
+    })
 }
 
 pub async fn rule_new(
@@ -116,7 +148,7 @@ pub async fn rule_new(
             .urgency
             .as_deref()
             .and_then(Urgency::parse)
-            .unwrap_or(Urgency::High),
+            .unwrap_or(Urgency::Emergency),
         delay_min: 0,
         contact_method_id: None,
         kind: MethodKind::Push,
@@ -124,13 +156,14 @@ pub async fn rule_new(
         repeat_min: 0,
         conditions: vec![],
     };
-    rule_page(&s, &u, p, None, &f, None).await
+    rule_page(&s, &u, p, None, &f, None, q.inline.is_some()).await
 }
 
 pub async fn rule_edit(
     State(s): St,
     u: User,
     Path((id, rid)): Path<(i64, i64)>,
+    Query(q): Query<RuleQuery>,
 ) -> WebResult<Response> {
     let p = load(&s, &u, id, true).await?;
     let r = db::rule(&s.engine.db, rid)
@@ -146,71 +179,7 @@ pub async fn rule_edit(
         repeat_min: r.repeat_min,
         conditions: r.conditions(),
     };
-    rule_page(&s, &u, p, Some(rid), &f, None).await
-}
-
-/// Reads the rule form; the style falls back to the method's first one.
-async fn parse(
-    s: &super::AppState,
-    person: i64,
-    body: &[u8],
-) -> WebResult<Result<RuleFields, (RuleFields, String)>> {
-    let one = |k: &str| form_values(body, k).pop().unwrap_or_default();
-    let (method, kind) = match one("target").split_once(':') {
-        Some(("method", id)) => {
-            let m = db::contact_method(&s.engine.db, id.parse().unwrap_or(0))
-                .await?
-                .filter(|m| m.person_id == person)
-                .ok_or_else(|| bad_request("That contact method isn't this person's."))?;
-            (Some(m.id), m.kind())
-        }
-        Some(("every", k)) => (None, MethodKind::parse(k).unwrap_or(MethodKind::Push)),
-        _ => (None, MethodKind::Push),
-    };
-    let style = Some(one(&format!("style_{}", kind.as_str())))
-        .filter(|st| kind.has_style(st))
-        .unwrap_or_else(|| kind.styles()[0].0.to_string());
-    let conditions = Signal::ALL
-        .iter()
-        .filter_map(|sig| match one(&format!("if_{}", sig.as_str())).as_str() {
-            "yes" => Some(Condition {
-                signal: *sig,
-                want: true,
-            }),
-            "no" => Some(Condition {
-                signal: *sig,
-                want: false,
-            }),
-            _ => None,
-        })
-        .collect();
-    let num = |k: &str| one(k).trim().parse::<i64>();
-    let f = RuleFields {
-        urgency: Urgency::parse(&one("urgency")).unwrap_or(Urgency::High),
-        delay_min: num("delay").unwrap_or(-1),
-        contact_method_id: method,
-        kind,
-        style,
-        repeat_min: if one("repeats").is_empty() {
-            0
-        } else {
-            num("repeat").unwrap_or(-1)
-        },
-        conditions,
-    };
-    let error = if !(0..=1440).contains(&f.delay_min) {
-        Some("When is 0 to 1440 minutes after being assigned.")
-    } else if !(0..=1440).contains(&f.repeat_min)
-        || (!one("repeats").is_empty() && f.repeat_min < 1)
-    {
-        Some("Repeats are every 1 to 1440 minutes.")
-    } else {
-        None
-    };
-    Ok(match error {
-        Some(e) => Err((f, e.into())),
-        None => Ok(f),
-    })
+    rule_page(&s, &u, p, Some(rid), &f, None, q.inline.is_some()).await
 }
 
 pub async fn rule_create(
@@ -225,7 +194,7 @@ pub async fn rule_create(
             db::create_rule(&s.engine.db, id, &f, s.engine.now()).await?;
             Ok(Redirect::to(&format!("/people/{id}")).into_response())
         }
-        Err((f, e)) => rule_page(&s, &u, p, None, &f, Some(e)).await,
+        Err((f, e)) => rule_page(&s, &u, p, None, &f, Some(e), false).await,
     }
 }
 
@@ -247,7 +216,7 @@ pub async fn rule_save(
             db::update_rule(&s.engine.db, rid, &f).await?;
             Ok(Redirect::to(&format!("/people/{id}")).into_response())
         }
-        Err((f, e)) => rule_page(&s, &u, p, Some(rid), &f, Some(e)).await,
+        Err((f, e)) => rule_page(&s, &u, p, Some(rid), &f, Some(e), false).await,
     }
 }
 

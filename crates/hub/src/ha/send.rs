@@ -9,15 +9,9 @@ use crate::model::{MethodKind, Signal};
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
 
-/// "P2 · Appliances · #1041".
+/// "Urgent · Appliances · #1041".
 fn heading(n: &Notice) -> String {
-    let mut parts = vec![];
-    if let Some(p) = n.priority {
-        parts.push(p.label().to_string());
-    }
-    parts.push(n.service.clone());
-    parts.push(format!("#{}", n.incident));
-    parts.join(" · ")
+    format!("{} · {} · #{}", n.urgency.label(), n.service, n.incident)
 }
 
 fn tag(n: &Notice) -> String {
@@ -34,10 +28,8 @@ pub fn call_for(m: &ContactMethod, n: &Notice) -> Option<(String, Value)> {
             "number": n.incident,
             "title": n.title,
             "urgency": n.urgency.as_str(),
-            "priority": n.priority.map(|p| p.label()),
             "service": n.service,
             "url": n.url,
-            "drill": n.drill,
             "event": n.event,
         });
         let data = json!({"entity_id": m.address, "variables": vars});

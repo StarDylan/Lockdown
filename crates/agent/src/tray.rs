@@ -34,21 +34,15 @@ impl MenuCmd {
     }
 }
 
-/// "P1 Smoke in the kitchen · #1041 · 5:31 PM · acknowledged by you".
+/// "Emergency: Smoke in the kitchen · #1041 · 5:31 PM · acknowledged by you".
 pub fn incident_label(i: &AgentIncident) -> String {
-    let first = match i.priority {
-        Some(p) => p.to_string(),
-        None => i.urgency.as_str().to_string(),
-    };
     let mut t = format!(
-        "{first} {} · #{} · {}",
+        "{}: {} · #{} · {}",
+        i.urgency.label(),
         i.title,
         i.number,
         fmt::clock(i.created_at)
     );
-    if i.drill {
-        t = format!("DRILL · {t}");
-    }
     if i.acked_by_me {
         t.push_str(" · acknowledged by you");
     } else if i.status == IncidentStatus::Acknowledged {
@@ -198,24 +192,22 @@ mod tests {
     }
 
     #[test]
-    fn incidents_are_labelled_with_priority_and_who_acked() {
+    fn incidents_are_labelled_with_urgency_and_who_acked() {
         let mut i = AgentIncident {
             number: 1041,
             title: "Smoke & heat".into(),
             service: "Home".into(),
             status: IncidentStatus::Acknowledged,
             urgency: lockdown_protocol::Urgency::Low,
-            priority: None,
-            drill: true,
             acked_by_me: false,
             created_at: 0,
         };
         let t = incident_label(&i);
-        assert!(t.starts_with("DRILL · low Smoke & heat · #1041 · "), "{t}");
+        assert!(t.starts_with("Can wait: Smoke & heat · #1041 · "), "{t}");
         assert!(t.ends_with(" · acknowledged"), "{t}");
         i.acked_by_me = true;
-        i.priority = lockdown_protocol::Priority::new(2);
-        assert!(incident_label(&i).contains("P2 Smoke & heat"));
+        i.urgency = lockdown_protocol::Urgency::Emergency;
+        assert!(incident_label(&i).starts_with("Emergency: Smoke & heat"));
         assert!(incident_label(&i).ends_with("acknowledged by you"));
     }
 

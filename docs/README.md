@@ -9,7 +9,7 @@ Status: **all five phases are built** ([`roadmap.md`](roadmap.md)). What's left 
 | [`decisions.md`](decisions.md) | Every decision, with who made it. **Read first** |
 | [`install.md`](install.md) | Installing the hub, connecting sources, Home Assistant and computers, monitoring and backups |
 | [`architecture.md`](architecture.md) | Components, data flow, who owns what, network, environment, hub layout |
-| [`model.md`](model.md) | Services, integrations, alerts, incidents; urgency and priority; dedup and grouping; states and actions; drills |
+| [`model.md`](model.md) | Services, integrations, alerts, incidents; urgency; dedup and grouping; states and actions; opening one by hand |
 | [`api.md`](api.md) | The trigger API, the Events v2-compatible endpoint, Grafana setup, and the scripts API |
 | [`notifications.md`](notifications.md) | Escalation policies, contact methods, notification rules, presence, timers, maintenance windows |
 | [`homeassistant.md`](homeassistant.md) | The HACS integration: setup, connection, pushes, actions, entities |

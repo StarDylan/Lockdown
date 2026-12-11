@@ -2,37 +2,35 @@
 {% block content %}
 <div class="head">
   <h1>Incidents</h1>
-  <span class="toggle" title="This page updates by itself"><i></i>Live</span>
+  <span class="live" data-live-status title="This page updates by itself"><i></i><span>Live</span></span>
   <span class="spacer"></span>
-  <a class="btn" href="/incidents/new?drill=1">Start a drill</a>
-  <a class="btn primary" href="/incidents/new">+ New Incident</a>
+  <a class="btn primary" href="/incidents/new">+ New incident</a>
 </div>
 
 <div class="tiles">
   <a class="tile red" href="{{ f.with("status", "triggered") }}"><div class="n">{{ counts.triggered }}</div><div class="l">Triggered</div></a>
   <a class="tile amber" href="{{ f.with("status", "acknowledged") }}"><div class="n">{{ counts.acknowledged }}</div><div class="l">Acknowledged</div></a>
-  <a class="tile blue" href="{{ f.with("who", "mine") }}"><div class="n">{{ counts.mine }}</div><div class="l">Open and assigned to me</div></a>
-  <a class="tile green" href="{{ f.with("status", "resolved") }}"><div class="n">{{ counts.resolved_since }}</div><div class="l">Resolved in the last 7 days</div></a>
+  <a class="tile blue" href="{{ f.with("who", "mine") }}"><div class="n">{{ counts.mine }}</div><div class="l">Assigned to me</div></a>
+  <a class="tile green" href="{{ f.with("status", "resolved") }}"><div class="n">{{ counts.resolved_since }}</div><div class="l">Resolved this week</div></a>
 </div>
 
 <div class="filters">
   <span class="seg">
-    {% for (v, label) in [("mine", "Assigned to me"), ("all", "All")] %}
-    <a{% if f.who() == *v %} class="on"{% endif %} href="{{ f.with("who", v) }}">{{ label }}</a>
-    {% endfor %}
-  </span>
-  <span class="seg">
-    {% for (v, label) in [("open", "Open"), ("triggered", "Triggered"), ("acknowledged", "Acknowledged"), ("resolved", "Resolved"), ("any", "Any status")] %}
+    {% for (v, label) in [("open", "Open"), ("triggered", "Triggered"), ("acknowledged", "Acknowledged"), ("resolved", "Resolved"), ("any", "All")] %}
     <a{% if f.status() == *v %} class="on"{% endif %} href="{{ f.with("status", v) }}">{{ label }}</a>
     {% endfor %}
   </span>
-  <span class="seg">
-    {% for (v, label) in [("any", "Any urgency"), ("high", "High"), ("low", "Low")] %}
-    <a{% if f.urgency() == *v %} class="on"{% endif %} href="{{ f.with("urgency", v) }}">{{ label }}</a>
-    {% endfor %}
-  </span>
   <form method="get" action="/incidents" class="inline-filter">
-    <input type="hidden" name="who" value="{{ f.who() }}"><input type="hidden" name="status" value="{{ f.status() }}"><input type="hidden" name="urgency" value="{{ f.urgency() }}">
+    <input type="hidden" name="status" value="{{ f.status() }}">
+    <select name="who" onchange="this.form.requestSubmit()" aria-label="Assigned to">
+      <option value="all"{% if f.who() == "all" %} selected{% endif %}>Anyone's</option>
+      <option value="mine"{% if f.who() == "mine" %} selected{% endif %}>Assigned to me</option>
+    </select>
+    <select name="urgency" onchange="this.form.requestSubmit()" aria-label="Urgency">
+      {% for (v, label) in [("any", "Any urgency"), ("emergency", "Emergency"), ("urgent", "Urgent"), ("low", "Can wait")] %}
+      <option value="{{ v }}"{% if f.urgency() == *v %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
     <select name="service" onchange="this.form.requestSubmit()" aria-label="Service">
       <option value="">Any service</option>
       {% for s in services %}<option value="{{ s.id }}"{% if f.service == s.id.to_string() %} selected{% endif %}>{{ s.name }}</option>{% endfor %}
@@ -44,10 +42,6 @@
     </select>
     <noscript><button class="btn sm">Filter</button></noscript>
   </form>
-  <span class="break"></span>
-  {% if !service_name.is_empty() %}<span class="chip"><b>Service</b> is {{ service_name }} <a class="x" href="{{ f.with("service", "") }}" aria-label="Remove">×</a></span>{% endif %}
-  <span class="chip"><b>Resolved</b> {{ since_label }}{% if f.since() != "all" %} <a class="x" href="{{ f.with("since", "all") }}" aria-label="Remove">×</a>{% endif %}</span>
-  <span class="chip">Sorted by <b>Created ↓</b></span>
 </div>
 
 {% include "_incident_table.html" %}

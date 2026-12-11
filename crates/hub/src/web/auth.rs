@@ -46,6 +46,7 @@ impl User {
         Layout {
             title: title.into(),
             nav,
+            person_id: self.person.id,
             name: self.person.name.clone(),
             initials: self.person.initials(),
             is_admin: self.person.is_admin,
@@ -58,6 +59,7 @@ impl User {
 pub struct Layout {
     pub title: String,
     pub nav: &'static str,
+    pub person_id: i64,
     pub name: String,
     pub initials: String,
     pub is_admin: bool,

@@ -71,23 +71,15 @@ pub enum DeckCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Priority, Urgency};
+    use crate::Urgency;
 
-    fn incident(
-        n: i64,
-        title: &str,
-        status: IncidentStatus,
-        urgency: Urgency,
-        p: u8,
-    ) -> AgentIncident {
+    fn incident(n: i64, title: &str, status: IncidentStatus, urgency: Urgency) -> AgentIncident {
         AgentIncident {
             number: n,
             title: title.into(),
             service: "Home".into(),
             status,
             urgency,
-            priority: Priority::new(p),
-            drill: false,
             acked_by_me: false,
             created_at: n * 1000,
         }
@@ -106,15 +98,13 @@ mod tests {
                     1041,
                     "Smoke in the kitchen",
                     IncidentStatus::Triggered,
-                    Urgency::High,
-                    1,
+                    Urgency::Emergency,
                 ),
                 incident(
                     1042,
                     "Freezer warm",
                     IncidentStatus::Acknowledged,
                     Urgency::Low,
-                    3,
                 ),
             ],
         );
@@ -127,8 +117,8 @@ mod tests {
 
     #[test]
     fn colour_is_the_worst_triggered_one() {
-        let acked_red = incident(1, "a", IncidentStatus::Acknowledged, Urgency::High, 1);
-        let blue = incident(2, "b", IncidentStatus::Triggered, Urgency::Low, 1);
+        let acked_red = incident(1, "a", IncidentStatus::Acknowledged, Urgency::Emergency);
+        let blue = incident(2, "b", IncidentStatus::Triggered, Urgency::Low);
         let DeckMessage::Status { colour, .. } =
             DeckMessage::status(true, &[acked_red.clone(), blue]);
         assert_eq!(colour, Some(Colour::Blue));

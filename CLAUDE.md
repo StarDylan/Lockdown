@@ -7,12 +7,12 @@ The owner is Dylan. Every decision is in `docs/decisions.md`: v2's are V1 onward
 ## Before you write code
 1. Read `docs/decisions.md`. Decisions marked **Owner** come from Dylan and must not be changed without asking. Decisions marked **Proposed** are an agent's recommendations that Dylan hasn't explicitly confirmed. Follow them unless you find a concrete reason not to, and if you change one, say so.
 2. Read `docs/roadmap.md` for what's built and what's still to try.
-3. The other docs are the specification. Keep them in sync when the design changes, and add new decisions to `docs/decisions.md` (the next is V43).
+3. The other docs are the specification. Keep them in sync when the design changes, and add new decisions to `docs/decisions.md` (the next is V55).
 
 ## Non-negotiables
 - **Follow PagerDuty.** Services, integrations, escalation policies, incidents and each person's notification rules (V1, V5). The UI is **light mode only** and follows PagerDuty's layout (`docs/ui.md`, V11). There are no on-call schedules.
-- **Urgency and priority** (V6): urgency is high or low and decides how people are told; priority is P1 to P5 (or none) for triage. Red is high urgency with P1 or P2, orange any other high urgency, blue low urgency, green resolved.
-- **Alerts come in through the trigger API** (`docs/api.md`): `POST /api/v2/alerts` with an integration key, or `POST /v2/enqueue` (PagerDuty Events v2) for Grafana's PagerDuty contact point (V3, V4). Home Assistant calls `lockdown.trigger`. Drills are always labelled as drills.
+- **One urgency in three levels** (V43, V44): Emergency (red), Urgent (orange) and Can wait (blue); resolved is green. It decides how people are told, through their rules per level. There's no priority. Severity maps to it in one fixed way (`critical` → Emergency, `error` → Urgent, `warning`/`info` → Can wait).
+- **Alerts come in through the trigger API** (`docs/api.md`): `POST /api/v2/alerts` with an integration key, or `POST /v2/enqueue` (PagerDuty Events v2) for Grafana's PagerDuty contact point (V3, V4). Home Assistant calls `lockdown.trigger`. There are no drills (V45).
 - **No MQTT, no Grafana API and no hard-wired safety rules** (V3, V8, V10). Notifications follow the policy and the person's rules exactly.
 - **Everything a person sets up happens in a GUI** (D44): the hub's pages, HA's integration dialog or Grafana's contact point form. The compose file (`compose.sample.yml`) holds only connection details and secrets. The scripts API (personal `ldk_` tokens) reads and acts on incidents but never changes setup (D60, V39).
 - **Secrets are stored hashed and shown once**: integration keys, API tokens, HA and device tokens (V20).

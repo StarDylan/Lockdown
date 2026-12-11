@@ -57,7 +57,7 @@ Sign in, then:
 Each source sends to an **integration** on a service; its key decides the service. On the service's **Integrations** tab, choose **+ Add integration** and pick the kind. The key is shown once, with setup steps for that kind.
 
 - **Grafana**: a PagerDuty contact point with the integration key, and the **API URL** under its optional settings set to `http://lockdown-hub:8080/v2/enqueue` (the hub on the Docker network) or `<LOCKDOWN_PUBLIC_URL>/v2/enqueue` (`api.md` § Grafana).
-- **Scripts, Uptime Kuma, anything with a URL**: `POST /api/v2/alerts` with the key (`api.md`). Each service's **Trigger an alert** page shows the call as curl, Python, a Home Assistant action and JavaScript.
+- **Scripts, Uptime Kuma, anything with a URL**: `POST /api/v2/alerts` with the key (`api.md`). **New incident › Advanced** shows the call as curl, Python, a Home Assistant action and JavaScript.
 
 ## 6. Home Assistant
 
@@ -90,7 +90,7 @@ scrape_configs:
 | Metric | Says |
 |---|---|
 | `lockdown_hub_up` | 1 while the hub runs |
-| `lockdown_incidents_open{status,urgency}` | Open incidents: `triggered` or `acknowledged`, `high` or `low` |
+| `lockdown_incidents_open{status,urgency}` | Open incidents: `triggered` or `acknowledged`; `emergency`, `urgent` or `low` |
 | `lockdown_agents_connected` | Desktop agents connected now |
 | `lockdown_backup_last_success_timestamp_seconds` | When the last nightly backup was written (missing until the first one works) |
 
@@ -111,7 +111,7 @@ To restore, stop the hub, copy a backup over `/data/lockdown.db` (and remove `lo
 
 ## 10. Try it
 
-1. On **Incidents**, press **Start a drill**, pick a service with an escalation policy and high urgency, and open it. It's labelled DRILL everywhere.
+1. On **Incidents**, press **+ New incident**, pick a service with an escalation policy, write a title that says it's a test, choose **Emergency**, and open it.
 2. Your rules run: a paired computer shows the takeover and your phone gets a push. The incident's timeline says who was told, how, and whether it worked.
 3. Acknowledge it from the computer, the phone or the page, then resolve it.
 

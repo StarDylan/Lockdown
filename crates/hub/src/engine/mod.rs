@@ -10,6 +10,7 @@ mod escalate;
 mod event;
 mod ingest;
 mod jobs;
+mod notes;
 mod outside;
 mod routing;
 mod status;

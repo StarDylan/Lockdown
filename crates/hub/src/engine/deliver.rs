@@ -44,8 +44,6 @@ impl Engine {
             title: i.title.clone(),
             service: i.service_name.clone(),
             urgency: i.urgency(),
-            priority: i.priority(),
-            drill: i.is_drill,
             created_at: i.created_at,
             url: self.incident_url(i.number),
             person: person.into(),
@@ -244,12 +242,20 @@ async fn record(
     .bind(reason)
     .execute(&mut **tx)
     .await?;
-    let text = match result {
-        "sent" => format!("Notified {person} by {label}"),
-        "skipped" => format!("Skipped notifying {person} by {label}"),
-        _ => format!("Couldn't notify {person} by {label}"),
+    // Skips and failures get their own kinds so the timeline can show them
+    // apart from sends: either can mean someone wasn't told.
+    let (kind, text) = match result {
+        "sent" => ("notified", format!("Notified {person} by {label}")),
+        "skipped" => (
+            "notify_skipped",
+            format!("Skipped notifying {person} by {label}"),
+        ),
+        _ => (
+            "notify_failed",
+            format!("Couldn't notify {person} by {label}"),
+        ),
     };
     let reason = reason.trim_end_matches('.');
     let detail = format!("{reason}. Rule: {}.", rule.summary());
-    log(tx, i.number, now, "notified", None, &text, Some(&detail)).await
+    log(tx, i.number, now, kind, None, &text, Some(&detail)).await
 }

@@ -30,8 +30,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _SERVICE = vol.Any(cv.string, cv.positive_int)
 _FIELDS = {
     vol.Optional("dedup"): cv.string,
-    vol.Optional("urgency"): vol.In(["high", "low"]),
-    vol.Optional("priority"): vol.In(["P1", "P2", "P3", "P4", "P5"]),
+    vol.Optional("urgency"): vol.In(["emergency", "urgent", "low"]),
     vol.Optional("severity"): vol.In(["critical", "error", "warning", "info"]),
     vol.Optional("details"): vol.Any(dict, cv.string),
     vol.Optional("links"): list,

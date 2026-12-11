@@ -6,7 +6,7 @@ use super::proto::{Brief, Out, ServiceState, Snapshot};
 use super::HaHub;
 use crate::db::{self, Incident, IncidentFilter};
 use crate::engine::Engine;
-use crate::model::{Status, Urgency};
+use crate::model::Status;
 use anyhow::Result;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -19,16 +19,13 @@ pub fn brief(engine: &Engine, i: &Incident) -> Brief {
         service: i.service_name.clone(),
         status: i.status.clone(),
         urgency: i.urgency.clone(),
-        priority: i.priority().map(|p| p.label().to_string()),
-        drill: i.is_drill,
         url: engine.incident_url(i.number),
     }
 }
 
-/// Worst first: high urgency, then the highest priority, then the oldest.
-fn rank(i: &Incident) -> (u8, i64, i64) {
-    let u = if i.urgency() == Urgency::High { 0 } else { 1 };
-    (u, i.priority.unwrap_or(9), i.number)
+/// Worst first: the most urgent, then the oldest.
+fn rank(i: &Incident) -> (std::cmp::Reverse<crate::model::Urgency>, i64) {
+    (std::cmp::Reverse(i.urgency()), i.number)
 }
 
 async fn open(engine: &Engine) -> Result<Vec<Incident>> {
@@ -58,9 +55,6 @@ pub async fn snapshot(engine: &Engine) -> Result<Snapshot> {
                 triggered: worst.is_some(),
                 incident: worst.map(|i| i.number),
                 urgency: worst.map(|i| i.urgency.clone()),
-                priority: worst
-                    .and_then(|i| i.priority())
-                    .map(|p| p.label().to_string()),
             }
         })
         .collect();

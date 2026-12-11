@@ -1,18 +1,15 @@
-//! The Incidents page (ui.md): tiles, filters, the table and bulk actions,
-//! plus New Incident and Start a drill.
+//! The Incidents page (ui.md): tiles, filters, the list and bulk actions.
 
 use super::auth::Layout;
 use super::view::IncidentRow;
 use super::{bad_request, form_values, render, St, User, WebResult};
 use crate::db::{self, IncidentFilter, Service};
-use crate::engine::Manual;
-use crate::model::{Priority, Status, Urgency};
+use crate::model::{Status, Urgency};
 use crate::time::{DAY, HOUR};
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Redirect, Response};
-use axum::Form;
 use serde::Deserialize;
 
 const PAGE: i64 = 50;
@@ -64,14 +61,6 @@ impl Filters {
             "7d"
         } else {
             &self.since
-        }
-    }
-    fn since_label(&self) -> &'static str {
-        match self.since() {
-            "24h" => "in the last 24 hours",
-            "30d" => "in the last 30 days",
-            "all" => "any time",
-            _ => "in the last 7 days",
         }
     }
     /// This page's URL with one filter changed (and back to page 1).
@@ -139,8 +128,6 @@ struct ListPage {
     counts: db::Counts,
     rows: Vec<IncidentRow>,
     services: Vec<Service>,
-    service_name: String,
-    since_label: &'static str,
     more: bool,
     page: i64,
     updated: String,
@@ -173,19 +160,12 @@ pub async fn list(State(s): St, u: User, Query(f): Query<Filters>) -> WebResult<
         }));
     }
     let services = db::services(&s.engine.db).await?;
-    let service_name = services
-        .iter()
-        .find(|x| x.id.to_string() == f.service)
-        .map(|x| x.name.clone())
-        .unwrap_or_default();
     Ok(render(&ListPage {
         l: u.layout("incidents", "Incidents"),
         counts: db::counts(&s.engine.db, now - 7 * DAY, u.person.id).await?,
-        since_label: f.since_label(),
         f,
         rows,
         services,
-        service_name,
         more,
         page,
         updated,
@@ -221,77 +201,4 @@ pub async fn bulk(State(s): St, u: User, body: Bytes) -> WebResult<Response> {
         other => return Err(bad_request(format!("Unknown action {other:?}."))),
     };
     Ok(Redirect::to(&back).into_response())
-}
-
-#[derive(Template)]
-#[template(path = "incident_new.html")]
-struct NewPage {
-    l: Layout,
-    services: Vec<Service>,
-    drill: bool,
-    error: Option<String>,
-}
-
-#[derive(Deserialize)]
-pub struct NewQuery {
-    drill: Option<String>,
-}
-
-pub async fn new_form(State(s): St, u: User, Query(q): Query<NewQuery>) -> WebResult<Response> {
-    let drill = q.drill.is_some();
-    let title = if drill {
-        "Start a drill"
-    } else {
-        "New incident"
-    };
-    let services = db::services(&s.engine.db).await?;
-    Ok(render(&NewPage {
-        l: u.layout("incidents", title),
-        services,
-        drill,
-        error: None,
-    }))
-}
-
-#[derive(Deserialize)]
-pub struct NewForm {
-    service: i64,
-    title: String,
-    urgency: String,
-    #[serde(default)]
-    priority: String,
-    #[serde(default)]
-    drill: Option<String>,
-}
-
-pub async fn create(State(s): St, u: User, Form(f): Form<NewForm>) -> WebResult<Response> {
-    let service = db::service(&s.engine.db, f.service)
-        .await?
-        .ok_or_else(|| bad_request("Pick a service."))?;
-    let m = Manual {
-        title: f.title,
-        urgency: Urgency::parse(&f.urgency).unwrap_or(Urgency::High),
-        priority: Priority::parse(&f.priority),
-        drill: f.drill.is_some(),
-    };
-    match s.engine.open_manual(&service, &u.actor(), m.clone()).await {
-        Ok(n) => Ok(Redirect::to(&format!("/incidents/{n}")).into_response()),
-        Err(e) => {
-            let services = db::services(&s.engine.db).await?;
-            let l = u.layout(
-                "incidents",
-                if m.drill {
-                    "Start a drill"
-                } else {
-                    "New incident"
-                },
-            );
-            Ok(render(&NewPage {
-                l,
-                services,
-                drill: m.drill,
-                error: Some(format!("{e}")),
-            }))
-        }
-    }
 }

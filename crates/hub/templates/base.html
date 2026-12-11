@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/lists.css">
 <script src="/static/htmx.min.js" defer></script>
 <script src="/static/app.js" defer></script>
 <title>{% if l.triggered > 0 %}({{ l.triggered }}) {% endif %}{{ l.title }} · Lockdown</title>
@@ -19,11 +20,17 @@
   <a class="item{% if l.nav == "integrations" %} on{% endif %}" href="/integrations">Integrations</a>
   <a class="item{% if l.nav == "maintenance" %} on{% endif %}" href="/maintenance">Maintenance</a>
   <span class="spacer"></span>
-  <form method="post" action="/sign-out" class="me">
-    <span class="avatar" title="{{ l.name }}">{{ l.initials }}</span>
-    <span class="me-name">{{ l.name }}{% if l.is_admin %} <span class="muted small">· admin</span>{% endif %}</span>
-    <button class="btn sm">Sign out</button>
-  </form>
+  <details class="more me-menu">
+    <summary title="{{ l.name }}"><span class="avatar">{{ l.initials }}</span><span class="me-name">{{ l.name }}{% if l.is_admin %} <span class="muted small">· admin</span>{% endif %}</span> <span class="muted small">▾</span></summary>
+    <div class="menu">
+      <a href="/people/{{ l.person_id }}">My profile</a>
+      <a href="/people/{{ l.person_id }}#rules">My notification rules</a>
+      <a href="/people/{{ l.person_id }}#policies">My escalation policies</a>
+      <a href="/people/{{ l.person_id }}/tokens">API tokens</a>
+      <hr>
+      <form method="post" action="/sign-out"><button>Sign out</button></form>
+    </div>
+  </details>
 </nav>
 <main class="page">
 {% block content %}{% endblock %}

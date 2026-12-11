@@ -11,47 +11,57 @@ async fn ids(h: &Hub) -> (i64, i64) {
 }
 
 #[tokio::test]
-async fn the_trigger_page_sends_like_the_api_and_shows_the_code() {
+async fn the_new_incident_page_opens_simply_or_sends_like_the_api() {
     let h = hub().await;
-    let page = format!("/services/{}/trigger", h.service.id);
-    let r = h.get(&page, &h.member).await;
+    let page = "/incidents/new";
+    let r = h.get(page, &h.member).await;
     assert!(r.body.contains("The same call as code") && r.body.contains("import requests"));
-    let r = h
-        .post(
-            &page,
-            &h.member,
-            "action=trigger&title=Freezer+warm&dedup=freezer&severity=critical",
-        )
-        .await;
-    assert!(
-        r.body.contains("&#34;result&#34;: &#34;created&#34;"),
-        "{}",
-        r.body
+    // Just a title and an urgency: the incident opens, as Sam.
+    let sid = h.service.id;
+    let form = format!("service={sid}&title=Water+on+the+floor&urgency=emergency");
+    let r = h.post(page, &h.member, &form).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let n: i64 = r
+        .location
+        .trim_start_matches("/incidents/")
+        .parse()
+        .unwrap();
+    let i = db::incident(&h.state.engine.db, n).await.unwrap().unwrap();
+    assert_eq!(
+        (i.urgency.as_str(), i.title.as_str()),
+        ("emergency", "Water on the floor")
     );
-    let n = db::open_alert(&h.state.engine.db, h.service.id, "freezer")
+    // With a dedup key and a severity it goes through the API's path.
+    let form = format!("service={sid}&title=Freezer+warm&dedup=freezer&severity=critical");
+    let r = h.post(page, &h.member, &form).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let n = db::open_alert(&h.state.engine.db, sid, "freezer")
         .await
         .unwrap()
         .unwrap()
         .incident;
     let i = db::incident(&h.state.engine.db, n).await.unwrap().unwrap();
-    assert_eq!((i.urgency.as_str(), i.priority), ("high", Some(2)));
+    assert_eq!(i.urgency.as_str(), "emergency");
     assert_eq!(i.source_name.as_deref(), Some("Sam"));
     // The API's own errors come back as sentences.
-    let r = h.post(&page, &h.member, "action=resolve").await;
-    assert!(r.body.contains("dedup is required to resolve an alert"));
+    let form = format!("service={sid}&title=x&action=resolve");
+    let r = h.post(page, &h.member, &form).await;
+    assert!(
+        r.body.contains("dedup is required to resolve an alert"),
+        "{}",
+        r.body
+    );
     // The preview shows the body as typed.
-    let r = h
-        .post(
-            &format!("{page}/preview"),
-            &h.member,
-            "action=trigger&title=Hi&urgency=low",
-        )
-        .await;
+    let form = format!("service={sid}&title=Hi&urgency=low");
+    let r = h.post(&format!("{page}/preview"), &h.member, &form).await;
     assert!(
         r.body.contains("&#34;urgency&#34;: &#34;low&#34;"),
         "{}",
         r.body
     );
+    // The old address still leads here.
+    let r = h.get(&format!("/services/{sid}/trigger"), &h.member).await;
+    assert!(r.location.starts_with("/incidents/new"));
 }
 
 #[tokio::test]
@@ -70,7 +80,7 @@ async fn admins_make_policies_and_services_use_them() {
     // Sam has no contact methods, so the page warns.
     assert!(page
         .body
-        .contains("Sam has no high-urgency rule that reaches a contact method"));
+        .contains("Sam has no emergency rule that reaches a contact method"));
     // Adding a layer re-shows the form without saving.
     let r = h
         .post(
@@ -86,7 +96,7 @@ async fn admins_make_policies_and_services_use_them() {
         .unwrap()
         .id;
     let settings = format!(
-        "name=Appliances&default_urgency=high&policy_id={pid}&trigger_delay_min=4&ack_timeout_min=0&auto_resolve_min=0&group_window_min=10&map_warning_urgency=high&map_warning_priority=P3"
+        "name=Appliances&default_urgency=emergency&policy_id={pid}&trigger_delay_min=4&ack_timeout_min=0&auto_resolve_min=0&group_window_min=10"
     );
     let r = h
         .post(
@@ -101,7 +111,6 @@ async fn admins_make_policies_and_services_use_them() {
         .unwrap()
         .unwrap();
     assert_eq!((s.policy_id, s.trigger_delay_min), (Some(pid), 4));
-    assert_eq!(s.mapping().0[2].priority, Some(crate::model::Priority(3)));
 }
 
 #[tokio::test]
@@ -207,13 +216,18 @@ async fn maintenance_from_the_service_page() {
     let ev = Event::trigger("Router down");
     let out = h.state.engine.ingest(&h.service, None, ev).await.unwrap();
     assert_eq!(out.result, Outcome::Suppressed);
+    // What was held back is on the window's page, not the service's.
     let r = h.get(&page, &h.member).await;
-    assert!(r.body.contains("Suppressed during maintenance") && r.body.contains("Router down"));
+    assert!(!r.body.contains("Router down"));
     let r = h.get("/maintenance", &h.member).await;
-    assert!(r.body.contains("End now"));
+    assert!(r.body.contains("End now") && r.body.contains("1 held back"));
     let (open, _) = db::windows(&h.state.engine.db, h.state.engine.now())
         .await
         .unwrap();
+    let w = h
+        .get(&format!("/maintenance/{}", open[0].id), &h.member)
+        .await;
+    assert!(w.body.contains("Held back") && w.body.contains("Router down"));
     h.post(&format!("/maintenance/{}/end", open[0].id), &h.member, "")
         .await;
     let r = h.get(&page, &h.member).await;

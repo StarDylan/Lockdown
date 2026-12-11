@@ -1,4 +1,4 @@
-//! Services, integrations, drills, health and metrics.
+//! Services, integrations, manual incidents, health and metrics.
 
 use super::*;
 
@@ -102,16 +102,16 @@ async fn an_integration_key_is_shown_once_and_works() {
 }
 
 #[tokio::test]
-async fn drills_and_manual_incidents_open_from_the_page() {
+async fn manual_incidents_open_from_the_page() {
     let h = hub().await;
     let form = format!(
-        "service={}&title=Smoke+in+the+garage&urgency=high&priority=P1&drill=1",
+        "service={}&title=Smoke+in+the+garage&urgency=emergency",
         h.service.id
     );
     let r = h.post("/incidents/new", &h.member, &form).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER);
     let page = h.get(&r.location, &h.member).await;
-    assert!(page.body.contains("DRILL: Smoke in the garage") && page.body.contains("badge drill"));
+    assert!(page.body.contains("Smoke in the garage") && page.body.contains("lvl emergency"));
 }
 
 #[tokio::test]
@@ -121,7 +121,7 @@ async fn health_and_metrics() {
     assert_eq!(h.get("/healthz", "").await.body, "ok");
     let m = h.get("/metrics", "").await.body;
     assert!(
-        m.contains("lockdown_incidents_open{status=\"triggered\",urgency=\"high\"} 1"),
+        m.contains("lockdown_incidents_open{status=\"triggered\",urgency=\"urgent\"} 1"),
         "{m}"
     );
     assert!(m.contains("lockdown_agents_connected 0"), "{m}");

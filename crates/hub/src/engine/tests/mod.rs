@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::db::{self, Service, ServiceFields};
-use crate::model::{Action, Priority, Severity, Urgency};
+use crate::model::{Action, Severity, Urgency};
 use crate::time::{FakeClock, MINUTE};
 
 mod actions;
@@ -32,6 +32,7 @@ pub(crate) async fn world_with(group_window_min: i64) -> World {
     let engine = Arc::new(engine);
     let fields = ServiceFields {
         group_window_min,
+        default_urgency: Urgency::Emergency,
         ..ServiceFields::named("Appliances")
     };
     let id = db::create_service(&pool, &fields, 0).await.unwrap();
@@ -80,8 +81,8 @@ async fn a_trigger_opens_an_incident_with_the_service_default() {
     assert!(r.dedup.starts_with("auto-"));
     let i = w.incident(r.incident.unwrap()).await;
     assert_eq!(
-        (i.status(), i.urgency(), i.priority()),
-        (Status::Triggered, Urgency::High, None)
+        (i.status(), i.urgency()),
+        (Status::Triggered, Urgency::Emergency)
     );
     assert_eq!(i.alert_count, 1);
     let log = db::timeline(&w.engine.db, i.number).await.unwrap();
@@ -93,32 +94,26 @@ async fn a_trigger_opens_an_incident_with_the_service_default() {
     );
     assert_eq!(
         last.detail.as_deref(),
-        Some("The service's default urgency: high.")
+        Some("The service's default urgency: Emergency.")
     );
 }
 
 #[tokio::test]
-async fn severity_maps_to_urgency_and_priority_unless_the_event_says() {
+async fn severity_maps_to_urgency_unless_the_event_says() {
     let w = world().await;
     let ev = Event {
         severity: Some(Severity::Warning),
         ..Event::trigger("Disk 85%")
     };
     let r = w.send(ev).await;
-    assert_eq!(
-        (r.urgency, r.priority),
-        (Some(Urgency::Low), Some(Priority(4)))
-    );
+    assert_eq!(r.urgency, Some(Urgency::Low));
     let ev = Event {
         severity: Some(Severity::Warning),
-        urgency: Some(Urgency::High),
+        urgency: Some(Urgency::Emergency),
         ..Event::trigger("x")
     };
     let r = w.send(ev).await;
-    assert_eq!(
-        (r.urgency, r.priority),
-        (Some(Urgency::High), Some(Priority(4)))
-    );
+    assert_eq!(r.urgency, Some(Urgency::Emergency));
 }
 
 #[tokio::test]
@@ -170,7 +165,6 @@ async fn grouping_stops_at_the_window_and_raises_urgency() {
     let w = world_with(10).await;
     let low = Event {
         urgency: Some(Urgency::Low),
-        priority: Some(Priority(4)),
         ..keyed("a", "a")
     };
     let a = w.send(low).await;
@@ -181,10 +175,7 @@ async fn grouping_stops_at_the_window_and_raises_urgency() {
     };
     w.send(high).await;
     let i = w.incident(a.incident.unwrap()).await;
-    assert_eq!(
-        (i.urgency(), i.priority(), i.alert_count),
-        (Urgency::High, Some(Priority(2)), 2)
-    );
+    assert_eq!((i.urgency(), i.alert_count), (Urgency::Emergency, 2));
     w.clock.advance(6 * MINUTE);
     let c = w.send(keyed("c", "c")).await;
     assert_eq!(c.result, Outcome::Created);

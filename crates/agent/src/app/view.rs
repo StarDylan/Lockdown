@@ -49,15 +49,12 @@ pub fn framed<'a>(
     (v.first().map(|i| i.colour()), v)
 }
 
-/// "P1 · Appliances · #1041 · Smoke in the kitchen · acknowledged · active 6 min · +1 more".
+/// "Emergency · Appliances · #1041 · Smoke in the kitchen · acknowledged · active 6 min · +1 more".
 pub fn bar_text(list: &[&AgentIncident], now_ms: i64) -> String {
     let Some(i) = list.first() else {
         return String::new();
     };
     let mut t = format!("{} · {}", i.heading(), i.title);
-    if i.drill {
-        t = format!("DRILL · {t}");
-    }
     if i.acked_by_me {
         t.push_str(" · acknowledged by you");
     } else if i.status == IncidentStatus::Acknowledged {
@@ -92,17 +89,15 @@ pub fn worst(list: &[AgentIncident]) -> Option<Colour> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lockdown_protocol::{Priority, Urgency};
+    use lockdown_protocol::Urgency;
 
-    pub fn incident(number: i64, status: IncidentStatus, p: u8) -> AgentIncident {
+    pub fn incident(number: i64, status: IncidentStatus, urgency: Urgency) -> AgentIncident {
         AgentIncident {
             number,
             title: "Smoke in the kitchen".into(),
             service: "Home".into(),
             status,
-            urgency: Urgency::High,
-            priority: Priority::new(p),
-            drill: false,
+            urgency,
             acked_by_me: false,
             created_at: 0,
         }
@@ -111,8 +106,8 @@ mod tests {
     #[test]
     fn alerts_stay_while_triggered() {
         let list = vec![
-            incident(1, IncidentStatus::Triggered, 1),
-            incident(2, IncidentStatus::Acknowledged, 1),
+            incident(1, IncidentStatus::Triggered, Urgency::Emergency),
+            incident(2, IncidentStatus::Acknowledged, Urgency::Emergency),
         ];
         assert!(alert_stays(1, &list));
         assert!(!alert_stays(2, &list), "acknowledged by anyone closes it");
@@ -121,15 +116,15 @@ mod tests {
 
     #[test]
     fn alerts_are_grouped_by_style_worst_first() {
-        let alert = |n, p, style| Alerted {
-            incident: incident(n, IncidentStatus::Triggered, p),
+        let alert = |n, u, style| Alerted {
+            incident: incident(n, IncidentStatus::Triggered, u),
             style,
             sound: false,
         };
         let alerts: HashMap<i64, Alerted> = [
-            (1, alert(1, 3, Style::Popup)),
-            (2, alert(2, 1, Style::Popup)),
-            (3, alert(3, 1, Style::Banner)),
+            (1, alert(1, Urgency::Urgent, Style::Popup)),
+            (2, alert(2, Urgency::Emergency, Style::Popup)),
+            (3, alert(3, Urgency::Emergency, Style::Banner)),
         ]
         .into();
         let popups = with_style(&alerts, Style::Popup);
@@ -142,9 +137,9 @@ mod tests {
 
     #[test]
     fn a_closed_takeover_leaves_the_frame_until_resolved() {
-        let mut acked = incident(7, IncidentStatus::Acknowledged, 1);
+        let mut acked = incident(7, IncidentStatus::Acknowledged, Urgency::Emergency);
         acked.acked_by_me = true;
-        let orange = incident(8, IncidentStatus::Acknowledged, 3);
+        let orange = incident(8, IncidentStatus::Acknowledged, Urgency::Urgent);
         let list = vec![orange, acked];
         let set: HashSet<i64> = [7, 8, 9].into();
         let (colour, v) = framed(&list, &set);
@@ -153,7 +148,7 @@ mod tests {
         let t = bar_text(&v, 6 * 60_000);
         assert_eq!(
             t,
-            "P1 · Home · #7 · Smoke in the kitchen · acknowledged by you · active 6 min · +1 more"
+            "Emergency · Home · #7 · Smoke in the kitchen · acknowledged by you · active 6 min · +1 more"
         );
         assert_eq!(pill_text(&v), "#7 · 2");
         assert_eq!(framed(&[], &set).0, None);

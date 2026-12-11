@@ -8,19 +8,34 @@
     <input type="hidden" name="kind" value="grafana"><input type="hidden" name="name" value="">
     <div class="kind-head"><span class="src"><i class="gf">G</i></span><h2>Grafana</h2></div>
     <p class="muted">Grafana's built-in PagerDuty contact point, pointed at Lockdown. Alerts resolve by themselves when they clear.</p>
+    {% if let Some(i) = first("grafana") %}
+    <p class="small"><b>{{ i.name }}</b> already sends these alerts here. Point another sender at the same key.</p>
+    <div class="actions start"><a class="btn primary" href="/integrations/{{ i.id }}">Use {{ i.name }}'s setup guide</a><button class="btn sm">Make a separate key anyway</button></div>
+    {% else %}
     <button class="btn primary">Add Grafana</button>
+    {% endif %}
   </form>
   <form method="post" action="/services/{{ service_id }}/integrations" class="card pad kind">
     <input type="hidden" name="kind" value="api"><input type="hidden" name="name" value="">
     <div class="kind-head"><span class="src"><i class="api">API</i></span><h2>Lockdown API</h2></div>
     <p class="muted">For curl, scripts and Home Assistant's <code>rest_command</code>. Only a title is required.</p>
+    {% if let Some(i) = first("api") %}
+    <p class="small"><b>{{ i.name }}</b> already sends these alerts here. Point another sender at the same key.</p>
+    <div class="actions start"><a class="btn primary" href="/integrations/{{ i.id }}">Use {{ i.name }}'s setup guide</a><button class="btn sm">Make a separate key anyway</button></div>
+    {% else %}
     <button class="btn primary">Add Lockdown API</button>
+    {% endif %}
   </form>
   <form method="post" action="/services/{{ service_id }}/integrations" class="card pad kind">
     <input type="hidden" name="kind" value="events_v2"><input type="hidden" name="name" value="">
     <div class="kind-head"><span class="src"><i class="pd">EV</i></span><h2>Events v2 compatible</h2></div>
     <p class="muted">Anything that can send to PagerDuty, like Uptime Kuma or Alertmanager, with its URL pointed at Lockdown.</p>
+    {% if let Some(i) = first("events_v2") %}
+    <p class="small"><b>{{ i.name }}</b> already sends these alerts here. Point another sender at the same key.</p>
+    <div class="actions start"><a class="btn primary" href="/integrations/{{ i.id }}">Use {{ i.name }}'s setup guide</a><button class="btn sm">Make a separate key anyway</button></div>
+    {% else %}
     <button class="btn primary">Add Events v2</button>
+    {% endif %}
   </form>
   <div class="card pad kind">
     <div class="kind-head"><span class="src"><i class="ha">HA</i></span><h2>Home Assistant</h2></div>
@@ -28,6 +43,6 @@
     <a class="btn primary" href="/integrations#home-assistant">Set up Home Assistant</a>
   </div>
 </div>
-<p class="hint">Each integration is named after its type; to tell two apart, look at their keys' first characters.</p>
+<p class="hint">One integration of a kind is usually enough: every Grafana alert rule, or every script, can share its key. A separate key only helps to tell senders apart or to revoke one alone.</p>
 <p><a class="btn" href="/services/{{ service_id }}/integrations">Cancel</a></p>
 {% endblock %}

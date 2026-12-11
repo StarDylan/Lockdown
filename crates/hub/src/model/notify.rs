@@ -1,7 +1,5 @@
-//! Contact-method kinds and styles, presence conditions, and the editable
-//! severity mapping (notifications.md, model.md).
+//! Contact-method kinds and styles, and presence conditions (notifications.md).
 
-use super::{Priority, Severity, Urgency};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -154,70 +152,6 @@ impl Condition {
     }
 }
 
-/// One row of a service's severity mapping.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Mapped {
-    pub urgency: Urgency,
-    pub priority: Option<Priority>,
-}
-
-impl Mapped {
-    /// The priority as 1 to 5, or 0 for none, for the form.
-    pub fn priority_n(&self) -> i64 {
-        self.priority.map_or(0, |p| i64::from(p.0))
-    }
-}
-
-/// Severity → urgency and priority, in the order critical, error, warning, info.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SeverityMap(pub [Mapped; 4]);
-
-pub const SEVERITIES: [Severity; 4] = [
-    Severity::Critical,
-    Severity::Error,
-    Severity::Warning,
-    Severity::Info,
-];
-
-impl Default for SeverityMap {
-    fn default() -> Self {
-        SeverityMap(SEVERITIES.map(|s| {
-            let (urgency, p) = s.mapping();
-            Mapped {
-                urgency,
-                priority: Some(p),
-            }
-        }))
-    }
-}
-
-impl SeverityMap {
-    /// The stored JSON; empty or unreadable means the defaults.
-    pub fn from_db(s: &str) -> SeverityMap {
-        serde_json::from_str(s).unwrap_or_default()
-    }
-    /// Empty when it's the defaults, so changing the defaults later reaches them.
-    pub fn to_db(self) -> String {
-        if self == SeverityMap::default() {
-            String::new()
-        } else {
-            serde_json::to_string(&self).unwrap_or_default()
-        }
-    }
-    pub fn get(&self, s: Severity) -> Mapped {
-        let i = SEVERITIES.iter().position(|x| *x == s).unwrap_or(0);
-        self.0[i]
-    }
-    /// Rows for the page: (severity, mapping).
-    pub fn rows(&self) -> Vec<(&'static str, Mapped)> {
-        SEVERITIES
-            .iter()
-            .zip(self.0)
-            .map(|(s, m)| (s.as_str(), m))
-            .collect()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,15 +162,5 @@ mod tests {
         assert_eq!(cs.len(), 2);
         assert_eq!(cs[1].phrase(), "not at a computer");
         assert_eq!(Condition::format_list(&cs), "home,!at_computer");
-    }
-
-    #[test]
-    fn the_default_mapping_is_stored_as_empty() {
-        let mut m = SeverityMap::default();
-        assert_eq!(m.to_db(), "");
-        m.0[2].urgency = Urgency::High;
-        let back = SeverityMap::from_db(&m.to_db());
-        assert_eq!(back.get(Severity::Warning).urgency, Urgency::High);
-        assert_eq!(SeverityMap::from_db("junk"), SeverityMap::default());
     }
 }

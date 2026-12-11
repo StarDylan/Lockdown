@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="head"><h1>Integrations</h1></div>
-<p class="muted lede">Every way alerts come in, across all services. Add one from its service's Integrations tab.</p>
+<p class="muted lede">Connections for the whole hub. Keys for a single service are on that service's page.</p>
 <div class="card pad ha-card" id="home-assistant">
   <div class="card-head">
     <span class="src"><i class="ha">HA</i></span><h2>Home Assistant</h2>
@@ -16,25 +16,10 @@
   {% if !ha.facts.is_empty() %}<dl class="kv small">{% for (k, v) in ha.facts %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>{% endif %}
   {% if let Some(t) = ha.token_until %}<p class="small muted">A connection token is waiting to be used, until {{ t }}.</p>{% endif %}
 </div>
-<div class="card">
-  {% if rows.is_empty() %}
-  <div class="empty"><b>No integrations yet.</b><p class="muted">Open a <a href="/services">service</a> and add one from its Integrations tab.</p></div>
-  {% else %}
-  <table class="t">
-    <thead><tr><th>Integration</th><th>Service</th><th>Type</th><th>Key</th><th>Last alert</th></tr></thead>
-    <tbody>
-      {% for i in rows %}
-      <tr>
-        <td class="title"><span class="src"><i class="{{ i.icon.class }}">{{ i.icon.letters }}</i></span> {{ i.name }}</td>
-        <td><a href="/services/{{ i.service_id }}/integrations">{{ i.service }}</a></td>
-        <td>{{ i.kind_label }}</td>
-        <td><code>{{ i.key_hint }}</code></td>
-        <td class="nw">{{ i.last_event }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
+<div class="card pad">
+  <h2>Alert keys</h2>
+  <p class="muted small">Grafana, scripts and other senders each use a key that belongs to one service, so they're set up on that service's Integrations tab. {% if keys > 0 %}There {% if keys == 1 %}is 1 key{% else %}are {{ keys }} keys{% endif %} across your services.{% endif %}</p>
+  <a class="btn sm" href="/services">Open services</a>
 </div>
 {% if let Some((line, ok)) = backup %}<p class="small {% if ok %}muted{% else %}warn{% endif %}">{% if !ok %}⚠ {% endif %}{{ line }}. The hub backs up its database every night after 3 AM and keeps 14 copies.</p>{% endif %}
 {% endblock %}

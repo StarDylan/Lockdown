@@ -22,15 +22,15 @@ How it stays light:
 
 ## What it shows
 
-- **The tray** lists every open incident, worst first (everyone sees everything, D25), with its priority, title, number and time, and "acknowledged" or "acknowledged by you". At the top is the status ("Online as Dylan's Mac (Dylan)", "Offline, retrying", "Sign in again"); at the bottom **Settings…** and **Quit Lockdown**. The icon is the worst colour with the count in it. Picking an incident opens its sheet: **Acknowledge**, **Resolve**, **Open in browser** (its hub page).
+- **The tray** lists every open incident, worst first (everyone sees everything, D25), with its urgency, title, number and time, and "acknowledged" or "acknowledged by you". At the top is the status ("Online as Dylan's Mac (Dylan)", "Offline, retrying", "Sign in again"); at the bottom **Settings…** and **Quit Lockdown**. The icon is the worst colour with the count in it. Picking an incident opens its sheet: **Acknowledge**, **Resolve**, **Open in browser** (its hub page).
 - **An alert opens only when a rule sends one** to this computer, in the rule's style. A later rule with a stronger style upgrades it. An alert stays until the incident is acknowledged (by anyone) or resolved.
   - **Banner**: a card in a corner (top right on macOS, bottom right on Windows) with **Ack** and **Open**. At most four are stacked; the last says how many more are in the tray. Silent.
   - **Popup**: on top of everything, with **Ack**, **Resolve**, **Open in browser** and **Hide** (the next alert for it brings it back). Silent.
-  - **Takeover (CODE RED, D54)**: every monitor goes dark red inside a thick red frame, "LOCKDOWN · THREAT LEVEL ALERT / CODE RED" at the top, the incident on a red band edged with moving hazard tape, and an outlined **"I understand."**, which acknowledges. The siren plays only with a takeover (V37). Once acknowledged, while the incident stays open, a **red frame and a slim top bar** stay on screen (D31). A drill adds a yellow "DRILL" stamp.
+  - **Takeover (CODE RED, D54)**: every monitor goes dark red inside a thick red frame, "LOCKDOWN · THREAT LEVEL ALERT / CODE RED" at the top, the incident on a red band edged with moving hazard tape, and an outlined **"I understand."**, which acknowledges. The siren plays only with a takeover (V37). Once acknowledged, while the incident stays open, a **red frame and a slim top bar** stay on screen (D31).
 
 ![CODE RED on the desktop](images/agent-code-red.png)
 
-The colours, on every screen: **high urgency with P1 or P2 is red**, any other high urgency is **orange**, low urgency is **blue**, and resolved is **green**.
+The colours, on every screen (V43): **Emergency is red**, **Urgent is orange**, **Can wait is blue**, and resolved is **green**.
 
 - **Windows**: the bar reserves its own strip at the top of each monitor like a docked taskbar, so maximised windows fit below it. The frame, bar and takeover go over the taskbar and are put back every 3 s. The takeover takes the keyboard on the main monitor, and keys do nothing on it, so a stray Enter can't acknowledge.
 - **macOS**: the bar floats below the menu bar. Alerts sit at the status-window level and the takeover at the screen-saver level, on every Space and over full-screen apps. No Accessibility permission is needed. The agent has no Dock icon.
@@ -50,7 +50,7 @@ Hub → agent:
 | Message | Fields |
 |---|---|
 | `welcome` | device ID, device name, person name |
-| `snapshot` | every open incident, worst first: number, title, service, status, urgency, priority (`"P1"`…`"P5"` or none), drill, acked by me, created time. Sent on connect and after every change, never as a diff |
+| `snapshot` | every open incident, worst first: number, title, service, status, urgency (`emergency`, `urgent` or `low`), acked by me, created time. Sent on connect and after every change, never as a diff |
 | `notify` | incident, style (`banner`, `popup`, `takeover`), sound, delivery number |
 | `close` | incident number: it was acknowledged or resolved, so close its alert. A takeover becomes the frame and bar while the incident stays open, only where it was shown as a takeover |
 | `ping` | every 30 seconds; a connection silent for 90 seconds is dropped |
@@ -95,8 +95,8 @@ One **Status** key. It shows at a glance whether anything is open and opens the 
 | State | The key shows |
 |---|---|
 | Nothing open | Green check, **ALL CLEAR** |
-| A high-urgency incident is triggered | **Flashing** red or orange with the number triggered, **ACK NEEDED** |
-| Only low-urgency incidents are triggered | Blue with the number, **TRIGGERED** |
+| An emergency or urgent incident is triggered | **Flashing** red or orange with the number triggered, **ACK NEEDED** |
+| Only incidents that can wait are triggered | Blue with the number, **TRIGGERED** |
 | Everything open is acknowledged | The worst colour with the number, **ACKED** |
 | The agent isn't running | Grey dashed ring, **AGENT OFF** |
 | The agent can't reach the hub | Grey dashed ring, **HUB OFFLINE** |

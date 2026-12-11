@@ -63,7 +63,6 @@ code, pre { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, mono
 .badge.triggered { color: var(--red); background: var(--red-bg); border-color: var(--red-line); }
 .badge.acked { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-line); }
 .badge.resolved { color: var(--green); background: var(--green-bg); border-color: var(--green-line); }
-.badge.drill { color: #4b3fa3; background: #efedfb; border-color: #d3cdf5; }
 .prio { display: inline-block; min-width: 26px; text-align: center; padding: 1px 5px; border-radius: 3px; font-size: 11.5px; font-weight: 700; color: #fff; }
 .prio.p1 { background: #a3141c; } .prio.p2 { background: #d4520f; } .prio.p3 { background: #c28a00; }
 .prio.p4 { background: #3d7cc9; } .prio.p5 { background: #7d8794; }

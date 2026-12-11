@@ -1,0 +1,30 @@
+<div class="stack">
+  <div class="card pad">
+    <h3>Who's told</h3>
+    {% if let Some(pid) = s.policy_id %}
+    <p><a href="/escalation-policies/{{ pid }}">{{ s.policy_name.as_deref().unwrap_or("") }}</a></p>
+    <p class="small muted">{% if first_told.is_empty() %}Its first layer is empty.{% else %}First: {{ first_told }}.{% endif %} Each person's own rules for the incident's urgency decide how.</p>
+    {% else %}
+    <p class="warn-text">No escalation policy, so nobody is assigned or told.</p>
+    {% endif %}
+  </div>
+  <div class="card pad">
+    <h3>Settings</h3>
+    <dl class="kv">
+      <dt>Default urgency</dt><dd><span class="lvl {{ s.default_urgency }}">{{ s.urgency().label() }}</span></dd>
+      <dt>Grouping</dt><dd>{% if s.group_window_min == 0 %}Off: each alert opens its own incident{% else %}Alerts within {{ s.group_window_min }} min join one incident{% endif %}</dd>
+      <dt>Trigger delay</dt><dd>{% if s.trigger_delay_min == 0 %}<span class="muted">Off</span>{% else %}{{ s.trigger_delay_min }} min{% endif %}</dd>
+      <dt>Ack timeout</dt><dd>{% if s.ack_timeout_min == 0 %}<span class="muted">Off</span>{% else %}{{ s.ack_timeout_min }} min{% endif %}</dd>
+      <dt>Auto-resolve</dt><dd>{% if s.auto_resolve_min == 0 %}<span class="muted">Off</span>{% else %}After {{ s.auto_resolve_min }} quiet min{% endif %}</dd>
+    </dl>
+    {% if l.is_admin && tab != "settings" %}<p class="side-action"><a class="btn sm" href="/services/{{ s.id }}/settings">Edit settings</a></p>{% endif %}
+  </div>
+  <div class="card pad">
+    <h3>Severity from Grafana</h3>
+    <p class="small muted">Grafana and other PagerDuty Events v2 senders give a <code>severity</code>. It sets the urgency like this:</p>
+    <dl class="kv small">
+      {% for (sev, u) in mapping %}<dt><code>{{ sev }}</code></dt><dd><span class="lvl {{ u.as_str() }}">{{ u.label() }}</span></dd>{% endfor %}
+    </dl>
+    <p class="hint">An alert that names its own urgency keeps it.</p>
+  </div>
+</div>

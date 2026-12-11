@@ -32,7 +32,7 @@ v1's MQTT (Mosquitto), Grafana API token, Grafana policy sync and HA blueprints 
 ### The life of one alert
 1. A source sends an event to an **integration** (it has a key, and it belongs to a **service**).
 2. The hub finds the open alert with the same **dedup key** on that service, or creates one. A new alert joins an open incident on the service if it's inside the service's grouping window. Otherwise it opens a new **incident** (`model.md`).
-3. The incident's urgency and priority come from the event, the service's severity mapping, or the service default.
+3. The incident's urgency (Emergency, Urgent or Can wait) comes from the event, its severity (one fixed mapping), or the service default.
 4. After the service's trigger delay, the hub assigns layer 1 of the service's **escalation policy**. Each assignee's **notification rules** for that urgency start (`notifications.md`).
 5. Durable timers in SQLite run later rules, escalation, ack timeouts, snoozes and auto-resolve.
 6. The first acknowledgement stops escalation and everyone's rules. The incident resolves when someone resolves it, when all its alerts resolve, or when it auto-resolves. Phone notifications are cleared by tag and desktops close their alerts.

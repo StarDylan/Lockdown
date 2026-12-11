@@ -17,11 +17,7 @@ trigger:
     urgency:
       selector:
         select:
-          options: ["high", "low"]
-    priority:
-      selector:
-        select:
-          options: ["P1", "P2", "P3", "P4", "P5"]
+          options: ["emergency", "urgent", "low"]
     severity:
       selector:
         select:

@@ -53,7 +53,7 @@ pub async fn list(State(s): St, u: User) -> WebResult<Response> {
             methods: db::contact_methods(db, p.id).await?.len(),
             rules: db::rules(db, p.id, None).await?.len(),
             policies: db::person_policies(db, p.id).await?.len(),
-            unreachable: !db::reaches(db, p.id, Urgency::High).await?,
+            unreachable: !db::reaches(db, p.id, Urgency::Emergency).await?,
             p,
         });
     }
@@ -87,10 +87,14 @@ struct PersonPage {
     p: Person,
     tab: &'static str,
     can_edit: bool,
-    high: Vec<Rule>,
-    low: Vec<Rule>,
+    /// Each urgency with its rules, most urgent first.
+    levels: Vec<(Urgency, Vec<Rule>)>,
     methods: Vec<MethodRow>,
     policies: Vec<(i64, String, i64)>,
+    /// Every policy, for "Add to a policy" (admins).
+    all_policies: Vec<db::Policy>,
+    /// It's the signed-in person's own page.
+    is_me: bool,
     presence: super::presence::Presence,
     sent: Vec<SentRow>,
     incidents: Vec<IncidentRow>,
@@ -144,17 +148,24 @@ pub async fn page(
             m,
         })
         .collect();
-    let mut warnings = vec![];
-    for u in [Urgency::High, Urgency::Low] {
+    let mut missing = vec![];
+    for u in Urgency::ALL {
         if !db::reaches(db, id, u).await? {
-            warnings.push(format!(
-                "No {}-urgency rule reaches a contact method yet, so {} won't be told about {}-urgency incidents.",
-                u.as_str(),
-                p.name,
-                u.as_str()
-            ));
+            missing.push(u.label());
         }
     }
+    let warnings = match missing.len() {
+        0 => vec![],
+        3 => vec![format!(
+            "No rule reaches a contact method yet, so {} isn't told about any incident. Pair a computer or add a contact method.",
+            p.name
+        )],
+        _ => vec![format!(
+            "No {} rule reaches a contact method yet, so {} isn't told about those incidents.",
+            missing.join(" or "),
+            p.name
+        )],
+    };
     let sent = db::person_deliveries(db, id, 50)
         .await?
         .into_iter()
@@ -173,12 +184,17 @@ pub async fn page(
         ..IncidentFilter::default()
     };
     let found = db::incidents(db, &f).await?;
+    let mut levels = vec![];
+    for v in Urgency::ALL {
+        levels.push((v, db::rules(db, id, Some(v)).await?));
+    }
     Ok(render(&PersonPage {
         l: u.layout("people", p.name.clone()),
         can_edit: p.id == u.person.id || u.person.is_admin,
         tab,
-        high: db::rules(db, id, Some(Urgency::High)).await?,
-        low: db::rules(db, id, Some(Urgency::Low)).await?,
+        levels,
+        all_policies: db::policies(db).await?,
+        is_me: p.id == u.person.id,
         methods,
         policies: db::person_policies(db, id).await?,
         presence: super::presence::presence(&s, id).await?,
