@@ -124,6 +124,7 @@ impl Filters {
 #[template(path = "incidents.html")]
 struct ListPage {
     l: Layout,
+    is_admin: bool,
     f: Filters,
     counts: db::Counts,
     rows: Vec<IncidentRow>,
@@ -137,6 +138,8 @@ struct ListPage {
 #[template(path = "_incident_table.html")]
 struct TablePart {
     f: Filters,
+    /// Admins can delete incidents (V55).
+    is_admin: bool,
     rows: Vec<IncidentRow>,
     more: bool,
     page: i64,
@@ -153,6 +156,7 @@ pub async fn list(State(s): St, u: User, Query(f): Query<Filters>) -> WebResult<
     if f.partial.is_some() {
         return Ok(render(&TablePart {
             f,
+            is_admin: u.person.is_admin,
             rows,
             more,
             page,
@@ -161,6 +165,7 @@ pub async fn list(State(s): St, u: User, Query(f): Query<Filters>) -> WebResult<
     }
     let services = db::services(&s.engine.db).await?;
     Ok(render(&ListPage {
+        is_admin: u.person.is_admin,
         l: u.layout("incidents", "Incidents"),
         counts: db::counts(&s.engine.db, now - 7 * DAY, u.person.id).await?,
         f,
@@ -189,7 +194,7 @@ pub async fn bulk(State(s): St, u: User, body: Bytes) -> WebResult<Response> {
         "acknowledge" => s.engine.acknowledge(&numbers, &by, "").await?,
         "resolve" => s.engine.resolve(&numbers, &by, "").await?,
         // These need choices first: show the sheet for the ticked incidents.
-        "reassign" | "snooze" | "merge" | "escalate" => {
+        "reassign" | "snooze" | "merge" | "escalate" | "delete" => {
             let mut q = url::form_urlencoded::Serializer::new(String::new());
             for n in &numbers {
                 q.append_pair("n", &n.to_string());

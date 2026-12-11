@@ -73,6 +73,11 @@ details.more .menu button:hover { background: var(--line-2); }
 .tl li.skipped .what { background: #fffaeb; } .tl li.failed .what { background: #fff5f4; }
 .tl .dot.teal { background: var(--brand); } .tl .dot.skipped { background: #e0a800; } .tl .dot.failed { background: var(--red); }
 .edit-note { margin-left: 6px; }
+.link-btn { background: none; border: 0; padding: 0 0 0 6px; font: inherit; color: var(--link); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.menu .danger, details.more .menu button.danger { color: var(--red); }
+.danger-zone { border-color: var(--red-line); }
+.danger-zone h2 { color: var(--red); }
 .note-edit textarea { margin-bottom: 6px; }
 
 /* Forms */
@@ -131,3 +136,6 @@ input.auto, select.auto, .inline-fields select { width: auto; }
 }
 .bulk details.more.off summary { opacity: .45; pointer-events: none; }
 .actions.start { justify-content: flex-start; }
+.row .spacer { flex: 1; }
+.goes { margin: 4px 0 12px; padding-left: 20px; }
+.goes li { margin: 2px 0; }

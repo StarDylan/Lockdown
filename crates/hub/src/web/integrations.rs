@@ -150,15 +150,7 @@ pub async fn delete(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Res
         .await?
         .ok_or_else(|| not_found("such integration"))?;
     db::delete_integration(db, id).await?;
-    db::audit(
-        db,
-        s.engine.now(),
-        Some(u.person.id),
-        "integration",
-        &id.to_string(),
-        &serde_json::json!({ "deleted": i.name }),
-    )
-    .await?;
+    db::forget(db, "integration", &id.to_string()).await?;
     Ok(Redirect::to(&format!("/services/{}/integrations", i.service_id)).into_response())
 }
 

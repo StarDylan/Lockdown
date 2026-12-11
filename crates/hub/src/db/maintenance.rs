@@ -194,6 +194,20 @@ pub async fn end_window(pool: &SqlitePool, id: i64, now: Millis) -> Result<()> {
     Ok(())
 }
 
+/// Deletes a window and the alerts it held back, as if it never existed (V55).
+pub async fn delete_window(pool: &SqlitePool, id: i64) -> Result<()> {
+    let mut tx = pool.begin().await?;
+    for sql in [
+        "DELETE FROM suppressed_alerts WHERE window_id = ?",
+        "DELETE FROM maintenance_services WHERE window_id = ?",
+        "DELETE FROM maintenance_windows WHERE id = ?",
+    ] {
+        sqlx::query(sql).bind(id).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 #[derive(Debug, Clone, FromRow, Serialize)]
 pub struct Suppressed {
     pub id: i64,

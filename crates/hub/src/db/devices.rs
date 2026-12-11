@@ -82,6 +82,7 @@ pub async fn device_by_token(pool: &SqlitePool, token: &str) -> Result<Option<De
         .await?)
 }
 
+#[cfg(test)]
 pub async fn device(pool: &SqlitePool, id: &str) -> Result<Option<Device>> {
     Ok(sqlx::query_as(&format!("{SELECT} WHERE d.id = ?"))
         .bind(id)

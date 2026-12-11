@@ -124,17 +124,8 @@ async fn create(
 async fn delete(State(s): St, u: User, Path((id, tid)): Path<(i64, i64)>) -> WebResult<Response> {
     let p = load(&s, &u, id, true).await?;
     let db = &s.engine.db;
-    if let Some(name) = db::delete_api_token(db, p.id, tid).await? {
-        let change = json!({"api_token": name, "revoked": true});
-        db::audit(
-            db,
-            s.engine.now(),
-            Some(u.person.id),
-            "api_token",
-            &tid.to_string(),
-            &change,
-        )
-        .await?;
+    if db::delete_api_token(db, p.id, tid).await?.is_some() {
+        db::forget(db, "api_token", &tid.to_string()).await?;
     }
     Ok(Redirect::to(&format!("/people/{id}/tokens")).into_response())
 }

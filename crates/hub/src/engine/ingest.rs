@@ -1,6 +1,7 @@
 //! Events from sources: dedup, grouping, and urgency (model.md).
 
 use super::close::{close, raise};
+use super::delete::INSERT_INCIDENT;
 use super::escalate::{auto_resolve_timer, begin, routing};
 use super::event::{result, Event, IngestError, IngestResult, Outcome};
 use super::outside::NoticeEvent;
@@ -203,17 +204,14 @@ async fn trigger(
             (n, Outcome::Grouped)
         }
         None => {
-            let n = sqlx::query(
-                "INSERT INTO incidents (service_id, title, status, urgency, created_at)
-                 VALUES (?, ?, 'triggered', ?, ?)",
-            )
-            .bind(service.id)
-            .bind(&title)
-            .bind(urgency.as_str())
-            .bind(now)
-            .execute(&mut **tx)
-            .await?
-            .last_insert_rowid();
+            let n = sqlx::query(INSERT_INCIDENT)
+                .bind(service.id)
+                .bind(&title)
+                .bind(urgency.as_str())
+                .bind(now)
+                .execute(&mut **tx)
+                .await?
+                .last_insert_rowid();
             let text = match integration {
                 Some(_) => format!(
                     "Triggered through the {via} integration on {}",

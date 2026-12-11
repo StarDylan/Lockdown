@@ -65,6 +65,19 @@ async def test_the_entities_show_the_snapshot(hass, hub, entry):
     assert len(ids) == len(set(ids)) == 7
 
 
+async def test_a_deleted_service_loses_its_entity(hass, hub, entry):
+    await hub.send(SNAPSHOT)
+    await settle(hass)
+    assert hass.states.get("binary_sensor.lockdown_home_safety") is not None
+    gone = {**SNAPSHOT, "services": SNAPSHOT["services"][:1]}
+    await hub.send(gone)
+    await settle(hass)
+    assert hass.states.get("binary_sensor.lockdown_home_safety") is None
+    registry = er.async_get(hass)
+    assert registry.async_get("binary_sensor.lockdown_home_safety") is None
+    assert hass.states.get("binary_sensor.lockdown_appliances") is not None
+
+
 async def test_incident_events_fire(hass, hub, entry):
     await hub.send({"type": "incident", "event": "escalated", **SNAPSHOT["incidents"][0]})
     await settle(hass)

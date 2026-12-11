@@ -4,7 +4,7 @@
 <div class="head">
   <span class="avatar lg">{{ p.initials() }}</span>
   <div class="grow"><h1>{{ p.name }}{% if is_me %} <span class="muted small">(you)</span>{% endif %}</h1><div class="muted small">{% if p.is_admin %}Admin{% endif %}{% if let Some(e) = p.email %}{% if p.is_admin %} · {% endif %}{{ e }}{% endif %}</div></div>
-  {% if is_me %}<form method="post" action="/sign-out" class="inline"><button class="btn">Sign out</button></form>{% endif %}
+  {% if is_me %}<form method="post" action="/sign-out" class="inline"><button class="btn">Sign out</button></form>{% else if l.is_admin %}<a class="btn danger" href="/people/{{ p.id }}/delete">Delete person…</a>{% endif %}
 </div>
 {% for w in warnings %}<p class="warn">⚠ {{ w }}</p>{% endfor %}
 <div class="tabs">

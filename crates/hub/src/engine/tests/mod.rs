@@ -6,6 +6,7 @@ use crate::model::{Action, Severity, Urgency};
 use crate::time::{FakeClock, MINUTE};
 
 mod actions;
+mod deletion;
 mod escalation;
 mod routing;
 mod support;

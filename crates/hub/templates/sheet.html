@@ -40,10 +40,24 @@
   {% endif %}
   {% endif %}
 
+  {% if action == "delete" %}
+  {% if !still_open.is_empty() %}
+  <p class="warn">⚠ Only resolved incidents can be deleted. Resolve {% for n in still_open %}#{{ n }}{% if !loop.last %}, {% endif %}{% endfor %} first.</p>
+  <div class="row">
+  {% else %}
+  {% if type_count %}
+  <label for="confirm">That's {{ rows.len() }} incidents and all their history. Type <b>{{ rows.len() }}</b> to confirm</label>
+  <input id="confirm" name="confirm" required autocomplete="off" inputmode="numeric" class="short">
+  {% endif %}
+  <div class="row">
+    <button class="btn danger">Delete {% if rows.len() == 1 %}#{{ rows[0].number }}{% else %}{{ rows.len() }} incidents{% endif %}</button>
+  {% endif %}
+  {% else %}
   <label for="note">Note <span class="muted">(optional, shown in the timeline)</span></label>
   <textarea id="note" name="note" rows="3" maxlength="2000"></textarea>
   <div class="row">
     <button class="btn primary">{{ label }}</button>
+  {% endif %}
     <a class="btn" href="{{ back }}">Cancel</a>
   </div>
 </form>

@@ -1,6 +1,7 @@
 //! What people do to incidents: acknowledge, un-acknowledge, resolve, add
 //! notes, change urgency, and open one by hand (model.md).
 
+use super::delete::INSERT_INCIDENT;
 use super::escalate::begin;
 use super::outside::NoticeEvent;
 use super::status::set_status;
@@ -192,17 +193,14 @@ async fn insert_manual(
     m: &Manual,
     now: Millis,
 ) -> Result<i64> {
-    let n = sqlx::query(
-        "INSERT INTO incidents (service_id, title, status, urgency, created_at)
-         VALUES (?, ?, 'triggered', ?, ?)",
-    )
-    .bind(service.id)
-    .bind(title)
-    .bind(m.urgency.as_str())
-    .bind(now)
-    .execute(&mut **tx)
-    .await?
-    .last_insert_rowid();
+    let n = sqlx::query(INSERT_INCIDENT)
+        .bind(service.id)
+        .bind(title)
+        .bind(m.urgency.as_str())
+        .bind(now)
+        .execute(&mut **tx)
+        .await?
+        .last_insert_rowid();
     let source = "manual";
     sqlx::query(
         "INSERT INTO alerts (incident, service_id, dedup_key, title, source, status, created_at, last_event_at)

@@ -1,5 +1,6 @@
 //! The actions on incidents, for one or many (model.md): Acknowledge, Mark
-//! as triggered, Resolve, Reassign, Escalate, Snooze and Merge. Buttons
+//! as triggered, Resolve, Reassign, Escalate, Snooze, Merge and, for
+//! admins, Delete (V55). Buttons
 //! post straight here; `GET` shows a small sheet with the action's options
 //! and room for a note.
 
@@ -15,7 +16,7 @@ use axum::extract::{Path, RawQuery, State};
 use axum::response::{IntoResponse, Redirect, Response};
 
 /// (URL word, button label, what it does).
-const ACTIONS: [(&str, &str, &str); 7] = [
+const ACTIONS: [(&str, &str, &str); 8] = [
     ("acknowledge", "Acknowledge", "Tells everyone you're on it. Escalation and notifications stop, and you become the only assignee."),
     ("unacknowledge", "Mark as triggered", "Puts it back to triggered. Everyone assigned is notified again from their first rule."),
     ("resolve", "Resolve", "Closes the incident and all of its alerts. If the problem comes back, a new incident opens."),
@@ -23,6 +24,7 @@ const ACTIONS: [(&str, &str, &str); 7] = [
     ("escalate", "Escalate", "Reaches the next layer of the escalation policy now, without waiting."),
     ("snooze", "Snooze", "Leaves it acknowledged for a while, then triggers it again and notifies the assignees."),
     ("merge", "Merge", "Moves every alert into one incident and resolves the others as merged into it."),
+    ("delete", "Delete", "Removes it as if it never happened: its alerts, timeline and notifications. Anyone it's still notifying is told it's resolved. This can't be undone."),
 ];
 
 /// Snooze choices: (minutes, label).
@@ -57,7 +59,14 @@ struct Sheet {
     /// Other open incidents, for merging into this one.
     others: Vec<IncidentRow>,
     snoozes: [(i64, &'static str); 5],
+    /// Deleting: the open ones, which must be resolved first.
+    still_open: Vec<i64>,
+    /// Deleting this many asks for the count to be typed (V55).
+    type_count: bool,
 }
+
+/// Deleting more incidents than this asks for their count to be typed.
+const MANY: usize = 10;
 
 /// The sheet for one incident: `/incidents/{n}/{action}`.
 pub async fn show(
@@ -99,6 +108,9 @@ async fn sheet(
     back: String,
 ) -> WebResult<Response> {
     let (action, label, explain) = find(action)?;
+    if action == "delete" {
+        u.require_admin()?;
+    }
     let db = &s.engine.db;
     let now = s.engine.now();
     let mut rows = vec![];
@@ -131,7 +143,6 @@ async fn sheet(
     };
     Ok(render(&Sheet {
         l: u.layout("incidents", title),
-        rows,
         action,
         label,
         explain,
@@ -139,6 +150,9 @@ async fn sheet(
         back,
         people: db::people(db).await?,
         policies: db::policies(db).await?,
+        still_open: rows.iter().filter(|r| r.open).map(|r| r.number).collect(),
+        type_count: action == "delete" && rows.len() > MANY,
+        rows,
         others,
         snoozes: SNOOZES,
     }))
@@ -153,7 +167,11 @@ pub async fn act(
     let mut ns = vec![n];
     ns.extend(numbers(&body, "with"));
     run(&s, &u, &action, &ns, &body).await?;
-    Ok(Redirect::to(&format!("/incidents/{n}")).into_response())
+    let to = match action.as_str() {
+        "delete" => "/incidents".into(),
+        _ => format!("/incidents/{n}"),
+    };
+    Ok(Redirect::to(&to).into_response())
 }
 
 pub async fn act_many(
@@ -198,6 +216,17 @@ async fn run(
             return Err(bad_request("Pick at least one other incident to merge."))
         }
         "merge" => e.merge(ns, &by, &note).await,
+        "delete" => {
+            u.require_admin()?;
+            let typed = one("confirm");
+            if ns.len() > MANY && typed.trim() != ns.len().to_string() {
+                return Err(bad_request(format!(
+                    "Type {} to delete that many incidents.",
+                    ns.len()
+                )));
+            }
+            e.delete_incidents(ns).await
+        }
         "reassign" => {
             let to = match one("to").split_once(':') {
                 Some(("person", id)) => id.parse().ok().map(AssignTo::Person),

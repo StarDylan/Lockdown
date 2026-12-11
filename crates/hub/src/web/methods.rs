@@ -97,7 +97,7 @@ pub async fn method_delete(
         return Err(not_found("such contact method"));
     };
     if m.kind() == MethodKind::Desktop {
-        super::computers::unpair(&s, &u, &m.address).await?;
+        super::computers::unpair(&s, &m.address).await?;
     }
     db::delete_contact_method(&s.engine.db, mid).await?;
     Ok(Redirect::to(&format!("/people/{id}")).into_response())

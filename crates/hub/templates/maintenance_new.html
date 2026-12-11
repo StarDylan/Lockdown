@@ -38,6 +38,7 @@
   <div class="row">
     {% if !ended %}<button class="btn primary">{% if row.is_some() %}Save{% else %}Save window{% endif %}</button>{% endif %}
     <a class="btn" href="/maintenance">{% if ended %}Back{% else %}Cancel{% endif %}</a>
+    {% if let Some(r) = row %}<span class="spacer"></span><button class="btn danger" formaction="/maintenance/{{ r.w.id }}/delete" formnovalidate hx-confirm="Delete this window{% if r.w.suppressed > 0 %} and the {{ r.w.suppressed }} alerts it held back{% endif %}? It can't be undone.">Delete window</button>{% endif %}
   </div>
 </form>
 </div>

@@ -18,6 +18,7 @@
           <button name="action" value="reassign">Reassign…</button>
           <button name="action" value="escalate">Escalate…</button>
           <button name="action" value="merge">Merge…</button>
+          {% if is_admin %}<hr><button name="action" value="delete" class="danger">Delete…</button>{% endif %}
         </div>
       </details>
     </span>

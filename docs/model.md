@@ -16,7 +16,9 @@ The words follow PagerDuty's, so anyone who has used it already knows them.
 | **Contact method** and **notification rule** | How one person is told (phase 2) | see `notifications.md` |
 | **Maintenance window** | A time when a service opens no incidents (phase 2) | services, start, end |
 
-Incident numbers are sequential and never reused. IDs in URLs are the number: `/incidents/1042`.
+Incident numbers are sequential and never reused, even after an incident is deleted. IDs in URLs are the number: `/incidents/1042`.
+
+Anything here can be deleted, as if it never existed (V55). See "Deleting" below.
 
 ## Urgency (V43, V44)
 
@@ -85,6 +87,8 @@ The same dedup key can trigger again after its alert has resolved. That makes a 
 | Escalate | anyone | reaches the next layer now; an acknowledged incident goes back to triggered (V26). Refused at the last layer |
 | Snooze | anyone, only while acknowledged | back to triggered after 1 h, 4 h, 8 h, 24 h or a custom time (phase 2) |
 | Merge | anyone | moves the other incidents' alerts into the first one and resolves the rest as "merged into #N" (phase 2) |
+| Delete | admins, only once resolved | removes it with its alerts, timeline and notifications, as if it never happened (V55) |
+| Delete a note | its writer only | removes it from the timeline (V55) |
 
 Every action can carry an optional note. The list page can acknowledge, resolve, snooze, reassign, escalate and merge several incidents at once.
 
@@ -95,3 +99,17 @@ Every action can carry an optional note. The list page can acknowledge, resolve,
 ## The timeline
 
 Every change is a log entry: triggered (and through which integration), alert added, alert updated, alert resolved, urgency changed, assigned, notified (person, contact method, the rule, the result; skipped and failed ones stand out, V48), escalated, acknowledged, un-acknowledged, snoozed, note, resolved (by whom or what), merged. Times are shown as 12-hour clock times.
+
+## Deleting (V55, V56)
+
+Deleting removes a thing as if it never existed: its rows, what hangs off them, and its audit lines. Nothing records the delete. Backups (V40) still hold a copy for up to 14 days.
+
+| What | Who | Goes with it | Stays |
+|---|---|---|---|
+| Incident | admins, once resolved | alerts, timeline, notifications, timers, assignees | incidents merged into it (resolved, no longer pointing at it); its number is never reused |
+| Service | admins, once its incidents are resolved | its incidents (as above), its alerts merged into other incidents, integrations and keys, held-back alerts, windows that covered only it | policies, people, windows that also covered other services |
+| Maintenance window | anyone | the alerts it held back | — |
+| Person | admins, not themselves | sign-ins, computers (they're disconnected), API tokens, contact methods, rules, presence, places in policy layers, assignments, notifications | timeline lines and notes, no longer linked to them |
+| Note | its writer | — | — |
+
+Integrations, escalation policies, contact methods, rules, computers and API tokens are deleted from their own pages, as before. A service or person has a confirm page that counts what goes; a service with incidents needs its name typed, and deleting more than 10 incidents at once needs their count typed (V56).

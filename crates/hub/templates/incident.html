@@ -31,13 +31,18 @@
       </div>
     </details>
     {% endif %}
+    {% endif %}
+    {% if i.open || l.is_admin %}
     <details class="more">
       <summary class="btn">More ▾</summary>
       <div class="menu">
+        {% if i.open %}
         <a href="/incidents/{{ i.number }}/merge">Merge other incidents into this one…</a>
         {% if i.status == "triggered" %}<a href="/incidents/{{ i.number }}/acknowledge">Acknowledge with a note…</a>{% endif %}
         {% if i.status == "acknowledged" %}<a href="/incidents/{{ i.number }}/unacknowledge">Mark as triggered with a note…</a>{% endif %}
         <a href="/incidents/{{ i.number }}/resolve">Resolve with a note…</a>
+        {% endif %}
+        {% if l.is_admin %}{% if i.open %}<hr>{% endif %}<a class="danger" href="/incidents/{{ i.number }}/delete">Delete incident…</a>{% endif %}
       </div>
     </details>
     {% endif %}

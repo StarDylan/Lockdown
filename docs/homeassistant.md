@@ -80,7 +80,7 @@ All belong to one **Lockdown** device.
 | `sensor.lockdown_open_incidents` | number of open incidents | `triggered`, `acknowledged`, and a list of incidents (number, title, service, status, urgency, url) |
 | `sensor.lockdown_highest_urgency` | `none`, `low`, `urgent` or `emergency` (counting only triggered incidents) | `incident` (number of the worst one) |
 | `binary_sensor.lockdown_emergency_triggered` | on while an emergency is triggered | |
-| `binary_sensor.lockdown_<service>` | on while the service has a triggered incident; one appears for each service the hub reports | `incident`, `urgency` |
+| `binary_sensor.lockdown_<service>` | on while the service has a triggered incident; one appears for each service the hub reports, and is removed when the service is deleted (V57) | `incident`, `urgency` |
 | `event.lockdown_incident` | fires `triggered`, `acknowledged`, `escalated` or `resolved` | number, title, service, status, urgency, url |
 | `binary_sensor.lockdown_connected` | on while connected to the hub | |
 

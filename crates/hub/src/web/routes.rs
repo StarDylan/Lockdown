@@ -17,6 +17,7 @@ pub fn pages() -> Router<Arc<AppState>> {
         .route("/incidents/new", get(trigger::form).post(trigger::send))
         .route("/incidents/new/preview", post(trigger::preview))
         .route("/incidents/notes/{id}", post(incident::edit_note))
+        .route("/incidents/notes/{id}/delete", post(delete::note))
         .route("/incidents/{n}", get(incident::page))
         .route("/incidents/{n}/note", post(incident::add_note))
         .route("/incidents/{n}/urgency", post(incident::urgency))
@@ -28,6 +29,10 @@ pub fn pages() -> Router<Arc<AppState>> {
         )
         .route("/services/{id}", get(services::activity))
         .route("/services/{id}/incidents", get(services::incidents))
+        .route(
+            "/services/{id}/delete",
+            get(delete::service_form).post(delete::service),
+        )
         .route(
             "/services/{id}/integrations",
             get(services::integrations).post(integrations::create),
@@ -53,6 +58,10 @@ pub fn pages() -> Router<Arc<AppState>> {
         .route("/escalation-policies/{id}/delete", post(policies::delete))
         .route("/people", get(people::list))
         .route("/people/{id}", get(people::page))
+        .route(
+            "/people/{id}/delete",
+            get(delete::person_form).post(delete::person),
+        )
         .route("/people/{id}/presence", post(presence::save))
         .route("/people/{id}/policies", post(memberships::add))
         .route(
@@ -90,6 +99,7 @@ pub fn pages() -> Router<Arc<AppState>> {
             get(maintenance::show).post(maintenance::update),
         )
         .route("/maintenance/{id}/end", post(maintenance::end))
+        .route("/maintenance/{id}/delete", post(delete::window))
         .route("/services/{id}/maintenance", post(maintenance::start_now))
         .route("/integrations", get(integrations::list))
         .route("/integrations/home-assistant/connect", post(ha::connect))

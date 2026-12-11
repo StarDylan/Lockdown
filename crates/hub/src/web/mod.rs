@@ -3,6 +3,7 @@
 
 mod auth;
 mod computers;
+mod delete;
 mod examples;
 mod ha;
 mod incident;

@@ -270,15 +270,6 @@ pub async fn delete(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Res
         return Err(bad_request("There's no such escalation policy."));
     }
     db::delete_policy(db, id).await?;
-    let change = serde_json::json!({ "deleted": true });
-    db::audit(
-        db,
-        s.engine.now(),
-        Some(u.person.id),
-        "policy",
-        &id.to_string(),
-        &change,
-    )
-    .await?;
+    db::forget(db, "policy", &id.to_string()).await?;
     Ok(Redirect::to("/escalation-policies").into_response())
 }

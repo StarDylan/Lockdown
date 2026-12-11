@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="crumbs"><a href="{{ up.1 }}">{{ up.0 }}</a> › <a href="{{ back }}">Back</a> › Delete</div>
+<form method="post" action="{{ post_to }}" class="card pad sheet danger-zone">
+  <h1>{{ l.title }}?</h1>
+  {% if let Some(b) = blocked %}<p class="warn">⚠ {{ b }}</p>{% endif %}
+  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
+  {% if goes.is_empty() %}
+  <p>Nothing else goes with it.</p>
+  {% else %}
+  <p>This deletes it as if it never existed, along with:</p>
+  <ul class="goes">{% for c in goes %}<li><b>{{ c.n }}</b> {{ c.what }}</li>{% endfor %}</ul>
+  {% endif %}
+  <p class="muted">{{ stays }}</p>
+  <p class="muted">This can't be undone here. The nightly backups keep a copy for up to 14 days.</p>
+  {% if blocked.is_none() %}
+  {% if let Some(name) = type_to_confirm %}
+  <label for="confirm">Type <b>{{ name }}</b> to confirm</label>
+  <input id="confirm" name="confirm" required autocomplete="off" spellcheck="false">
+  {% endif %}
+  {% endif %}
+  <div class="row">
+    {% if blocked.is_none() %}<button class="btn danger">Delete</button>{% endif %}
+    <a class="btn" href="{{ back }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

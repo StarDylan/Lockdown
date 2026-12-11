@@ -1,5 +1,6 @@
 """`binary_sensor.lockdown_emergency_triggered`, `binary_sensor.lockdown_connected`,
-and one `binary_sensor.lockdown_<service>` per Lockdown service."""
+and one `binary_sensor.lockdown_<service>` per Lockdown service, removed when
+the service is deleted."""
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ from typing import Any
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
@@ -22,15 +24,33 @@ async def async_setup_entry(hass: HomeAssistant, entry: LockdownEntry, add: AddC
 
     @callback
     def new_services() -> None:
-        """Adds an entity for each service the hub reports for the first time."""
-        services = (entry.runtime_data.snapshot or {}).get("services", [])
+        """Adds an entity for each service the hub reports for the first time,
+        and removes the entities of services it no longer reports."""
+        snapshot = entry.runtime_data.snapshot
+        if snapshot is None:
+            return
+        services = snapshot.get("services", [])
         fresh = [s for s in services if s["id"] not in known]
         known.update(s["id"] for s in fresh)
         if fresh:
             add([ServiceTriggered(entry, s["id"], s["name"]) for s in fresh])
+        registry = er.async_get(hass)
+        ids = {s["id"] for s in services}
+        for e in er.async_entries_for_config_entry(registry, entry.entry_id):
+            sid = service_id(entry.entry_id, e.unique_id)
+            if sid is not None and sid not in ids:
+                known.discard(sid)
+                registry.async_remove(e.entity_id)
 
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_SNAPSHOT.format(entry.entry_id), new_services))
     new_services()
+
+
+def service_id(entry_id: str, unique_id: str) -> int | None:
+    """The service ID in a service entity's unique ID, or None for other entities."""
+    prefix = f"{entry_id}_service_"
+    rest = unique_id.removeprefix(prefix)
+    return int(rest) if rest != unique_id and rest.isdigit() else None
 
 
 class EmergencyTriggered(LockdownEntity, BinarySensorEntity):

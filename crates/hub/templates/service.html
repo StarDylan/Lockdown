@@ -84,7 +84,14 @@
     {% include "_service_form.html" %}
     <div class="row"><button class="btn primary">Save</button></div>
   </form>
+  <div class="stack">
   {% include "_service_help.html" %}
+  <div class="card pad danger-zone">
+    <h2>Delete this service</h2>
+    <p class="muted small">Removes it with its resolved incidents, alerts, integrations and keys, as if it never existed. The next page shows how much goes.</p>
+    <a class="btn danger" href="/services/{{ s.id }}/delete">Delete service…</a>
+  </div>
+  </div>
 </div>
 {% else %}
 <div class="sheet">{% include "_service_side.html" %}<p class="hint">Only admins can change these.</p></div>

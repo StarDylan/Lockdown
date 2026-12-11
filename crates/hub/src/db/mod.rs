@@ -5,6 +5,7 @@ use crate::time::Millis;
 use anyhow::{Context, Result};
 use rand::RngCore;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions};
+use sqlx::SqliteExecutor;
 use std::path::Path;
 use std::str::FromStr;
 
@@ -12,6 +13,7 @@ mod api_tokens;
 mod assign;
 mod deliveries;
 mod devices;
+mod footprint;
 mod ha;
 mod incidents;
 mod maintenance;
@@ -25,6 +27,7 @@ pub use api_tokens::*;
 pub use assign::*;
 pub use deliveries::*;
 pub use devices::*;
+pub use footprint::*;
 pub use ha::*;
 pub use incidents::*;
 pub use maintenance::*;
@@ -115,5 +118,16 @@ pub async fn audit(
     .bind(change.to_string())
     .execute(pool)
     .await?;
+    Ok(())
+}
+
+/// Removes the audit lines about something that's being deleted, so it
+/// leaves no trace (V55).
+pub async fn forget<'e>(db: impl SqliteExecutor<'e>, entity: &str, id: &str) -> Result<()> {
+    sqlx::query("DELETE FROM audit_log WHERE entity = ? AND entity_id = ?")
+        .bind(entity)
+        .bind(id)
+        .execute(db)
+        .await?;
     Ok(())
 }

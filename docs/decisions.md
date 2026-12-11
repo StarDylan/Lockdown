@@ -125,3 +125,12 @@ Dylan's fixes after trying the merged v2, in December 2026.
 | V53 | **Migrations run with foreign keys off and are checked after** (`PRAGMA foreign_key_check`), because sqlx runs each in a transaction where the pragma can't change, and rebuilding a table (V43) needs it off. | Proposed |
 | V54 | **Pairing a computer leaves htmx out**: the confirm form posts normally, so the browser itself follows the redirect to the agent's loopback page. (htmx followed it with its own headers, which made it a cross-site request the agent refused.) | Proposed |
 
+## Deleting
+
+Dylan asked to delete services, incidents, maintenance windows and people "like it never existed", and anything he makes; his answers settled the details.
+
+| # | Decision | Source |
+|---|---|---|
+| V55 | **Anything a person makes can be deleted, as if it never existed**: services, incidents, maintenance windows, people and notes, as well as integrations, escalation policies, contact methods, rules, computers and API tokens. What hangs off it goes too, and so do its audit lines; a delete records nothing. **Only resolved incidents can be deleted**, and a service only once its incidents are resolved; it takes its incidents, alerts (also ones merged elsewhere), integrations and keys, held-back alerts, and the windows that covered only it. **A deleted person's account and setup go** (sign-ins, computers, tokens, contact methods, rules, presence, policy layers, assignments, notifications), but incident timelines keep what they did and wrote, no longer linked to them; if they sign in again they start over (V23). **Admins delete services, incidents and people**, not themselves; anyone deletes a maintenance window (V29) and their own notes. A deleted incident's number isn't reused. | Owner |
+| V56 | **Deleting a lot of history asks first.** A service or person has a confirm page that counts what goes and says what stays; a service with incidents needs its name typed. Deleting more than 10 incidents at once needs their count typed. A window or note asks in a dialog. The nightly backups (V40) still hold a copy for up to 14 days. | Owner |
+| V57 | **Home Assistant removes a deleted service's entity**, and the hub sends HA a fresh snapshot whenever a service is added, renamed or deleted (a change for incident 0), not only when an incident changes. | Proposed |

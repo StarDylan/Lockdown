@@ -5,6 +5,7 @@
 
 mod actions;
 mod close;
+mod delete;
 mod deliver;
 mod escalate;
 mod event;
@@ -31,7 +32,8 @@ use sqlx::{Sqlite, SqlitePool, Transaction};
 use std::sync::Arc;
 use tokio::sync::{broadcast, Mutex, Notify};
 
-/// Something about this incident changed.
+/// Something about this incident changed. Incident 0 means setup changed
+/// (a service or person was added or deleted), with no incident to load.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Change {
     pub incident: i64,

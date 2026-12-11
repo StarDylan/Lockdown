@@ -17,7 +17,6 @@ use axum::routing::get;
 use axum::Router;
 use lockdown_protocol::LINK_PATH;
 use serde::Deserialize;
-use serde_json::json;
 use std::sync::Arc;
 
 pub fn router() -> Router<Arc<AppState>> {
@@ -122,21 +121,11 @@ async fn link(
 
 /// Unpairs a computer: its token stops working, its connection closes and
 /// its Desktop contact method goes.
-pub async fn unpair(s: &AppState, u: &User, device: &str) -> WebResult<()> {
+pub async fn unpair(s: &AppState, device: &str) -> WebResult<()> {
     let db = &s.engine.db;
-    let name = db::device(db, device).await?.map(|d| d.name);
     db::delete_device(db, device).await?;
+    db::forget(db, "device", device).await?;
     s.agents.unpaired(device);
-    let change = json!({"unpaired": name});
-    db::audit(
-        db,
-        s.engine.now(),
-        Some(u.person.id),
-        "device",
-        device,
-        &change,
-    )
-    .await?;
     Ok(())
 }
 

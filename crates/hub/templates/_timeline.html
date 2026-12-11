@@ -17,7 +17,7 @@
           {% else %}
           <b>{{ e.by }}</b> added a note: <span class="quote">{{ e.text }}</span>
           {% if !e.edited.is_empty() %}<span class="muted small">({{ e.edited }})</span>{% endif %}
-          {% if e.mine %}<a class="small edit-note" href="/incidents/{{ i.number }}?edit={{ e.id }}#timeline">Edit</a>{% endif %}
+          {% if e.mine %}<a class="small edit-note" href="/incidents/{{ i.number }}?edit={{ e.id }}#timeline">Edit</a><form method="post" action="/incidents/notes/{{ e.id }}/delete" class="inline" hx-confirm="Delete this note?"><button class="small link-btn">Delete</button></form>{% endif %}
           {% endif %}
         {% else %}
           {% if !e.flag.is_empty() %}<span class="flag {{ e.dot }}">{{ e.flag }}</span> {% endif %}{{ e.text }}

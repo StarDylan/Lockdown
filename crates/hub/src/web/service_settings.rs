@@ -112,6 +112,7 @@ pub async fn create(State(s): St, u: User, body: Bytes) -> WebResult<Response> {
         &change,
     )
     .await?;
+    s.engine.setup_changed();
     Ok(Redirect::to(&format!("/services/{id}/integrations")).into_response())
 }
 
@@ -157,5 +158,6 @@ pub async fn save(State(s): St, u: User, Path(id): Path<i64>, body: Bytes) -> We
         &change,
     )
     .await?;
+    s.engine.setup_changed();
     Ok(Redirect::to(&format!("/services/{id}/settings")).into_response())
 }
