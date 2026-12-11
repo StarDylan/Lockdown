@@ -1,8 +1,13 @@
 """The entities follow the hub's snapshot and incident events."""
 
 import asyncio
+from datetime import timedelta
 
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from custom_components.lockdown import client
 
 SNAPSHOT = {
     "type": "snapshot",
@@ -86,10 +91,51 @@ async def test_incident_events_fire(hass, hub, entry):
     assert state.attributes["number"] == 1041
 
 
-async def test_losing_the_hub_shows(hass, hub, entry):
+async def test_losing_the_hub_shows_after_five_minutes(hass, hub, entry):
     await hub.send(SNAPSHOT)
     await settle(hass)
+    hub.down = True
     await hub.close()
+    await settle(hass)
+    # Still shown as connected, with the last snapshot, while it may come back.
+    assert hass.states.get("binary_sensor.lockdown_connected").state == "on"
+    assert hass.states.get("sensor.lockdown_open_incidents").state == "2"
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=299))
+    await settle(hass)
+    assert hass.states.get("binary_sensor.lockdown_connected").state == "on"
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=301))
     await settle(hass)
     assert hass.states.get("binary_sensor.lockdown_connected").state == "off"
     assert hass.states.get("sensor.lockdown_open_incidents").state == "unavailable"
+
+    # Back as soon as it reconnects.
+    hub.received.clear()
+    hub.down = False
+    await hub.wait_for("hello", timeout=5)
+    await settle(hass)
+    assert hass.states.get("binary_sensor.lockdown_connected").state == "on"
+
+
+async def test_a_short_drop_never_shows(hass, hub, entry):
+    changes = []
+    hass.bus.async_listen(
+        "state_changed",
+        lambda e: changes.append(e) if e.data["entity_id"] == "binary_sensor.lockdown_connected" else None,
+    )
+    hub.received.clear()
+    await hub.close()
+    await hub.wait_for("hello", timeout=5)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=301))
+    await settle(hass)
+    assert hass.states.get("binary_sensor.lockdown_connected").state == "on"
+    assert changes == []
+
+
+async def test_a_silent_hub_is_dropped(hass, hub, entry, monkeypatch):
+    # The fake hub never pings; with a short keepalive the silence is noticed.
+    monkeypatch.setattr(client, "PING_EVERY", 0.1)
+    hub.received.clear()
+    await hub.close()
+    await hub.wait_for("hello", timeout=5)
+    hub.received.clear()
+    await hub.wait_for("hello", timeout=5)

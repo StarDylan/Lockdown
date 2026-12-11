@@ -73,7 +73,7 @@ class Connected(LockdownEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool:
-        return self.bridge.connected
+        return self.bridge.online
 
 
 class ServiceTriggered(LockdownEntity, BinarySensorEntity):

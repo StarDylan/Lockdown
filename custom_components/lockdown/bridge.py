@@ -29,6 +29,7 @@ from .const import (
     ACK_PREFIX,
     CONF_TOKEN,
     CONF_URL,
+    DISCONNECTED_AFTER,
     EVENT_PUSH_ACTION,
     PRESENCE_DOMAINS,
     SIGNAL_CONNECTION,
@@ -57,6 +58,8 @@ class Bridge:
         self.snapshot: dict[str, Any] | None = None
         self._watch_unsub: CALLBACK_TYPE | None = None
         self._catalog_timer: CALLBACK_TYPE | None = None
+        self._online = False
+        self._offline_timer: CALLBACK_TYPE | None = None
         self._unsubs: list[CALLBACK_TYPE] = []
         self.client = LockdownClient(
             async_get_clientsession(hass),
@@ -71,6 +74,13 @@ class Bridge:
     @property
     def connected(self) -> bool:
         return self.client.connected
+
+    @property
+    def online(self) -> bool:
+        """What the entities show: on from the first connection, and off only
+        once the hub has been out of reach for DISCONNECTED_AFTER, so a dropped
+        connection that comes back within that time never shows."""
+        return self._online
 
     def start(self) -> None:
         bus = self.hass.bus
@@ -92,6 +102,7 @@ class Bridge:
         if self._catalog_timer:
             self._catalog_timer()
             self._catalog_timer = None
+        self._cancel_offline_timer()
         await self.client.stop()
 
     # The catalog: what people can pick on the hub.
@@ -148,7 +159,26 @@ class Bridge:
         if not connected and self._watch_unsub:
             self._watch_unsub()
             self._watch_unsub = None
-        async_dispatcher_send(self.hass, SIGNAL_CONNECTION.format(self.entry.entry_id), connected)
+        if connected:
+            self._cancel_offline_timer()
+            self._set_online(True)
+        elif self._online and self._offline_timer is None:
+            self._offline_timer = async_call_later(self.hass, DISCONNECTED_AFTER, self._gone)
+
+    @callback
+    def _gone(self, _now: Any) -> None:
+        self._offline_timer = None
+        self._set_online(False)
+
+    def _cancel_offline_timer(self) -> None:
+        if self._offline_timer:
+            self._offline_timer()
+            self._offline_timer = None
+
+    def _set_online(self, online: bool) -> None:
+        if online != self._online:
+            self._online = online
+            async_dispatcher_send(self.hass, SIGNAL_CONNECTION.format(self.entry.entry_id), online)
 
     async def _on_message(self, msg: dict[str, Any]) -> None:
         kind = msg.get("type")

@@ -27,7 +27,7 @@ class IncidentEvent(LockdownEntity, EventEntity):
 
     @property
     def available(self) -> bool:
-        return self.bridge.connected
+        return self.bridge.online
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

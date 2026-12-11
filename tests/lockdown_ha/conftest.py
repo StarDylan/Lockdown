@@ -25,6 +25,8 @@ class FakeHub:
         # Answers actions: data → (ok, answer or error).
         self.answer = lambda data: (True, {"ok": True, "incident": 7, "result": "created"})
         self.server: TestServer | None = None
+        # While down, connections are turned away as if the hub were unreachable.
+        self.down = False
 
     @property
     def url(self) -> str:
@@ -38,6 +40,8 @@ class FakeHub:
         return web.json_response({"ok": True, "token": LONG_TOKEN, "hub": "0.3.0"})
 
     async def socket(self, request: web.Request) -> web.StreamResponse:
+        if self.down:
+            return web.Response(status=503)
         if request.headers.get("Authorization") != f"Bearer {self.token}":
             return web.json_response({"ok": False}, status=401)
         ws = web.WebSocketResponse()

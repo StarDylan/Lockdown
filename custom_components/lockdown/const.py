@@ -28,6 +28,8 @@ PING_EVERY = 30
 # Reconnect backoff, in seconds.
 BACKOFF_FIRST = 1
 BACKOFF_MAX = 60
+# How long the hub must be out of reach before the entities show it.
+DISCONNECTED_AFTER = 300
 
 ACK_PREFIX = "LOCKDOWN_ACK_"
 EVENT_PUSH_ACTION = "mobile_app_notification_action"

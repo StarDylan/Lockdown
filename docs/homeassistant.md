@@ -28,7 +28,7 @@ The integration keeps one WebSocket open to the hub at `GET /api/v2/ha/ws`, with
 | HA → hub | `push_action` (`action`, `device`) | An iPhone notification's Acknowledge button was pressed. `device` is the phone's `sourceDeviceID` |
 | hub → HA | `snapshot` (open incidents and per-service status; see Entities) | For the entities. Sent on connect and after every change |
 | hub → HA | `incident` (`event` and the incident's fields) | For `event.lockdown_incident` |
-| both | `ping` / `pong` | Keepalive every 30 s. The hub drops a connection it hasn't heard from in 90 s |
+| both | `ping` / `pong` | Keepalive every 30 s. Each side drops a connection it hasn't heard from in 90 s |
 
 If HA is disconnected, deliveries to HA contact methods are recorded at once as **not connected**, with "Home Assistant isn't connected", and presence signals are unknown. A call HA doesn't answer within 15 seconds fails.
 
@@ -82,9 +82,9 @@ All belong to one **Lockdown** device.
 | `binary_sensor.lockdown_emergency_triggered` | on while an emergency is triggered | |
 | `binary_sensor.lockdown_<service>` | on while the service has a triggered incident; one appears for each service the hub reports, and is removed when the service is deleted (V57) | `incident`, `urgency` |
 | `event.lockdown_incident` | fires `triggered`, `acknowledged`, `escalated` or `resolved` | number, title, service, status, urgency, url |
-| `binary_sensor.lockdown_connected` | on while connected to the hub | |
+| `binary_sensor.lockdown_connected` | on while connected to the hub; off only once the hub has been out of reach for 5 minutes (V59) | |
 
-While HA isn't connected, the other entities are unavailable.
+Once that's off, the other entities are unavailable. Until then they keep the last snapshot, so a dropped connection that comes back within 5 minutes never shows in HA or sets off an automation. HA's actions and the hub's deliveries still see the real connection: they fail at once while it's down.
 
 Lights can work two ways:
 

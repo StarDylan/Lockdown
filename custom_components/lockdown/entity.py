@@ -41,7 +41,7 @@ class LockdownEntity(Entity):
 
     @property
     def available(self) -> bool:
-        return self.bridge.connected and self.bridge.snapshot is not None
+        return self.bridge.online and self.bridge.snapshot is not None
 
     async def async_added_to_hass(self) -> None:
         for signal in (SIGNAL_SNAPSHOT, SIGNAL_CONNECTION):

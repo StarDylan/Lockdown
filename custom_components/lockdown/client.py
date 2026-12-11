@@ -83,7 +83,7 @@ class LockdownClient:
         headers = {"Authorization": f"Bearer {self._token}"}
         try:
             ws = await self._session.ws_connect(
-                self._url, headers=headers, timeout=aiohttp.ClientWSTimeout(ws_close=10)
+                self._url, headers=headers, timeout=aiohttp.ClientWSTimeout(ws_receive=PING_EVERY * 3, ws_close=10)
             )
         except aiohttp.WSServerHandshakeError as err:
             if err.status in (401, 403):
@@ -111,6 +111,8 @@ class LockdownClient:
                     fut.set_exception(HubError("the hub disconnected"))
             self._waiting.clear()
             self._on_state(False)
+            if not ws.closed:
+                await ws.close()
 
     async def _dispatch(self, data: dict[str, Any]) -> None:
         kind = data.get("type")
