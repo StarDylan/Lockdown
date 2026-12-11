@@ -61,7 +61,7 @@
             <td class="st"><span class="badge {{ a.status }}">{{ a.status_label }}</span></td>
             <td class="ttl">{{ a.title }}{% if a.events > 1 %}<div class="sub">{{ a.events }} events</div>{% endif %}</td>
             <td class="nw srcc"><span class="src"><i class="{{ a.icon.class }}">{{ a.icon.letters }}</i>{{ a.source }}</span></td>
-            <td class="dk">{% if !a.dedup.is_empty() %}<button type="button" class="key" data-copy-text="{{ a.dedup }}" title="{{ a.dedup }}" aria-label="Copy dedup key {{ a.dedup }}"><code>{{ a.dedup }}</code><span class="key-hint">Copy</span></button>{% endif %}</td>
+            <td class="dk">{% if !a.dedup.is_empty() %}<button type="button" class="key" data-copy-text="{{ a.dedup }}" title="{{ a.dedup }}" aria-label="Copy dedup key {{ a.dedup }}"><code>{{ a.dedup|truncate(8) }}</code><span class="key-hint">Copy</span></button>{% endif %}</td>
             <td class="nw rcv">{{ a.received }}</td>
           </tr>
           {% endfor %}
@@ -89,7 +89,7 @@
         {% if !resolved.is_empty() %}<dt>Resolved</dt><dd>{{ resolved }}</dd>{% endif %}
         {% if !snoozed.is_empty() %}<dt>Snoozed until</dt><dd>{{ snoozed }}</dd>{% endif %}
         {% if let Some(m) = merged_into %}<dt>Merged into</dt><dd><a href="/incidents/{{ m }}">#{{ m }}</a></dd>{% endif %}
-        {% if !dedup.is_empty() %}<dt>Dedup key</dt><dd><button type="button" class="key" data-copy-text="{{ dedup }}" title="{{ dedup }}" aria-label="Copy dedup key {{ dedup }}"><code>{{ dedup }}</code><span class="key-hint">Copy</span></button></dd>{% endif %}
+        {% if !dedup.is_empty() %}<dt>Dedup key</dt><dd><button type="button" class="key" data-copy-text="{{ dedup }}" title="{{ dedup }}" aria-label="Copy dedup key {{ dedup }}"><code>{{ dedup|truncate(8) }}</code><span class="key-hint">Copy</span></button></dd>{% endif %}
         {% if !next_step.is_empty() %}<dt>Next step</dt><dd>{{ next_step }}</dd>{% endif %}
       </dl>
     </div>

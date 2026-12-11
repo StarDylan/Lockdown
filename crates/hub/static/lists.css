@@ -145,11 +145,13 @@ dl.kv { grid-template-columns: 130px minmax(0, 1fr); }
 dl.kv dd, .card, h1, .tl .what { min-width: 0; overflow-wrap: break-word; }
 .key { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 1px 4px 1px 6px; border: 1px solid var(--line); border-radius: 4px; background: #f6f8fa; color: var(--ink); font: inherit; cursor: copy; vertical-align: middle; }
 .key:hover { border-color: #c6ccd4; background: var(--line-2); }
-.key code { display: block; max-width: 13ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key code { white-space: nowrap; }
 .key-hint { font-size: 11.5px; font-weight: 600; color: var(--link); flex: none; }
 .key.copied .key-hint { color: var(--green); }
 
 @media (max-width: 720px) {
+  .page { overflow-x: clip; } /* nothing in a page can scroll it sideways */
+  input:where(:not([type=checkbox], [type=radio])), select, textarea { font-size: 16px; } /* iOS zooms into smaller fields */
   h1 { font-size: 19px; }
   dl.kv { grid-template-columns: 96px minmax(0, 1fr); gap: 8px 10px; }
   .card.pad { padding: 14px; }

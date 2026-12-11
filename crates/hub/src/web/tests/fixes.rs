@@ -180,3 +180,23 @@ async fn admins_add_people_to_policies_from_the_profile() {
     let profile = h.get(&format!("/people/{sam}"), &h.member).await;
     assert!(profile.body.contains("Not on any policy"));
 }
+
+#[tokio::test]
+async fn long_dedup_keys_show_eight_characters_and_copy_in_full() {
+    let h = hub().await;
+    let key = "47ad164d0adac24c37b737477c4e19913e352616f9f2efa8b943e10a27a43164";
+    let mut e = Event::trigger("Grafana test");
+    e.dedup = Some(key.into());
+    let n = h.state.engine.ingest(&h.service, None, e).await.unwrap();
+    let r = h
+        .get(&format!("/incidents/{}", n.incident.unwrap()), &h.member)
+        .await;
+    assert_eq!(r.body.matches("<code>47ad164d...</code>").count(), 2);
+    assert_eq!(
+        r.body
+            .matches(&format!(r#"data-copy-text="{key}""#))
+            .count(),
+        2
+    );
+    assert!(!r.body.contains(&format!(">{key}<")), "{}", r.body);
+}
