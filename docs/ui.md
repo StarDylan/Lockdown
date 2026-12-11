@@ -8,7 +8,7 @@ The UI is **light mode only** and its layout follows PagerDuty's (V1). It's serv
 - Times are 12-hour: "Dec 10, 9:41 PM" with "14 min ago" under it.
 - Lists update live over SSE, without moving what the person has ticked or scrolled to. A **Live** badge (not a switch) says whether updates are arriving, or **Reconnecting…**.
 - Every action works without JavaScript too (plain forms), and htmx makes it in-page.
-- Pages work on a phone, because pushes open incident pages on iPhones. Lists are rows (V52) that rearrange under 720 px rather than tables that scroll sideways.
+- Pages work on a phone, because pushes open incident pages on iPhones. Lists are rows (V52) that rearrange under 720 px rather than tables that scroll sideways. Long values never widen a page: they wrap, and dedup keys show their first 13 characters in a button that copies the whole key.
 - A choice of **Everything** or **Everyone** next to single choices clears them when ticked, and ticking one clears it (V46).
 - Admin-only controls are hidden from members, and the server checks them too.
 

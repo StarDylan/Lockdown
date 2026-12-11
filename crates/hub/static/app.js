@@ -54,7 +54,25 @@
   });
 
   // Copy buttons. ("Are you sure?" on destructive forms is htmx's hx-confirm.)
+  // data-copy-text copies its own value, also over plain HTTP where there's
+  // no clipboard API.
+  const copyText = (text) => {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    const t = document.createElement("textarea");
+    t.value = text; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0";
+    document.body.appendChild(t); t.select();
+    const ok = document.execCommand("copy"); t.remove();
+    return ok ? Promise.resolve() : Promise.reject();
+  };
   document.addEventListener("click", (e) => {
+    const key = e.target.closest("[data-copy-text]");
+    if (key) {
+      const hint = key.querySelector(".key-hint");
+      copyText(key.dataset.copyText).then(() => {
+        key.classList.add("copied"); if (hint) hint.textContent = "Copied";
+        setTimeout(() => { key.classList.remove("copied"); if (hint) hint.textContent = "Copy"; }, 1500);
+      }, () => window.prompt("Copy this:", key.dataset.copyText));
+    }
     const copy = e.target.closest("[data-copy]");
     if (copy) {
       const input = document.querySelector(copy.dataset.copy);
