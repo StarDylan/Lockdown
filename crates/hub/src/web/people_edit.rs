@@ -8,7 +8,7 @@ use super::people::load;
 use super::rule_parse::parse;
 use super::{not_found, render, St, User, WebResult};
 use crate::db::{self, ContactMethod, Person, RuleFields};
-use crate::model::{MethodKind, Signal, Urgency};
+use crate::model::{Condition, IfUnknown, MethodKind, Urgency};
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
@@ -37,6 +37,8 @@ struct RuleView {
     /// Signal, its two phrases, and "", "yes" or "no".
     conditions: Vec<(&'static str, &'static str, &'static str, &'static str)>,
     has_conditions: bool,
+    /// Wait for unknown presence rather than notify anyway.
+    waits: bool,
     targets: Vec<Target>,
     kinds: [MethodKind; 4],
     error: Option<String>,
@@ -92,18 +94,7 @@ async fn rule_page(
         Some(id) => format!("method:{id}"),
         None => format!("every:{}", f.kind.as_str()),
     };
-    let conditions = Signal::ALL
-        .iter()
-        .map(|sig| {
-            let set = f.conditions.iter().find(|c| c.signal == *sig);
-            let v = match set {
-                Some(c) if c.want => "yes",
-                Some(_) => "no",
-                None => "",
-            };
-            (sig.as_str(), sig.phrase(true), sig.phrase(false), v)
-        })
-        .collect();
+    let conditions = Condition::rows(&f.conditions);
     let title = if rule_id.is_some() {
         "Edit rule"
     } else {
@@ -125,6 +116,7 @@ async fn rule_page(
         repeat: f.repeat_min,
         conditions,
         has_conditions: !f.conditions.is_empty(),
+        waits: f.if_unknown == IfUnknown::Wait,
         targets: targets(&methods),
         kinds: MethodKind::ALL,
         error,
@@ -155,6 +147,7 @@ pub async fn rule_new(
         style: "critical".into(),
         repeat_min: 0,
         conditions: vec![],
+        if_unknown: IfUnknown::Notify,
     };
     rule_page(&s, &u, p, None, &f, None, q.inline.is_some()).await
 }
@@ -178,6 +171,7 @@ pub async fn rule_edit(
         style: r.style.clone(),
         repeat_min: r.repeat_min,
         conditions: r.conditions(),
+        if_unknown: r.if_unknown(),
     };
     rule_page(&s, &u, p, Some(rid), &f, None, q.inline.is_some()).await
 }

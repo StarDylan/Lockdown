@@ -12,7 +12,7 @@ The words follow PagerDuty's, so anyone who has used it already knows them.
 | **Alert** | One problem a source reported, identified by its dedup key | service, integration, incident, dedup key, title, severity, details (JSON), links, status (triggered / resolved), event count, first and last event times |
 | **Incident** | What people act on. It holds one or more alerts | number (`#1042`), service, title, status, urgency, assignees, created / acknowledged / resolved times |
 | **Log entry** | One line of an incident's timeline | incident, time, kind, person (if a person did it), text, detail |
-| **Escalation policy** | Who to assign, in layers (phase 2) | layers: targets and a delay; repeat count |
+| **Escalation policy** | Who to assign, in layers (phase 2) | layers: targets, a delay and an optional presence condition (V58); repeat count |
 | **Contact method** and **notification rule** | How one person is told (phase 2) | see `notifications.md` |
 | **Maintenance window** | A time when a service opens no incidents (phase 2) | services, start, end |
 

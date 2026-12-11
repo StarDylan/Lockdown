@@ -31,5 +31,10 @@
         <td><label class="choice"><input type="radio" name="if_{{ sig }}" value="no"{% if *cv == "no" %} checked{% endif %}> {{ no }}</label></td></tr>
       {% endfor %}
     </table>
-    <p class="hint">Checked when the rule is due. If a condition is false the rule is skipped, and the timeline says so; if Lockdown can't tell, it runs anyway.</p>
+    <label for="unknown-{{ v.key }}">If Lockdown can't tell</label>
+    <select id="unknown-{{ v.key }}" name="unknown">
+      <option value="notify"{% if !v.waits %} selected{% endif %}>Notify anyway</option>
+      <option value="wait"{% if v.waits %} selected{% endif %}>Wait until it's known</option>
+    </select>
+    <p class="hint">Checked when the rule is due. If a condition is false the rule is skipped, and the timeline says so. If Lockdown can't tell (Home Assistant is offline, or the signal isn't set up), it either notifies anyway or waits and runs the rule as soon as the answer is known, while the incident is still triggered.</p>
   </details>

@@ -145,6 +145,8 @@ async fn admins_add_people_to_policies_from_the_profile() {
             delay_min: 5,
             everyone: false,
             people: vec![dylan],
+            conditions: vec![],
+            if_unknown: Default::default(),
         }],
     };
     let pid = db::create_policy(&h.state.engine.db, &f, 0).await.unwrap();

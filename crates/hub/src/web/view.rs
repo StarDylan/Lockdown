@@ -154,6 +154,8 @@ impl LogRow {
             // Someone may not have been told: these stand out (V48).
             "notify_skipped" => ("skipped", "Skipped"),
             "notify_failed" => ("failed", "Failed"),
+            "assign_skipped" => ("skipped", "Skipped"),
+            "held" => ("skipped", "Waiting"),
             _ => ("", ""),
         };
         let is_note = l.kind == "note";

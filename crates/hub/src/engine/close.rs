@@ -2,8 +2,9 @@
 //! raising its incident's urgency (model.md).
 
 use super::event::{ignored, result, IngestError, IngestResult, Outcome};
+use super::outside::NoticeEvent;
 use super::status::set_status;
-use super::{log, status_of, Actor, Tx};
+use super::{log, status_of, Actor, Engine, Tx};
 use crate::db::{self, Service};
 use crate::model::{Action, Status, Urgency};
 use crate::time::Millis;
@@ -92,4 +93,33 @@ pub(super) async fn close(
         log(tx, n, now, "resolved", None, &text, None).await?;
     }
     Ok(result(Outcome::Resolved, dedup, Some(a.id), Some(n)))
+}
+
+impl Engine {
+    /// After an acknowledge or resolve, tells every contact method that was
+    /// reached, so desktops close the alert, pushes clear and scripts run
+    /// again with the new event. Results aren't logged.
+    pub(super) async fn follow_up(&self, incidents: &[(i64, NoticeEvent)]) -> anyhow::Result<()> {
+        for &(n, event) in incidents {
+            let Some(i) = db::incident(&self.db, n).await? else {
+                continue;
+            };
+            let reached: Vec<(i64, String)> = sqlx::query_as(
+                "SELECT DISTINCT d.contact_method_id, p.name FROM deliveries d
+                 JOIN people p ON p.id = d.person_id
+                 WHERE d.incident = ? AND d.result = 'sent' AND d.contact_method_id IS NOT NULL",
+            )
+            .bind(n)
+            .fetch_all(&self.db)
+            .await?;
+            for (mid, person) in reached {
+                if let Some(m) = db::contact_method(&self.db, mid).await? {
+                    let notice = self.notice(&i, event, &person, "");
+                    let sent = self.notifier.send(&m, &notice).await;
+                    tracing::debug!(incident = n, method = m.id, ?sent, "follow-up");
+                }
+            }
+        }
+        Ok(())
+    }
 }

@@ -2,7 +2,7 @@
 
 use super::{bad_request, form_values, WebResult};
 use crate::db::{self, RuleFields};
-use crate::model::{Condition, MethodKind, Signal, Urgency};
+use crate::model::{Condition, IfUnknown, MethodKind, Signal, Urgency};
 
 /// Reads the rule form; the style falls back to the method's first one.
 pub async fn parse(
@@ -25,20 +25,7 @@ pub async fn parse(
     let style = Some(one(&format!("style_{}", kind.as_str())))
         .filter(|st| kind.has_style(st))
         .unwrap_or_else(|| kind.styles()[0].0.to_string());
-    let conditions = Signal::ALL
-        .iter()
-        .filter_map(|sig| match one(&format!("if_{}", sig.as_str())).as_str() {
-            "yes" => Some(Condition {
-                signal: *sig,
-                want: true,
-            }),
-            "no" => Some(Condition {
-                signal: *sig,
-                want: false,
-            }),
-            _ => None,
-        })
-        .collect();
+    let (conditions, if_unknown) = conditions(body, "");
     let num = |k: &str| one(k).trim().parse::<i64>();
     let f = RuleFields {
         urgency: Urgency::parse(&one("urgency")).unwrap_or(Urgency::Emergency),
@@ -52,6 +39,7 @@ pub async fn parse(
             num("repeat").unwrap_or(-1)
         },
         conditions,
+        if_unknown,
     };
     let error = if !(0..=1440).contains(&f.delay_min) {
         Some("When is 0 to 1440 minutes after being assigned.")
@@ -66,4 +54,28 @@ pub async fn parse(
         Some(e) => Err((f, e.into())),
         None => Ok(f),
     })
+}
+
+/// Reads an "Only if" table: `if_home{suffix}` is "yes", "no" or empty for
+/// either, and `unknown{suffix}` is "wait" or "notify". Shared by rules and
+/// policy layers (where the suffix is `_N`).
+pub fn conditions(body: &[u8], suffix: &str) -> (Vec<Condition>, IfUnknown) {
+    let one = |k: &str| form_values(body, k).pop().unwrap_or_default();
+    let cs = Signal::ALL
+        .iter()
+        .filter_map(
+            |sig| match one(&format!("if_{}{suffix}", sig.as_str())).as_str() {
+                "yes" => Some(Condition {
+                    signal: *sig,
+                    want: true,
+                }),
+                "no" => Some(Condition {
+                    signal: *sig,
+                    want: false,
+                }),
+                _ => None,
+            },
+        )
+        .collect();
+    (cs, IfUnknown::parse(&one(&format!("unknown{suffix}"))))
 }

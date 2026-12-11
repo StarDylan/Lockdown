@@ -2,9 +2,10 @@
 //! add, edit and delete them.
 
 use super::auth::Layout;
+use super::rule_parse::conditions;
 use super::{bad_request, form_values, not_found, render, St, User, WebResult};
 use crate::db::{self, Layer, LayerFields, Person, Policy, PolicyFields};
-use crate::model::Urgency;
+use crate::model::{Condition, IfUnknown, Urgency};
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, State};
@@ -108,6 +109,8 @@ pub async fn new_form(State(s): St, u: User) -> WebResult<Response> {
             delay_min: 10,
             everyone: false,
             people: vec![u.person.id],
+            conditions: vec![],
+            if_unknown: IfUnknown::Notify,
         }],
         ..PolicyFields::default()
     };
@@ -131,6 +134,8 @@ pub async fn edit_form(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<
                 delay_min: l.delay_min,
                 everyone: l.everyone,
                 people: l.people.into_iter().map(|(id, _)| id).collect(),
+                conditions: l.conditions,
+                if_unknown: l.if_unknown,
             })
             .collect(),
     };
@@ -163,13 +168,18 @@ fn parse(body: &[u8]) -> (PolicyFields, String) {
     let one = |k: &str| form_values(body, k).pop().unwrap_or_default();
     let count: usize = one("layers").parse().unwrap_or(1).min(20);
     let mut layers: Vec<LayerFields> = (0..count)
-        .map(|i| LayerFields {
-            delay_min: one(&format!("delay_{i}")).trim().parse().unwrap_or(10),
-            everyone: !one(&format!("everyone_{i}")).is_empty(),
-            people: form_values(body, &format!("people_{i}"))
-                .iter()
-                .filter_map(|p| p.parse().ok())
-                .collect(),
+        .map(|i| {
+            let (conditions, if_unknown) = conditions(body, &format!("_{i}"));
+            LayerFields {
+                delay_min: one(&format!("delay_{i}")).trim().parse().unwrap_or(10),
+                everyone: !one(&format!("everyone_{i}")).is_empty(),
+                people: form_values(body, &format!("people_{i}"))
+                    .iter()
+                    .filter_map(|p| p.parse().ok())
+                    .collect(),
+                conditions,
+                if_unknown,
+            }
         })
         .collect();
     let op = one("op");
@@ -178,6 +188,8 @@ fn parse(body: &[u8]) -> (PolicyFields, String) {
             delay_min: 10,
             everyone: false,
             people: vec![],
+            conditions: vec![],
+            if_unknown: IfUnknown::Notify,
         });
     } else if let Some(i) = op
         .strip_prefix("remove-")
@@ -249,8 +261,14 @@ async fn save(s: &super::AppState, u: User, id: Option<i64>, body: &[u8]) -> Web
         }
         None => db::create_policy(db, &f, now).await?,
     };
-    let change =
-        serde_json::json!({ "name": f.name, "layers": f.layers.len(), "repeat": f.repeat_count });
+    let only_if: Vec<String> = f
+        .layers
+        .iter()
+        .map(|l| Condition::format_list(&l.conditions))
+        .collect();
+    let change = serde_json::json!({
+        "name": f.name, "layers": f.layers.len(), "repeat": f.repeat_count, "only_if": only_if,
+    });
     db::audit(
         db,
         now,

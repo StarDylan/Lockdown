@@ -233,3 +233,53 @@ async fn maintenance_from_the_service_page() {
     let r = h.get(&page, &h.member).await;
     assert!(!r.body.contains("In maintenance"));
 }
+
+#[tokio::test]
+async fn layers_and_rules_take_presence_conditions() {
+    let h = hub().await;
+    let (dylan, sam) = ids(&h).await;
+    let form = format!(
+        "op=save&name=House&repeat_count=0&layers=2&everyone_0=1&delay_0=5&if_home_0=yes&if_awake_0=yes&unknown_0=wait&delay_1=10&people_1={dylan}"
+    );
+    let r = h.post("/escalation-policies/new", &h.admin, &form).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let page = h.get(&r.location, &h.member).await;
+    assert!(
+        page.body
+            .contains("Only if home and awake; if unknown, waits until it&#39;s known"),
+        "{}",
+        page.body
+    );
+    let edit = h.get(&format!("{}/edit", r.location), &h.admin).await;
+    assert!(edit
+        .body
+        .contains(r#"name="if_home_0" value="yes" checked"#));
+    assert!(edit.body.contains(r#"<option value="wait" selected>"#));
+    let layers = db::layers(
+        &h.state.engine.db,
+        db::policy_by_name(&h.state.engine.db, "House")
+            .await
+            .unwrap()
+            .unwrap()
+            .id,
+    )
+    .await
+    .unwrap();
+    assert_eq!(layers[1].conditions, vec![], "layer 2 has none");
+    // A rule that waits.
+    let form =
+        "urgency=emergency&delay=0&target=every:push&style_push=critical&if_home=yes&unknown=wait";
+    let r = h
+        .post(&format!("/people/{sam}/rules/new"), &h.member, form)
+        .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let rules = db::rules(
+        &h.state.engine.db,
+        sam,
+        Some(crate::model::Urgency::Emergency),
+    )
+    .await
+    .unwrap();
+    let r = rules.iter().find(|r| r.conditions == "home").unwrap();
+    assert_eq!(r.if_unknown(), crate::model::IfUnknown::Wait);
+}

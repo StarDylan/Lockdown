@@ -87,6 +87,8 @@ pub(crate) async fn ready() -> (Hub, i64, i64) {
             delay_min: 10,
             everyone: false,
             people: vec![dylan],
+            conditions: vec![],
+            if_unknown: Default::default(),
         }],
     };
     let pid = db::create_policy(db, &policy, 0).await.unwrap();

@@ -19,6 +19,22 @@
       <label class="choice"><input type="checkbox" name="people_{{ i }}" value="{{ p.id }}"{% if layer.people.contains(p.id) %} checked{% endif %}> {{ p.name }}</label>
       {% endfor %}
     </div>
+    <details class="conds-box"{% if !layer.conditions.is_empty() %} open{% endif %}>
+      <summary>Only if… <span class="muted small">(presence from Home Assistant, checked for each person)</span></summary>
+      <table class="conds">
+        {% for (sig, yes, no, cv) in layer.condition_rows() %}
+        <tr><td><label class="choice"><input type="radio" name="if_{{ sig }}_{{ i }}" value=""{% if cv.is_empty() %} checked{% endif %}> Either</label></td>
+          <td><label class="choice"><input type="radio" name="if_{{ sig }}_{{ i }}" value="yes"{% if cv == "yes" %} checked{% endif %}> {{ yes }}</label></td>
+          <td><label class="choice"><input type="radio" name="if_{{ sig }}_{{ i }}" value="no"{% if cv == "no" %} checked{% endif %}> {{ no }}</label></td></tr>
+        {% endfor %}
+      </table>
+      <label for="unknown_{{ i }}">If Lockdown can't tell</label>
+      <select id="unknown_{{ i }}" name="unknown_{{ i }}">
+        <option value="notify"{% if !layer.waits() %} selected{% endif %}>Assign them anyway</option>
+        <option value="wait"{% if layer.waits() %} selected{% endif %}>Wait until it's known</option>
+      </select>
+      <p class="hint">When the layer is reached, only the people who match are assigned; the others are skipped, and the timeline says so. Someone Lockdown can't tell about is either assigned anyway or held, and assigned as soon as the answer is known and matches, while the incident is still triggered. The layer escalates after its delay either way.</p>
+    </details>
     <div class="row">
       <label>Escalate after <input type="number" class="short" name="delay_{{ i }}" min="1" max="1440" value="{{ layer.delay_min }}"> minutes without an acknowledgement</label>
       <span class="spacer"></span>

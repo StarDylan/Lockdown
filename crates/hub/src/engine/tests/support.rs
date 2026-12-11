@@ -4,7 +4,7 @@
 use super::World;
 use crate::db::{self, LayerFields, Person, PolicyFields, RuleFields, ServiceFields};
 use crate::engine::Actor;
-use crate::model::{Condition, MethodKind, Urgency};
+use crate::model::{Condition, IfUnknown, MethodKind, Urgency};
 use crate::time::MINUTE;
 
 /// One layer: delay in minutes, and its people (empty with `everyone`).
@@ -62,6 +62,7 @@ impl World {
             style: style.into(),
             repeat_min,
             conditions: Condition::parse_list(conditions),
+            if_unknown: IfUnknown::Notify,
         };
         db::create_rule(&self.engine.db, person, &f, 0)
             .await
@@ -79,12 +80,37 @@ impl World {
                     delay_min,
                     everyone,
                     people,
+                    conditions: vec![],
+                    if_unknown: IfUnknown::Notify,
                 })
                 .collect(),
         };
         let id = db::create_policy(&self.engine.db, &f, 0).await.unwrap();
         self.edit_service(|s| s.policy_id = Some(id)).await;
         id
+    }
+    /// Gives a policy's layer (from 0) an "Only if", e.g. "home", and
+    /// whether it waits when presence is unknown.
+    pub async fn only_if(&self, policy: i64, layer: i64, conditions: &str, wait: bool) {
+        sqlx::query(
+            "UPDATE policy_layers SET conditions = ?, if_unknown = ?
+             WHERE policy_id = ? AND position = ?",
+        )
+        .bind(conditions)
+        .bind(if wait { "wait" } else { "notify" })
+        .bind(policy)
+        .bind(layer)
+        .execute(&self.engine.db)
+        .await
+        .unwrap();
+    }
+    /// Makes every one of a person's rules wait when presence is unknown.
+    pub async fn rules_wait(&self, person: i64) {
+        sqlx::query("UPDATE notification_rules SET if_unknown = 'wait' WHERE person_id = ?")
+            .bind(person)
+            .execute(&self.engine.db)
+            .await
+            .unwrap();
     }
     pub async fn edit_service(&mut self, f: impl FnOnce(&mut ServiceFields)) {
         let mut fields = self.service.fields();

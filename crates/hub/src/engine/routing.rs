@@ -3,6 +3,7 @@
 
 use super::close::raise;
 use super::escalate::{add_job, next_layer, reach, restart_rules, routing, Job};
+use super::hold::drop_holds;
 use super::outside::NoticeEvent;
 use super::status::set_status;
 use super::{log, note, Actor, Engine, Tx};
@@ -248,6 +249,7 @@ async fn reassign_one(
         .bind(n)
         .execute(&mut **tx)
         .await?;
+    drop_holds(tx, n).await?;
     let line = format!("Reassigned to {name} by {}", by.name());
     log(tx, n, now, "assigned", by.person_id(), &line, None).await?;
     let Some(r) = routing(tx, n).await? else {

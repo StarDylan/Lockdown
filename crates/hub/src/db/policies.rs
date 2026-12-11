@@ -1,5 +1,6 @@
 //! Escalation policies: layers of people, and a repeat count (notifications.md).
 
+use crate::model::{Condition, IfUnknown};
 use crate::time::Millis;
 use anyhow::Result;
 use serde::Serialize;
@@ -21,6 +22,9 @@ pub struct Layer {
     pub everyone: bool,
     /// (person ID, name), by name.
     pub people: Vec<(i64, String)>,
+    /// "Only if": each person on the layer is assigned only if these hold.
+    pub conditions: Vec<Condition>,
+    pub if_unknown: IfUnknown,
 }
 
 impl Layer {
@@ -38,6 +42,18 @@ impl Layer {
     pub fn has(&self, person: i64) -> bool {
         self.everyone || self.people.iter().any(|(id, _)| *id == person)
     }
+    /// "only if home and awake", or "" with no conditions.
+    pub fn only_if(&self) -> String {
+        if self.conditions.is_empty() {
+            return String::new();
+        }
+        let cs: Vec<&str> = self.conditions.iter().map(|c| c.phrase()).collect();
+        let wait = match self.if_unknown {
+            IfUnknown::Wait => "; if unknown, waits until it's known",
+            IfUnknown::Notify => "; if unknown, assigns anyway",
+        };
+        format!("only if {}{wait}", cs.join(" and "))
+    }
 }
 
 /// What the policy form saves.
@@ -54,6 +70,18 @@ pub struct LayerFields {
     pub delay_min: i64,
     pub everyone: bool,
     pub people: Vec<i64>,
+    pub conditions: Vec<Condition>,
+    pub if_unknown: IfUnknown,
+}
+
+impl LayerFields {
+    /// For the form's "Only if" table.
+    pub fn condition_rows(&self) -> Vec<(&'static str, &'static str, &'static str, &'static str)> {
+        Condition::rows(&self.conditions)
+    }
+    pub fn waits(&self) -> bool {
+        self.if_unknown == IfUnknown::Wait
+    }
 }
 
 const COLS: &str = "id, name, description, repeat_count, created_at";
@@ -84,13 +112,15 @@ pub async fn policy_by_name(pool: &SqlitePool, name: &str) -> Result<Option<Poli
     .await?)
 }
 
-/// One row of the layers query: layer ID, delay, everyone, person ID and name.
-type LayerRow = (i64, i64, bool, Option<i64>, Option<String>);
+/// One row of the layers query: layer ID, delay, everyone, conditions,
+/// if unknown, person ID and name.
+type LayerRow = (i64, i64, bool, String, String, Option<i64>, Option<String>);
 
 /// A policy's layers in order, each with its people.
 pub async fn layers<'e>(db: impl SqliteExecutor<'e>, policy: i64) -> Result<Vec<Layer>> {
     let rows: Vec<LayerRow> = sqlx::query_as(
-        "SELECT l.id, l.delay_min, l.everyone, p.id, p.name FROM policy_layers l
+        "SELECT l.id, l.delay_min, l.everyone, l.conditions, l.if_unknown, p.id, p.name
+         FROM policy_layers l
          LEFT JOIN layer_targets t ON t.layer_id = l.id LEFT JOIN people p ON p.id = t.person_id
          WHERE l.policy_id = ? ORDER BY l.position, l.id, p.name",
     )
@@ -98,13 +128,15 @@ pub async fn layers<'e>(db: impl SqliteExecutor<'e>, policy: i64) -> Result<Vec<
     .fetch_all(db)
     .await?;
     let mut out: Vec<Layer> = vec![];
-    for (id, delay_min, everyone, pid, pname) in rows {
+    for (id, delay_min, everyone, conditions, if_unknown, pid, pname) in rows {
         if out.last().map(|l| l.id) != Some(id) {
             out.push(Layer {
                 id,
                 delay_min,
                 everyone,
                 people: vec![],
+                conditions: Condition::parse_list(&conditions),
+                if_unknown: IfUnknown::parse(&if_unknown),
             });
         }
         if let (Some(pid), Some(name), Some(l)) = (pid, pname, out.last_mut()) {
@@ -159,12 +191,15 @@ async fn write_layers(
 ) -> Result<()> {
     for (pos, l) in layers.iter().enumerate() {
         let lid = sqlx::query(
-            "INSERT INTO policy_layers (policy_id, position, delay_min, everyone) VALUES (?, ?, ?, ?)",
+            "INSERT INTO policy_layers (policy_id, position, delay_min, everyone, conditions, if_unknown)
+             VALUES (?, ?, ?, ?, ?, ?)",
         )
         .bind(policy)
         .bind(pos as i64)
         .bind(l.delay_min)
         .bind(l.everyone)
+        .bind(Condition::format_list(&l.conditions))
+        .bind(l.if_unknown.as_str())
         .execute(&mut **tx)
         .await?
         .last_insert_rowid();

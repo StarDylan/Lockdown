@@ -8,6 +8,7 @@ use crate::time::{FakeClock, MINUTE};
 mod actions;
 mod deletion;
 mod escalation;
+mod presence;
 mod routing;
 mod support;
 mod timers;

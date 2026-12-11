@@ -3,6 +3,7 @@
 //! resolving ends it (model.md, notifications.md).
 
 use super::escalate::{add_job, restart, routing, Job};
+use super::hold::drop_holds;
 use super::{Actor, Tx};
 use crate::model::Status;
 use crate::time::{Millis, MINUTE};
@@ -10,7 +11,8 @@ use anyhow::Result;
 
 /// Moves an incident to a new status. Every move starts a new epoch, so any
 /// timer set before it does nothing. Resolving also resolves the
-/// incident's alerts that are still triggered.
+/// incident's alerts that are still triggered. Acknowledging or resolving
+/// lets go of anyone held for their presence.
 pub(super) async fn set_status(
     tx: &mut Tx<'_>,
     number: i64,
@@ -18,6 +20,9 @@ pub(super) async fn set_status(
     by: &Actor,
     at: Millis,
 ) -> Result<()> {
+    if to != Status::Triggered {
+        drop_holds(tx, number).await?;
+    }
     match to {
         Status::Acknowledged => {
             sqlx::query(

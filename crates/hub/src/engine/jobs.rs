@@ -14,6 +14,38 @@ use sqlx::FromRow;
 use std::sync::Arc;
 use std::time::Duration;
 
+/// A timer. Jobs carry the incident's epoch (and for escalation its
+/// esc_step, for rules the assignee's round) and do nothing if those moved on.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Job {
+    pub kind: &'static str,
+    pub due: Millis,
+    pub incident: i64,
+    pub epoch: i64,
+    pub esc_step: i64,
+    pub person: Option<i64>,
+    pub rule: Option<i64>,
+    pub round: i64,
+}
+
+pub(super) async fn add_job(tx: &mut Tx<'_>, j: Job) -> Result<()> {
+    sqlx::query(
+        "INSERT INTO jobs (due_at, kind, incident, epoch, esc_step, person_id, rule_id, round)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(j.due)
+    .bind(j.kind)
+    .bind(j.incident)
+    .bind(j.epoch)
+    .bind(j.esc_step)
+    .bind(j.person)
+    .bind(j.rule)
+    .bind(j.round)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
 #[derive(Debug, FromRow)]
 struct JobRow {
     kind: String,
@@ -26,17 +58,20 @@ struct JobRow {
 }
 
 impl Engine {
-    /// Runs every job that's due, until none are. Returns how many ran.
+    /// Runs every job that's due, and checks what's held for presence,
+    /// until nothing more happens. Returns how many ran.
     pub async fn run_due(&self) -> Result<usize> {
         let mut ran = 0;
         loop {
             let (count, pending, closed) = self.run_batch().await?;
-            if count == 0 {
-                return Ok(ran);
-            }
-            ran += count;
             self.send_all(pending).await?;
             self.follow_up(&closed).await?;
+            // Held people and rules, which can add jobs due now.
+            let released = self.run_holds().await?;
+            if count + released == 0 {
+                return Ok(ran);
+            }
+            ran += count + released;
         }
     }
 

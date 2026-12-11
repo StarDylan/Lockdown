@@ -94,6 +94,7 @@ async fn ready() -> (Hub, i64) {
                 style: r.style.clone(),
                 repeat_min: 0,
                 conditions: vec![],
+                if_unknown: Default::default(),
             };
             db::update_rule(&e.db, r.id, &f).await.unwrap();
         }

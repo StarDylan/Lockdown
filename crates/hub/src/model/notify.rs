@@ -150,6 +150,46 @@ impl Condition {
     pub fn phrase(&self) -> &'static str {
         self.signal.phrase(self.want)
     }
+    /// One row per signal for the "Only if" forms: the signal, its two
+    /// phrases, and "", "yes" or "no" for what's chosen.
+    pub fn rows(cs: &[Condition]) -> Vec<(&'static str, &'static str, &'static str, &'static str)> {
+        Signal::ALL
+            .iter()
+            .map(|sig| {
+                let v = match cs.iter().find(|c| c.signal == *sig) {
+                    Some(c) if c.want => "yes",
+                    Some(_) => "no",
+                    None => "",
+                };
+                (sig.as_str(), sig.phrase(true), sig.phrase(false), v)
+            })
+            .collect()
+    }
+}
+
+/// What an unknown presence signal does to a rule or a policy layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+pub enum IfUnknown {
+    /// Go ahead as if the condition were met, and say so in the timeline.
+    #[default]
+    Notify,
+    /// Hold off until the signal is known, then check again.
+    Wait,
+}
+
+impl IfUnknown {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            IfUnknown::Notify => "notify",
+            IfUnknown::Wait => "wait",
+        }
+    }
+    pub fn parse(s: &str) -> IfUnknown {
+        match s.trim() {
+            "wait" => IfUnknown::Wait,
+            _ => IfUnknown::Notify,
+        }
+    }
 }
 
 #[cfg(test)]

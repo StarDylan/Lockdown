@@ -17,8 +17,9 @@ pub(super) const INSERT_INCIDENT: &str =
              ?, ?, 'triggered', ?, ?)";
 
 /// What hangs off an incident, deleted before it.
-const INCIDENT_ROWS: [&str; 7] = [
+const INCIDENT_ROWS: [&str; 8] = [
     "DELETE FROM jobs WHERE incident = ?",
+    "DELETE FROM held WHERE incident = ?",
     "DELETE FROM deliveries WHERE incident = ?",
     "DELETE FROM log_entries WHERE incident = ?",
     "DELETE FROM incident_assignees WHERE incident = ?",
@@ -30,8 +31,9 @@ const INCIDENT_ROWS: [&str; 7] = [
 /// What belongs to a person, deleted before them. Incident timelines keep
 /// what they did and wrote, no longer linked to them. Rules go before
 /// contact methods, and the person goes last.
-const PERSON_ROWS: [&str; 15] = [
+const PERSON_ROWS: [&str; 16] = [
     "DELETE FROM jobs WHERE person_id = ?",
+    "DELETE FROM held WHERE person_id = ?",
     "DELETE FROM deliveries WHERE person_id = ?",
     "DELETE FROM incident_assignees WHERE person_id = ?",
     "UPDATE log_entries SET person_id = NULL WHERE person_id = ?",

@@ -1,6 +1,8 @@
 //! Escalation: assigning a policy's layers, starting each assignee's rules,
 //! and the timers that move it on (notifications.md).
 
+use super::hold::hold;
+pub(super) use super::jobs::{add_job, Job};
 use super::{log, Tx};
 use crate::db;
 use crate::model::Urgency;
@@ -34,38 +36,6 @@ pub(super) async fn routing(tx: &mut Tx<'_>, n: i64) -> Result<Option<Routing>> 
     .bind(n)
     .fetch_optional(&mut **tx)
     .await?)
-}
-
-/// A timer. Jobs carry the incident's epoch (and for escalation its
-/// esc_step, for rules the assignee's round) and do nothing if those moved on.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Job {
-    pub kind: &'static str,
-    pub due: Millis,
-    pub incident: i64,
-    pub epoch: i64,
-    pub esc_step: i64,
-    pub person: Option<i64>,
-    pub rule: Option<i64>,
-    pub round: i64,
-}
-
-pub(super) async fn add_job(tx: &mut Tx<'_>, j: Job) -> Result<()> {
-    sqlx::query(
-        "INSERT INTO jobs (due_at, kind, incident, epoch, esc_step, person_id, rule_id, round)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-    .bind(j.due)
-    .bind(j.kind)
-    .bind(j.incident)
-    .bind(j.epoch)
-    .bind(j.esc_step)
-    .bind(j.person)
-    .bind(j.rule)
-    .bind(j.round)
-    .execute(&mut **tx)
-    .await?;
-    Ok(())
 }
 
 /// A new incident: take the service's policy, then start now or after the
@@ -187,6 +157,21 @@ pub(super) async fn reach(
     };
     let at = format!("layer {} of {}", layer + 1, policy.name);
     for (id, name) in &people {
+        // A layer with conditions checks each person on the next timer pass,
+        // and can wait for their presence (hold.rs).
+        if !l.conditions.is_empty() {
+            hold(
+                tx, "layer", r.number, *id, layer, None, r.epoch, 0, false, now,
+            )
+            .await?;
+            continue;
+        }
+        // Assigned outright: a layer that was waiting for them has no more to do.
+        sqlx::query("DELETE FROM held WHERE incident = ? AND person_id = ? AND kind = 'layer'")
+            .bind(r.number)
+            .bind(id)
+            .execute(&mut **tx)
+            .await?;
         let new = sqlx::query(
             "INSERT OR IGNORE INTO incident_assignees (incident, person_id, assigned_at) VALUES (?, ?, ?)",
         )

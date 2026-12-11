@@ -1,6 +1,6 @@
 //! Each person's contact methods and notification rules (notifications.md).
 
-use crate::model::{Condition, MethodKind, Urgency};
+use crate::model::{Condition, IfUnknown, MethodKind, Urgency};
 use crate::time::Millis;
 use anyhow::Result;
 use serde::Serialize;
@@ -35,6 +35,7 @@ pub struct Rule {
     pub style: String,
     pub repeat_min: i64,
     pub conditions: String,
+    pub if_unknown: String,
     pub created_at: Millis,
 }
 
@@ -47,6 +48,9 @@ impl Rule {
     }
     pub fn conditions(&self) -> Vec<Condition> {
         Condition::parse_list(&self.conditions)
+    }
+    pub fn if_unknown(&self) -> IfUnknown {
+        IfUnknown::parse(&self.if_unknown)
     }
     /// "Mac · CODE RED takeover", or "Every phone · critical push".
     pub fn method_label(&self) -> String {
@@ -80,6 +84,9 @@ impl Rule {
         let cs: Vec<&str> = self.conditions().iter().map(|c| c.phrase()).collect();
         if !cs.is_empty() {
             s += &format!(", only if {}", cs.join(" and "));
+            if self.if_unknown() == IfUnknown::Wait {
+                s += " (waiting if unknown)";
+            }
         }
         s
     }
@@ -95,6 +102,7 @@ pub struct RuleFields {
     pub style: String,
     pub repeat_min: i64,
     pub conditions: Vec<Condition>,
+    pub if_unknown: IfUnknown,
 }
 
 const METHOD_COLS: &str = "id, person_id, kind, name, address, created_at, last_used_at";
@@ -154,7 +162,7 @@ pub async fn delete_contact_method(pool: &SqlitePool, id: i64) -> Result<()> {
 }
 
 const RULE_SELECT: &str = "SELECT r.id, r.person_id, r.urgency, r.delay_min, r.contact_method_id,
-    m.name AS method_name, r.kind, r.style, r.repeat_min, r.conditions, r.created_at
+    m.name AS method_name, r.kind, r.style, r.repeat_min, r.conditions, r.if_unknown, r.created_at
   FROM notification_rules r LEFT JOIN contact_methods m ON m.id = r.contact_method_id";
 
 /// A person's rules, for one urgency or both, in the order they fire.
@@ -188,7 +196,7 @@ pub async fn create_rule<'e>(
 ) -> Result<i64> {
     Ok(sqlx::query(
         "INSERT INTO notification_rules (person_id, urgency, delay_min, contact_method_id, kind,
-           style, repeat_min, conditions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+           style, repeat_min, conditions, if_unknown, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(person)
     .bind(f.urgency.as_str())
@@ -198,6 +206,7 @@ pub async fn create_rule<'e>(
     .bind(&f.style)
     .bind(f.repeat_min)
     .bind(Condition::format_list(&f.conditions))
+    .bind(f.if_unknown.as_str())
     .bind(now)
     .execute(db)
     .await?
@@ -207,7 +216,7 @@ pub async fn create_rule<'e>(
 pub async fn update_rule(pool: &SqlitePool, id: i64, f: &RuleFields) -> Result<()> {
     sqlx::query(
         "UPDATE notification_rules SET urgency = ?, delay_min = ?, contact_method_id = ?, kind = ?,
-           style = ?, repeat_min = ?, conditions = ? WHERE id = ?",
+           style = ?, repeat_min = ?, conditions = ?, if_unknown = ? WHERE id = ?",
     )
     .bind(f.urgency.as_str())
     .bind(f.delay_min)
@@ -216,6 +225,7 @@ pub async fn update_rule(pool: &SqlitePool, id: i64, f: &RuleFields) -> Result<(
     .bind(&f.style)
     .bind(f.repeat_min)
     .bind(Condition::format_list(&f.conditions))
+    .bind(f.if_unknown.as_str())
     .bind(id)
     .execute(pool)
     .await?;
@@ -243,6 +253,7 @@ pub fn default_rules() -> Vec<RuleFields> {
         style: style.into(),
         repeat_min: 0,
         conditions: Condition::parse_list(conditions),
+        if_unknown: IfUnknown::Notify,
     };
     vec![
         r(Urgency::Emergency, MethodKind::Desktop, "takeover", ""),
