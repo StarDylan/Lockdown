@@ -5,7 +5,7 @@ use super::auth::Layout;
 use super::view::{self, AlertRow, IncidentRow, LogRow};
 use super::{bad_request, not_found, render, St, User, WebResult};
 use crate::db;
-use crate::model::{Priority, Urgency};
+use crate::model::Urgency;
 use crate::time::date_time;
 use askama::Template;
 use axum::extract::{Path, Query, State};
@@ -26,10 +26,14 @@ struct Page {
     dedup: String,
     details: Vec<(String, String)>,
     links: Vec<(String, String)>,
-    priority_value: String,
+    /// The levels, for the urgency picker.
+    levels: [Urgency; 3],
+    /// The Snooze menu's choices: minutes and label.
+    snoozes: [(i64, &'static str); 5],
     assignees: Vec<db::Assignee>,
     /// "Appliances escalation · layer 2 of 3".
     escalation: String,
+    editing: Option<i64>,
     /// "Layer 3 (Everyone) at 9:52 PM".
     next_step: String,
     snoozed: String,
@@ -50,11 +54,15 @@ struct Told {
 struct TimelinePart {
     i: IncidentRow,
     log: Vec<LogRow>,
+    /// The note being edited, opened from its Edit link without JavaScript.
+    editing: Option<i64>,
 }
 
 #[derive(Deserialize)]
 pub struct PartialQuery {
     partial: Option<String>,
+    /// `?edit=<note id>`: show that note as a form.
+    edit: Option<i64>,
 }
 
 pub async fn page(
@@ -68,9 +76,17 @@ pub async fn page(
         .await?
         .ok_or_else(|| not_found(&format!("incident #{n}")))?;
     let i = IncidentRow::new(&inc, s.engine.now());
-    let log: Vec<LogRow> = db::timeline(db, n).await?.iter().map(LogRow::new).collect();
+    let me = u.person.id;
+    let log: Vec<LogRow> = db::timeline(db, n)
+        .await?
+        .iter()
+        .map(|l| LogRow::new(l, me))
+        .collect();
+    let editing = q
+        .edit
+        .filter(|id| log.iter().any(|l| l.id == *id && l.mine));
     if q.partial.is_some() {
-        return Ok(render(&TimelinePart { i, log }));
+        return Ok(render(&TimelinePart { i, log, editing }));
     }
     let alerts = db::alerts_for(db, n).await?;
     // The dedup key shown is the first alert's. Source data comes from the
@@ -102,7 +118,9 @@ pub async fn page(
             .unwrap_or_default(),
         resolved: inc.resolved_at.map(date_time).unwrap_or_default(),
         dedup: first.map(|a| a.dedup_key.clone()).unwrap_or_default(),
-        priority_value: inc.priority().map(|p| p.label()).unwrap_or_default(),
+        levels: Urgency::ALL,
+        snoozes: super::sheet::SNOOZES,
+        editing,
         alerts: alerts.iter().map(AlertRow::new).collect(),
         assignees,
         escalation,
@@ -206,21 +224,23 @@ pub async fn urgency(
     Path(n): Path<i64>,
     Form(f): Form<ValueForm>,
 ) -> WebResult<Response> {
-    let urgency = Urgency::parse(&f.value).ok_or_else(|| bad_request("Urgency is high or low."))?;
+    let urgency = Urgency::parse(&f.value)
+        .ok_or_else(|| bad_request("Urgency is emergency, urgent or low."))?;
     s.engine.set_urgency(n, &u.actor(), urgency).await?;
     Ok(Redirect::to(&format!("/incidents/{n}")).into_response())
 }
 
-pub async fn priority(
+/// Saves an edited note. Only its writer can (V47).
+pub async fn edit_note(
     State(s): St,
     u: User,
-    Path(n): Path<i64>,
-    Form(f): Form<ValueForm>,
+    Path(id): Path<i64>,
+    Form(f): Form<NoteForm>,
 ) -> WebResult<Response> {
-    let p = match f.value.trim() {
-        "" | "none" => None,
-        v => Some(Priority::parse(v).ok_or_else(|| bad_request("Priority is P1 to P5, or none."))?),
-    };
-    s.engine.set_priority(n, &u.actor(), p).await?;
-    Ok(Redirect::to(&format!("/incidents/{n}")).into_response())
+    let n = s
+        .engine
+        .edit_note(id, &u.actor(), &f.text)
+        .await
+        .map_err(|e| bad_request(e.to_string()))?;
+    Ok(Redirect::to(&format!("/incidents/{n}#timeline")).into_response())
 }

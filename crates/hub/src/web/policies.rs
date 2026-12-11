@@ -79,9 +79,9 @@ async fn warnings(s: &super::AppState, layers: &[Layer]) -> anyhow::Result<Vec<S
             out.push(format!("Layer {} has nobody in it.", i + 1));
         }
         for p in everyone.iter().filter(|p| l.has(p.id)) {
-            if !seen.contains(&p.id) && !db::reaches(db, p.id, Urgency::High).await? {
+            if !seen.contains(&p.id) && !db::reaches(db, p.id, Urgency::Emergency).await? {
                 out.push(format!(
-                    "{} has no high-urgency rule that reaches a contact method, so a high-urgency incident won't reach them.",
+                    "{} has no emergency rule that reaches a contact method, so an emergency won't reach them.",
                     p.name
                 ));
             }

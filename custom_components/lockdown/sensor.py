@@ -36,7 +36,7 @@ class OpenIncidents(LockdownEntity, SensorEntity):
 
 class HighestUrgency(LockdownEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
-    _attr_options = ["none", "low", "high"]
+    _attr_options = ["none", "low", "urgent", "emergency"]
     _attr_icon = "mdi:alert"
 
     @property

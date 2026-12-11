@@ -9,12 +9,11 @@ export global Palette {
     out property <color> red: #d4111e;
     out property <color> red-deep: #7d0610;
     out property <color> amber: #c4520c;
-    out property <color> drill: #f5c400;
     // The main path's button (Ack), as on the hub page (D58).
     out property <color> go: #1f7a45;
     // Incident colours, matching the hub page (clients.md), indexed as
-    // the protocol's Colour: 0 green (resolved), 1 blue (low urgency),
-    // 2 orange (high urgency), 3 red (high urgency with P1 or P2).
+    // the protocol's Colour: 0 green (resolved), 1 blue (can wait),
+    // 2 orange (urgent), 3 red (emergency).
     out property <[color]> colour: [#1f7a45, #2f6fae, #c4520c, #d4111e];
 }
 

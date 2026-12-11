@@ -1,0 +1,35 @@
+  {% if let Some(e) = v.error %}<p class="error">{{ e }}</p>{% endif %}
+  <div class="row tight">
+    <div><label for="urgency-{{ v.key }}">For</label>
+      <select id="urgency-{{ v.key }}" name="urgency">
+        {% for lv in v.levels %}<option value="{{ lv.as_str() }}"{% if v.urgency == lv.as_str() %} selected{% endif %}>{{ lv.label() }} incidents</option>{% endfor %}
+      </select></div>
+    <div><label for="delay-{{ v.key }}">When</label>
+      <div class="inline-fields"><input id="delay-{{ v.key }}" type="number" name="delay" class="short" min="0" max="1440" value="{{ v.delay }}"><span class="muted small">min after being assigned</span></div></div>
+  </div>
+  <div class="row tight">
+    <div><label for="target-{{ v.key }}">Send to</label>
+      <select id="target-{{ v.key }}" name="target" data-rule-target>
+        {% for t in v.targets %}<option value="{{ t.value }}" data-kind="{{ t.kind.as_str() }}"{% if *t.value == *v.target %} selected{% endif %}>{{ t.label }}</option>{% endfor %}
+      </select></div>
+    {% for k in v.kinds %}{% if k.styles().len() > 1 %}
+    <div data-style-for="{{ k.as_str() }}">
+      <label for="style_{{ k.as_str() }}-{{ v.key }}">As</label>
+      <select id="style_{{ k.as_str() }}-{{ v.key }}" name="style_{{ k.as_str() }}">
+        {% for (sv, label) in k.styles() %}<option value="{{ sv }}"{% if *sv == v.style %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    {% endif %}{% endfor %}
+  </div>
+  <label class="choice"><input type="checkbox" name="repeats" value="1"{% if v.repeat > 0 %} checked{% endif %}> Repeat every <input type="number" name="repeat" class="short" min="1" max="1440" value="{% if v.repeat > 0 %}{{ v.repeat }}{% else %}5{% endif %}" aria-label="Minutes"> minutes until acknowledged</label>
+  <details class="conds-box"{% if v.has_conditions %} open{% endif %}>
+    <summary>Only if… <span class="muted small">(presence from Home Assistant)</span></summary>
+    <table class="conds">
+      {% for (sig, yes, no, cv) in v.conditions %}
+      <tr><td><label class="choice"><input type="radio" name="if_{{ sig }}" value=""{% if cv.is_empty() %} checked{% endif %}> Either</label></td>
+        <td><label class="choice"><input type="radio" name="if_{{ sig }}" value="yes"{% if *cv == "yes" %} checked{% endif %}> {{ yes }}</label></td>
+        <td><label class="choice"><input type="radio" name="if_{{ sig }}" value="no"{% if *cv == "no" %} checked{% endif %}> {{ no }}</label></td></tr>
+      {% endfor %}
+    </table>
+    <p class="hint">Checked when the rule is due. If a condition is false the rule is skipped, and the timeline says so; if Lockdown can't tell, it runs anyway.</p>
+  </details>

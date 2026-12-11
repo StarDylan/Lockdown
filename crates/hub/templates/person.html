@@ -3,7 +3,8 @@
 <div class="crumbs"><a href="/people">People</a> › {{ p.name }}</div>
 <div class="head">
   <span class="avatar lg">{{ p.initials() }}</span>
-  <div><h1>{{ p.name }}</h1><div class="muted small">{% if p.is_admin %}Admin{% endif %}{% if let Some(e) = p.email %}{% if p.is_admin %} · {% endif %}{{ e }}{% endif %}</div></div>
+  <div class="grow"><h1>{{ p.name }}{% if is_me %} <span class="muted small">(you)</span>{% endif %}</h1><div class="muted small">{% if p.is_admin %}Admin{% endif %}{% if let Some(e) = p.email %}{% if p.is_admin %} · {% endif %}{{ e }}{% endif %}</div></div>
+  {% if is_me %}<form method="post" action="/sign-out" class="inline"><button class="btn">Sign out</button></form>{% endif %}
 </div>
 {% for w in warnings %}<p class="warn">⚠ {{ w }}</p>{% endfor %}
 <div class="tabs">
@@ -15,11 +16,11 @@
 
 {% if tab == "rules" %}
 <div class="grid2">
-  <div class="stack">
-    {% let heading = "High-urgency notification rules" %}{% let urgency = "high" %}{% let rules = high %}
+  <div class="stack" id="rules">
+    <p class="muted small rules-intro">When {{ p.name }} is assigned an incident, these rules run for its urgency.</p>
+    {% for (urgency, rules) in levels %}
     {% include "_rules.html" %}
-    {% let heading = "Low-urgency notification rules" %}{% let urgency = "low" %}{% let rules = low %}
-    {% include "_rules.html" %}
+    {% endfor %}
     <div class="card">
       <div class="card-head pad"><h2>Contact methods</h2><span class="spacer"></span>{% if can_edit %}<a class="btn sm" href="/people/{{ p.id }}/pair">Pair a computer</a><a class="btn sm" href="/people/{{ p.id }}/methods/new">+ Add contact method</a>{% endif %}</div>
       {% if methods.is_empty() %}
@@ -54,10 +55,21 @@
       <p class="muted small">Personal API tokens let scripts read and act on incidents as {{ p.name }}.</p>
       <a class="btn sm" href="/people/{{ p.id }}/tokens">API tokens</a>
     </div>{% endif %}
-    <div class="card pad">
-      <h3>On escalation policies</h3>
-      {% if policies.is_empty() %}<p class="muted small">None yet.</p>{% else %}
-      <ul class="plain">{% for (id, name, layer) in policies %}<li><a href="/escalation-policies/{{ id }}">{{ name }}</a> <span class="muted small">layer {{ layer }}</span></li>{% endfor %}</ul>{% endif %}
+    <div class="card pad" id="policies">
+      <h3>Escalation policies</h3>
+      {% if policies.is_empty() %}<p class="muted small">Not on any policy, so incidents are never assigned to {{ p.name }}.</p>{% else %}
+      <ul class="plain">{% for (id, name, layer) in policies %}
+        <li class="pol"><span class="grow"><a href="/escalation-policies/{{ id }}">{{ name }}</a> <span class="muted small">layer {{ layer }}</span></span>
+          {% if l.is_admin %}<a class="btn sm" href="/escalation-policies/{{ id }}/edit">Edit</a>
+          <form method="post" action="/people/{{ p.id }}/policies/{{ id }}/remove" class="inline" hx-confirm="Take {{ p.name }} off {{ name }}?"><button class="btn sm">Remove</button></form>{% endif %}</li>
+      {% endfor %}</ul>{% endif %}
+      {% if l.is_admin && !all_policies.is_empty() %}
+      <form method="post" action="/people/{{ p.id }}/policies" class="add-pol">
+        <select name="policy" aria-label="Policy">{% for x in all_policies %}<option value="{{ x.id }}">{{ x.name }}</option>{% endfor %}</select>
+        <label class="inline-fields">layer <input type="number" name="layer" value="1" min="1" max="20" class="short" aria-label="Layer"></label>
+        <button class="btn sm">Add {% if is_me %}me{% else %}{{ p.name }}{% endif %}</button>
+      </form>
+      {% else if l.is_admin %}<p class="small"><a href="/escalation-policies/new">Create a policy</a></p>{% endif %}
     </div>
   </div>
 </div>
@@ -66,13 +78,8 @@
 {% else if tab == "incidents" %}
 <div class="card">
   {% if incidents.is_empty() %}<div class="empty"><b>Nothing open is assigned to {{ p.name }}.</b></div>{% else %}
-  <table class="t">
-    <thead><tr><th>#</th><th>Status</th><th>Urgency</th><th>Title</th><th>Service</th><th>Created</th></tr></thead>
-    <tbody>{% for r in incidents %}
-      <tr><td class="muted">#{{ r.number }}</td><td><span class="badge {{ r.status }}">{{ r.status_label }}</span></td><td><span class="urg {{ r.urgency }}">{{ r.urgency_label }}</span></td>
-        <td class="title"><a href="/incidents/{{ r.number }}">{{ r.title }}</a></td><td>{{ r.service }}</td><td class="nw">{{ r.created }}</td></tr>
-    {% endfor %}</tbody>
-  </table>
+  {% let rows = incidents %}{% let ticks = false %}{% let show_service = true %}
+  {% include "_incident_rows.html" %}
   {% endif %}
 </div>
 {% else %}

@@ -1,0 +1,17 @@
+<ul class="ilist">
+  {% for r in rows %}
+  <li class="irow {{ r.urgency }}{% if !r.open %} done{% endif %}">
+    {% if ticks %}<span class="tick">{% if r.open %}<input type="checkbox" name="n" value="{{ r.number }}" aria-label="Select #{{ r.number }}">{% endif %}</span>{% endif %}
+    <span class="st"><span class="badge {{ r.status }}">{{ r.status_label }}</span></span>
+    <div class="main">
+      <a class="ttl" href="/incidents/{{ r.number }}">{{ r.title }}</a>
+      <div class="sub"><span class="lvl {{ r.urgency }}">{{ r.urgency_label }}</span>
+        {% if show_service %}<a href="/services/{{ r.service_id }}">{{ r.service }}</a> · {% endif %}<span class="src"><i class="{{ r.icon.class }}">{{ r.icon.letters }}</i>{{ r.source }}</span>
+        <span class="muted">#{{ r.number }}</span>{% if r.alerts > 1 %} · <span class="muted">{{ r.alerts }} alerts</span>{% endif %}</div>
+      {% if !r.last_note.is_empty() %}<div class="note-line">“{{ r.last_note }}”</div>{% endif %}
+    </div>
+    <span class="age" title="{{ r.created }}">{{ r.created_ago }}</span>
+    <span class="who">{% if r.assigned.is_empty() %}<span class="muted">Nobody</span>{% else %}{{ r.assigned }}{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>

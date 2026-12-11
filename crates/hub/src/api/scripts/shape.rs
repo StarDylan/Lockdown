@@ -20,7 +20,6 @@ fn base(s: &AppState, i: &Incident, assigned: Vec<String>) -> Value {
         "title": i.title,
         "status": i.status,
         "urgency": i.urgency,
-        "priority": i.priority().map(|p| p.label()),
         "service": {"id": i.service_id, "name": i.service_name},
         "escalation_policy": i.policy_name,
         "assigned_to": assigned,
@@ -31,7 +30,6 @@ fn base(s: &AppState, i: &Incident, assigned: Vec<String>) -> Value {
         "snoozed_until": time(i.snoozed_until),
         "merged_into": i.merged_into,
         "alert_count": i.alert_count,
-        "is_drill": i.is_drill,
         "url": s.engine.incident_url(i.number),
     })
 }

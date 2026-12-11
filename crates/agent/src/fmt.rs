@@ -26,7 +26,7 @@ pub fn duration(from_ms: i64, now_ms: i64) -> String {
     }
 }
 
-/// "P1 · Appliances · #1041 · 5:31 PM".
+/// "Emergency · Appliances · #1041 · 5:31 PM".
 pub fn detail(i: &AgentIncident) -> String {
     format!("{} · {}", i.heading(), clock(i.created_at))
 }

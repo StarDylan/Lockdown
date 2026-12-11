@@ -3,7 +3,7 @@
 
 use super::{ingest, is_new, lookup, KeyError, MAX_BODY};
 use crate::engine::{Event, IngestError, Link};
-use crate::model::{Action, Priority, Severity, Urgency};
+use crate::model::{Action, Severity, Urgency};
 use crate::web::AppState;
 use axum::body::Bytes;
 use axum::extract::rejection::BytesRejection;
@@ -113,7 +113,6 @@ pub fn answer(engine: &crate::engine::Engine, r: &crate::engine::IngestResult) -
         "incident": r.incident,
         "incident_url": r.incident.map(|n| engine.incident_url(n)),
         "urgency": r.urgency,
-        "priority": r.priority.map(|p| p.label()),
     });
     if let Some(why) = r.reason {
         v["reason"] = json!(why);
@@ -163,16 +162,9 @@ pub fn parse(body: &[u8]) -> Result<Event, String> {
     };
     let urgency = match text(o, &["urgency"])? {
         None => None,
-        Some(u) => Some(
-            Urgency::parse(&u)
-                .ok_or_else(|| format!("urgency must be \"high\" or \"low\", not {u:?}"))?,
-        ),
-    };
-    let priority = match text(o, &["priority"])? {
-        None => None,
-        Some(p) => Some(
-            Priority::parse(&p).ok_or_else(|| format!("priority must be P1 to P5, not {p:?}"))?,
-        ),
+        Some(u) => Some(Urgency::parse(&u).ok_or_else(|| {
+            format!("urgency must be \"emergency\", \"urgent\" or \"low\", not {u:?}")
+        })?),
     };
     let severity = match text(o, &["severity"])? {
         None => None,
@@ -185,7 +177,6 @@ pub fn parse(body: &[u8]) -> Result<Event, String> {
         dedup: text(o, &["dedup", "dedup_key", "key"])?,
         title: text(o, &["title", "summary", "message"])?,
         urgency,
-        priority,
         severity,
         details: field(o, &["details"]).cloned().unwrap_or(Value::Null),
         links: links(field(o, &["links"]))?,

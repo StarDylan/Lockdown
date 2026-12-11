@@ -43,11 +43,11 @@ Lockdown was first built as v1, around Grafana, MQTT and fixed alarm levels. v2 
 
 | # | Decision | Source |
 |---|---|---|
-| V3 | **Grafana is just an alert source.** It sends to a Lockdown integration the same way it sends to PagerDuty. Lockdown owns services, urgency, priority, routing, escalation, maintenance windows and silences. Nothing is synced into Grafana. Replaces D20–D22 and the Grafana half of D44. | Owner |
+| V3 | **Grafana is just an alert source.** It sends to a Lockdown integration the same way it sends to PagerDuty. Lockdown owns services, urgency, routing, escalation, maintenance windows and silences. Nothing is synced into Grafana. Replaces D20–D22 and the Grafana half of D44. | Owner |
 | V4 | **Trigger API: Lockdown's own friendly API, plus a PagerDuty Events v2-compatible endpoint.** The native API needs only a title and an integration key. The compatible endpoint lets Grafana's built-in PagerDuty contact point, and any other tool that speaks Events v2, work unchanged. | Owner |
 | V5 | **PagerDuty's model without on-call schedules**: services; integrations, each with its own key; an escalation policy per service; alerts grouped into incidents by dedup key; and each person's notification rules. No rotations, overrides or teams. | Owner |
-| V6 | **Urgency and priority, as in PagerDuty.** Urgency (high or low) decides who is notified and how. Priority (P1 to P5) is for triage and sorting. Each service sets a default urgency, which the API or the source's severity can override. Replaces v1's E / P-high / P-medium / P-low (D63). | Owner |
-| V7 | **The desktop is a contact method.** Each computer is a contact method with a style (banner, popup or full CODE RED takeover). A person's notification rules pick one per urgency, e.g. "high urgency: Mac takeover immediately, iPhone critical push after 2 minutes". | Owner |
+| V6 | ~~Urgency and priority, as in PagerDuty.~~ **Replaced by V43**: one urgency in three levels. (It replaced v1's E / P-high / P-medium / P-low, D63.) | Owner |
+| V7 | **The desktop is a contact method.** Each computer is a contact method with a style (banner, popup or full CODE RED takeover). A person's notification rules pick one per urgency, e.g. "Emergency: Mac takeover immediately, iPhone critical push after 2 minutes". | Owner |
 | V8 | **No hard-wired safety rules.** Notifications follow the policy and the person's rules exactly, as in PagerDuty. v1's safety rules are dropped. | Owner |
 
 ## Home Assistant
@@ -82,7 +82,7 @@ Dylan said the mockup "looks good" without answering the four follow-up question
 | V22 | **Timers are rows in SQLite** (`jobs`), so a restart loses none. | v1 rebuilt its timers from state, which was harder to test |
 | V23 | **The first sign-in creates the person.** There's no linking step. | v1's linking page existed only because people were made before they signed in |
 | V24 | **The trigger API answers with plain-language errors** and accepts common alternative field names (`summary`, `message`, `dedup_key`, `ack`). | "Way more friendly" (V1) |
-| V25 | **Each service has a Trigger an alert page** that sends through the same parser and engine as `POST /api/v2/alerts`, optionally as one of the service's integrations, and shows the same call as curl, Python, a Home Assistant action (a `rest_command` until phase 3) and JavaScript. There's no separately labelled test alert. | Dylan asked to trigger from the UI "the same as the API" and to see the options, and said a "test" path isn't needed |
+| V25 | **Replaced by V49.** ~~Each service has a Trigger an alert page~~ that sends through the same parser and engine as `POST /api/v2/alerts`, optionally as one of the service's integrations, and shows the same call as curl, Python, a Home Assistant action (a `rest_command` until phase 3) and JavaScript. There's no separately labelled test alert. | Dylan asked to trigger from the UI "the same as the API" and to see the options, and said a "test" path isn't needed |
 | V26 | **Reassign and Escalate put an acknowledged incident back to triggered.** | The new assignees are being asked to act, so their rules must run |
 | V27 | **A rule can target "every desktop" or "every phone"** instead of one contact method; new people's default rules do. | The defaults work as soon as a device is added, with no rules to edit |
 | V28 | **Until the HA integration exists, HA contact methods are typed in** (service or script name), and deliveries are recorded as not connected. Since phase 3 they're picked from what HA reports, and typing them in stays as a fallback. | Phase 2 can be built and tested before phase 3 |
@@ -105,3 +105,23 @@ Dylan said the mockup "looks good" without answering the four follow-up question
 | V40 | **Nightly backups**: the first check after 3 AM local time writes `VACUUM INTO /data/backups/lockdown-YYYY-MM-DD.db`, keeps the newest 14 and removes expired sign-ins. A new hub backs up at once. The Integrations page shows the last run, or its error. Incidents aren't pruned. | As v1 did; a household's history is small, so there's nothing worth deleting |
 | V41 | **`/metrics` adds `lockdown_agents_connected` and `lockdown_backup_last_success_timestamp_seconds`** (only once a backup has worked), so VictoriaMetrics can alert on a stale backup. | V17's metrics, plus what an outside monitor needs |
 | V42 | **The docs moved from `docs/v2/` to `docs/`, and v1's docs, HA blueprints and Grafana dashboard were removed**, so `lockdown-v2` merges into `main` as a fast-forward with CI unchanged. | One system, one set of docs |
+
+## After first use
+
+Dylan's fixes after trying the merged v2, in December 2026.
+
+| # | Decision | Source |
+|---|---|---|
+| V43 | **One urgency, in three levels: Emergency (red), Urgent (orange) and Can wait (blue).** It says how bad an incident is, decides how people are told (each person has rules per level) and sorts the list. There's no priority. Resolved is green. Replaces V6. Existing data moved over: high with P1 or P2 became Emergency, other high Urgent, low Can wait; each high-urgency rule became an Emergency rule and an Urgent copy. | Owner |
+| V44 | **Severity maps to urgency in one fixed way**: `critical` → Emergency, `error` → Urgent, `warning` and `info` → Can wait. The severities are PagerDuty Events v2's, which Grafana sends; pages that show the mapping say so. An event that names its own urgency keeps it. | Owner |
+| V45 | **No drills.** The drill option, its label and its colours are gone everywhere. Incidents opened from the page read as opened by hand. | Owner |
+| V46 | **A maintenance window covers chosen services or Everything** (every service, including ones added later), starts now or at a time, and lasts a length rather than running to an end date. It can be edited after it's made (a started one keeps its start), and lists say when it starts or ends and how long it lasts, with exact times on hover. What it held back is listed on the window's page, not the service's. Ticking Everything (or a policy layer's Everyone) clears the single choices, and ticking one clears it. | Owner |
+| V47 | **A note's writer can edit it**, and only them. The timeline marks it edited. | Owner |
+| V48 | **Skipped and failed notifications stand out in the timeline** with their own colour and label; the Live badge only reports whether updates are arriving, and Snooze is a menu of lengths. | Owner |
+| V49 | **One New incident page** replaces New incident and Trigger an alert: a service, what's wrong and how urgent. The API's options (send through an integration, action, dedup, severity, source, details, links, and the same call as code) are under Advanced, and using any of them sends it as an API event. Replaces V25. | Owner |
+| V50 | **Notification rules are edited in place on the person's page**: Edit opens the row as a form. Without JavaScript the same form is a page of its own. | Owner |
+| V51 | **The avatar opens a menu** (my profile, rules, policies, API tokens, sign out), and **a person's page lists their escalation policies**, where admins can add them to a layer or take them off. | Owner |
+| V52 | **Lists are rows that fit phones and desktops**: incidents (with the urgency as the row's edge), services, a service's own incidents (its All incidents tab), integrations and maintenance windows. An integration can be deleted from its service. Adding a second integration of a kind a service already has points to the existing one's setup guide first. The top-level Integrations page is for the hub's own connections (Home Assistant, backups), not every key. | Owner |
+| V53 | **Migrations run with foreign keys off and are checked after** (`PRAGMA foreign_key_check`), because sqlx runs each in a transaction where the pragma can't change, and rebuilding a table (V43) needs it off. | Proposed |
+| V54 | **Pairing a computer leaves htmx out**: the confirm form posts normally, so the browser itself follows the redirect to the agent's loopback page. (htmx followed it with its own headers, which made it a cross-site request the agent refused.) | Proposed |
+

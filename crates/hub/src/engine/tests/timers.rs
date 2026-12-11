@@ -13,7 +13,7 @@ async fn two_layers(repeat: i64) -> (World, i64, i64) {
     let sam = w.person("Sam").await.id;
     for (p, name) in [(dylan, "Dylan's phone"), (sam, "Sam's phone")] {
         let m = w.method(p, MethodKind::Push, name).await;
-        w.rule(p, Urgency::High, 0, m, "critical", 0, "").await;
+        w.rule(p, Urgency::Emergency, 0, m, "critical", 0, "").await;
     }
     let layers = vec![L(10, false, vec![dylan]), L(5, false, vec![sam])];
     w.policy("Home", layers, repeat).await;
@@ -139,17 +139,14 @@ async fn maintenance_suppresses_new_alerts_but_not_updates() {
     let open = w.send(keyed("Disk 85%", "disk")).await.incident.unwrap();
     let now = w.engine.now();
     let db = &w.engine.db;
-    db::create_window(
-        db,
-        "Upgrading",
-        now,
-        now + 60 * MINUTE,
-        &[w.service.id],
-        None,
-        now,
-    )
-    .await
-    .unwrap();
+    let f = db::WindowFields {
+        description: "Upgrading".into(),
+        start: now,
+        end: now + 60 * MINUTE,
+        everything: false,
+        services: vec![w.service.id],
+    };
+    let win = db::create_window(db, &f, None, now).await.unwrap();
     let r = w.send(keyed("Router down", "router")).await;
     assert_eq!((r.result, r.incident), (Outcome::Suppressed, None));
     assert_eq!(
@@ -158,7 +155,7 @@ async fn maintenance_suppresses_new_alerts_but_not_updates() {
     );
     w.send(action(Action::Resolve, "disk")).await;
     assert_eq!(w.incident(open).await.status(), Status::Resolved);
-    let s = db::suppressed_alerts(db, w.service.id, 10).await.unwrap();
+    let s = db::suppressed_alerts(db, win, 10).await.unwrap();
     assert_eq!(s.len(), 1);
     assert_eq!(s[0].title, "Router down");
     w.tick(60).await;
@@ -166,4 +163,25 @@ async fn maintenance_suppresses_new_alerts_but_not_updates() {
         w.send(keyed("Router down", "router")).await.result,
         Outcome::Created
     );
+}
+
+#[tokio::test]
+async fn an_everything_window_covers_every_service() {
+    let w = world().await;
+    let now = w.engine.now();
+    let f = db::WindowFields {
+        description: String::new(),
+        start: now + 10 * MINUTE,
+        end: now + 70 * MINUTE,
+        everything: true,
+        services: vec![],
+    };
+    db::create_window(&w.engine.db, &f, None, now)
+        .await
+        .unwrap();
+    let r = w.send(keyed("Before it starts", "a")).await;
+    assert_eq!(r.result, Outcome::Created);
+    w.tick(10).await;
+    let r = w.send(keyed("Router down", "b")).await;
+    assert_eq!(r.result, Outcome::Suppressed);
 }

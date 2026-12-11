@@ -4,7 +4,7 @@
 //! connected" and every signal is unknown.
 
 use crate::db::ContactMethod;
-use crate::model::{MethodKind, Priority, Signal, Urgency};
+use crate::model::{MethodKind, Signal, Urgency};
 use futures_util::future::BoxFuture;
 use serde::Serialize;
 
@@ -25,8 +25,6 @@ pub struct Notice {
     pub title: String,
     pub service: String,
     pub urgency: Urgency,
-    pub priority: Option<Priority>,
-    pub drill: bool,
     /// When the incident was created, Unix milliseconds.
     pub created_at: i64,
     pub url: String,

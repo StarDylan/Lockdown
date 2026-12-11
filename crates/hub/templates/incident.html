@@ -5,9 +5,7 @@
   <div class="grow">
     <div class="badges">
       <span class="badge {{ i.status }}">{{ i.status_label }}</span>
-      {% if i.drill %}<span class="badge drill">Drill</span>{% endif %}
-      {% if !i.priority.is_empty() %}<span class="prio {{ i.priority_class }}">{{ i.priority }}</span>{% endif %}
-      <span class="urg {{ i.urgency }}">{{ i.urgency_label }} urgency</span>
+      <span class="lvl {{ i.urgency }}">{{ i.urgency_label }}</span>
     </div>
     <h1>{{ i.title }}</h1>
     <div class="muted small">#{{ i.number }} · <a href="/services/{{ i.service_id }}">{{ i.service }}</a> · opened {{ created }} by <span class="src"><i class="{{ i.icon.class }}">{{ i.icon.letters }}</i>{{ i.source }}</span></div>
@@ -22,7 +20,17 @@
     <form method="post" action="/incidents/{{ i.number }}/resolve"><button class="btn{% if i.status == "acknowledged" %} primary{% endif %}">✓✓ Resolve</button></form>
     <a class="btn" href="/incidents/{{ i.number }}/reassign">Reassign</a>
     {% if !escalation.is_empty() %}<a class="btn" href="/incidents/{{ i.number }}/escalate">Escalate</a>{% endif %}
-    {% if i.status == "acknowledged" %}<a class="btn" href="/incidents/{{ i.number }}/snooze">Snooze</a>{% endif %}
+    {% if i.status == "acknowledged" %}
+    <details class="more">
+      <summary class="btn">Snooze ▾</summary>
+      <div class="menu">
+        <div class="menu-label">Trigger again after</div>
+        {% for (m, label) in snoozes %}{% if *m > 0 %}
+        <form method="post" action="/incidents/{{ i.number }}/snooze"><input type="hidden" name="minutes" value="{{ m }}"><button>{{ label }}</button></form>
+        {% else %}<a href="/incidents/{{ i.number }}/snooze">Custom…</a>{% endif %}{% endfor %}
+      </div>
+    </details>
+    {% endif %}
     <details class="more">
       <summary class="btn">More ▾</summary>
       <div class="menu">
@@ -68,15 +76,7 @@
         <dt>Urgency</dt><dd>
           <form method="post" action="/incidents/{{ i.number }}/urgency" class="inline">
             <select name="value" onchange="this.form.requestSubmit()" aria-label="Urgency">
-              <option value="high"{% if i.urgency == "high" %} selected{% endif %}>▲ High</option>
-              <option value="low"{% if i.urgency == "low" %} selected{% endif %}>▼ Low</option>
-            </select><noscript><button class="btn sm">Set</button></noscript>
-          </form></dd>
-        <dt>Priority</dt><dd>
-          <form method="post" action="/incidents/{{ i.number }}/priority" class="inline">
-            <select name="value" onchange="this.form.requestSubmit()" aria-label="Priority">
-              <option value="none">None</option>
-              {% for p in ["P1", "P2", "P3", "P4", "P5"] %}<option value="{{ p }}"{% if priority_value == *p %} selected{% endif %}>{{ p }}</option>{% endfor %}
+              {% for v in levels %}<option value="{{ v.as_str() }}"{% if i.urgency == v.as_str() %} selected{% endif %}>{{ v.label() }}</option>{% endfor %}
             </select><noscript><button class="btn sm">Set</button></noscript>
           </form></dd>
         <dt>Created</dt><dd>{{ created }}</dd>

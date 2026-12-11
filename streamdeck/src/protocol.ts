@@ -3,8 +3,8 @@
 // `fixtures/status.json` is checked by tests on both sides.
 
 /**
- * An incident's colour (`docs/clients.md`): red is high urgency with P1
- * or P2, orange any other high urgency, blue low urgency, green resolved.
+ * An incident's colour (`docs/clients.md`): red is an emergency, orange
+ * urgent, blue can wait, green resolved.
  */
 export type Colour = "green" | "blue" | "orange" | "red";
 

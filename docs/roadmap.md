@@ -77,6 +77,20 @@ Notes from building it:
 
 **Done when** a script with a personal token can list its person's incidents and resolve one, and the hub backs itself up overnight. ✓ The scripts API's tests (`api/scripts/tests.rs`) list, filter, acknowledge, snooze, note and resolve as Sam, and check the errors; the token page's tests (`web/tests/phase5.rs`) make and revoke tokens; the backup tests (`backup/tests.rs`) write a real copy, keep 14 and report a failure.
 
+## After first use  ✓ built
+Dylan's fixes after trying the merged v2 (V43 to V54). The phase notes above describe what was built then; where they mention priority, drills or the Trigger an alert page, these replace them.
+
+- [x] One urgency in three levels, Emergency, Urgent and Can wait, with rules per level and no priority (V43), and one fixed severity mapping (V44). Migration `0006_levels.sql` moves existing incidents, services and rules over.
+- [x] No drills anywhere (V45): hub, agent, Home Assistant integration and docs.
+- [x] Maintenance for services or Everything, with a start and a length, editable, and what it held back on the window's page (V46).
+- [x] Notes editable by their writer (V47); skipped and failed notifications highlighted; Live is a status; Snooze is a menu (V48).
+- [x] One New incident page with the API's options under Advanced (V49).
+- [x] Rules edited in place (V50); the avatar menu, and policies on a person's page (V51).
+- [x] Lists as rows on phones and desktops, a service's own All incidents tab, deleting integrations, pointing a second integration of a kind at the first, and the Integrations page for the hub's own connections (V52).
+- [x] Pairing a computer no longer fails with a cross-site error at the agent's callback (V54).
+
+**Done when** the pages look right on a phone and a desktop and the tests cover the new behaviour. ✓ Engine scenarios for the fixed mapping, editing notes and Everything windows; page tests in `web/tests/fixes.rs`; pairing's htmx path in `agents/tests/pairing.rs`. Checked in Chromium at 1280 and 390 px wide.
+
 ## Still to try for real
 - Sign-in with Dylan's OIDC provider, and the image from CI on the Docker host.
 - Grafana's PagerDuty contact point sending to `/v2/enqueue`.

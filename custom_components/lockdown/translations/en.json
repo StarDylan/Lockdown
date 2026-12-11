@@ -40,14 +40,15 @@
         "name": "Highest urgency",
         "state": {
           "none": "None",
-          "low": "Low",
-          "high": "High"
+          "low": "Can wait",
+          "urgent": "Urgent",
+          "emergency": "Emergency"
         }
       }
     },
     "binary_sensor": {
-      "high_urgency_triggered": {
-        "name": "High urgency triggered"
+      "emergency_triggered": {
+        "name": "Emergency triggered"
       },
       "connected": {
         "name": "Connected"
@@ -88,15 +89,11 @@
         },
         "urgency": {
           "name": "Urgency",
-          "description": "High or low. Left out, it comes from the severity or the service."
-        },
-        "priority": {
-          "name": "Priority",
-          "description": "P1 to P5. Left out, it comes from the severity."
+          "description": "emergency, urgent or low (can wait). Left out, it comes from the severity or the service's default."
         },
         "severity": {
           "name": "Severity",
-          "description": "critical, error, warning or info; the service maps it to urgency and priority."
+          "description": "critical, error, warning or info, as in PagerDuty's Events v2: critical is an emergency, error urgent, warning and info can wait."
         },
         "details": {
           "name": "Details",

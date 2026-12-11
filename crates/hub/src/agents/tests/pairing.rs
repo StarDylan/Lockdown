@@ -42,6 +42,11 @@ async fn a_computer_pairs_once_and_becomes_a_desktop_contact_method() {
         !r.body.contains("Whose computer"),
         "only admins pick the person"
     );
+    // The browser itself must follow the redirect to the agent (htmx's
+    // request would be refused by the agent as cross-site).
+    assert!(r
+        .body
+        .contains(r#"action="/devices/link" hx-boost="false""#));
     let bad = h.get("/devices/link?port=1", &h.member).await;
     assert_eq!(bad.status, StatusCode::BAD_REQUEST);
 
@@ -52,6 +57,19 @@ async fn a_computer_pairs_once_and_becomes_a_desktop_contact_method() {
     assert_eq!(back.port(), Some(53682));
     let q: std::collections::HashMap<_, _> = back.query_pairs().into_owned().collect();
     assert_eq!(q["state"], "xyz");
+    let boosted = Request::post("/devices/link")
+        .header(header::COOKIE, format!("lockdown_session={}", h.member))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header("hx-request", "true")
+        .body(Body::from(link_query()))
+        .unwrap();
+    let r2 = h.send(boosted).await;
+    assert_eq!(r2.status, StatusCode::OK);
+    assert!(
+        r2.location.starts_with("http://127.0.0.1:53682/"),
+        "{}",
+        r2.location
+    );
 
     let (status, body) = swap(&h, &q["code"]).await;
     assert_eq!(status, StatusCode::OK, "{body}");

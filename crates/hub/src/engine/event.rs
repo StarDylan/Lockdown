@@ -1,6 +1,6 @@
 //! One event from a source, and what became of it (api.md, model.md).
 
-use crate::model::{Action, Priority, Severity, Urgency};
+use crate::model::{Action, Severity, Urgency};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -11,7 +11,6 @@ pub struct Event {
     pub dedup: Option<String>,
     pub title: Option<String>,
     pub urgency: Option<Urgency>,
-    pub priority: Option<Priority>,
     pub severity: Option<Severity>,
     pub details: Value,
     pub links: Vec<Link>,
@@ -25,7 +24,6 @@ impl Event {
             dedup: None,
             title: Some(title.into()),
             urgency: None,
-            priority: None,
             severity: None,
             details: Value::Null,
             links: vec![],
@@ -60,7 +58,6 @@ pub struct IngestResult {
     pub alert: Option<i64>,
     pub incident: Option<i64>,
     pub urgency: Option<Urgency>,
-    pub priority: Option<Priority>,
     /// Why nothing happened, for `ignored`.
     pub reason: Option<&'static str>,
 }
@@ -95,7 +92,6 @@ pub(super) fn result(
         alert,
         incident,
         urgency: None,
-        priority: None,
         reason: None,
     }
 }

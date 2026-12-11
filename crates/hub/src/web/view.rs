@@ -16,7 +16,6 @@ pub fn source_icon(kind: Option<&str>) -> SourceIcon {
         Some("grafana") => ("gf", "G"),
         Some("home_assistant") => ("ha", "HA"),
         Some("events_v2") => ("pd", "EV"),
-        Some("drill") => ("dr", "DR"),
         Some("manual") => ("mn", "LD"),
         _ => ("api", "API"),
     };
@@ -30,9 +29,6 @@ pub struct IncidentRow {
     pub status_label: &'static str,
     pub urgency: &'static str,
     pub urgency_label: &'static str,
-    pub priority: String,
-    pub priority_class: String,
-    pub drill: bool,
     pub service_id: i64,
     pub service: String,
     pub created: String,
@@ -48,14 +44,11 @@ pub struct IncidentRow {
 
 impl IncidentRow {
     pub fn new(i: &Incident, now: Millis) -> IncidentRow {
-        let (status, urgency, priority) = (i.status(), i.urgency(), i.priority());
-        let kind = if i.is_drill {
-            Some("drill")
-        } else {
-            i.source_kind
-                .as_deref()
-                .or(i.source_name.as_deref().filter(|s| *s == "manual"))
-        };
+        let (status, urgency) = (i.status(), i.urgency());
+        let kind = i
+            .source_kind
+            .as_deref()
+            .or(i.source_name.as_deref().filter(|s| *s == "manual"));
         IncidentRow {
             number: i.number,
             title: i.title.clone(),
@@ -63,9 +56,6 @@ impl IncidentRow {
             status_label: status.label(),
             urgency: urgency.as_str(),
             urgency_label: urgency.label(),
-            priority: priority.map(|p| p.label()).unwrap_or_default(),
-            priority_class: priority.map(|p| format!("p{}", p.0)).unwrap_or_default(),
-            drill: i.is_drill,
             service_id: i.service_id,
             service: i.service_name.clone(),
             created: date_time(i.created_at),
@@ -137,30 +127,49 @@ impl AlertRow {
 }
 
 pub struct LogRow {
+    pub id: i64,
     pub time: String,
+    /// The dot's colour, and the row's for skips and failures.
     pub dot: &'static str,
+    /// "Skipped" or "Failed", called out on the row; empty otherwise.
+    pub flag: &'static str,
     pub text: String,
     pub detail: String,
     pub is_note: bool,
+    /// The signed-in person wrote this note, so they can edit it (V47).
+    pub mine: bool,
+    /// "Edited 2:14 PM", for a changed note.
+    pub edited: String,
     pub by: String,
 }
 
 impl LogRow {
-    pub fn new(l: &LogEntry) -> LogRow {
-        let dot = match l.kind.as_str() {
-            "triggered" | "unacknowledged" => "red",
-            "acknowledged" => "amber",
-            "resolved" | "alert_resolved" => "green",
-            "alert_added" | "alert_updated" => "amber",
-            "note" => "blue",
-            _ => "",
+    pub fn new(l: &LogEntry, me: i64) -> LogRow {
+        let (dot, flag) = match l.kind.as_str() {
+            "triggered" | "unacknowledged" => ("red", ""),
+            "acknowledged" | "alert_added" | "alert_updated" => ("amber", ""),
+            "resolved" | "alert_resolved" => ("green", ""),
+            "note" => ("blue", ""),
+            "notified" => ("teal", ""),
+            // Someone may not have been told: these stand out (V48).
+            "notify_skipped" => ("skipped", "Skipped"),
+            "notify_failed" => ("failed", "Failed"),
+            _ => ("", ""),
         };
+        let is_note = l.kind == "note";
         LogRow {
+            id: l.id,
             time: clock_time(l.at),
             dot,
+            flag,
             text: l.text.clone(),
             detail: l.detail.clone().unwrap_or_default(),
-            is_note: l.kind == "note",
+            is_note,
+            mine: is_note && l.person_id == Some(me),
+            edited: l
+                .edited_at
+                .map(|t| format!("edited {}", clock_time(t)))
+                .unwrap_or_default(),
             by: l.person_name.clone().unwrap_or_default(),
         }
     }
@@ -175,6 +184,8 @@ pub struct IntegrationRow {
     pub icon: SourceIcon,
     pub key_hint: String,
     pub last_event: String,
+    /// It has never sent anything, which usually means it isn't set up yet.
+    pub never: bool,
 }
 
 impl IntegrationRow {
@@ -191,6 +202,7 @@ impl IntegrationRow {
                 .last_event_at
                 .map(date_time)
                 .unwrap_or_else(|| "Never".into()),
+            never: i.last_event_at.is_none(),
         }
     }
 }

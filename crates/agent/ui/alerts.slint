@@ -3,21 +3,6 @@
 // created when an alert arrives and destroyed when it's closed.
 import { Palette, Btn, Link, HazardTape, Field } from "parts.slint";
 
-// "DRILL" stamp, solid yellow like the hub page's.
-component DrillStamp inherits Rectangle {
-    background: Palette.drill;
-    border-radius: 2px;
-    width: t.preferred-width + 12px;
-    height: t.preferred-height + 6px;
-    t := Text {
-        text: "DRILL";
-        color: Palette.ink;
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 1.5px;
-    }
-}
-
 // A banner in the corner. It stays until the incident is acknowledged or
 // resolved: no close button, no timeout.
 export component Toast inherits Window {
@@ -25,7 +10,6 @@ export component Toast inherits Window {
     in property <string> detail;
     in property <int> colour;
     in property <string> code;
-    in property <bool> drill;
     in property <string> error;
     // Toasts that didn't fit, summed up on the last one.
     in property <int> more;
@@ -65,7 +49,6 @@ export component Toast inherits Window {
                     font-weight: 800;
                 }
             }
-            if root.drill: DrillStamp { }
             Text {
                 text: root.heading;
                 color: Palette.ink;
@@ -112,7 +95,6 @@ export component Popup inherits Window {
     in property <string> detail;
     in property <string> level-name;
     in property <int> colour: 2;
-    in property <bool> drill;
     in property <string> error;
     callback ack();
     callback resolve();
@@ -138,7 +120,6 @@ export component Popup inherits Window {
                     font-weight: 800;
                     letter-spacing: 1.5px;
                 }
-                if root.drill: DrillStamp { }
                 Rectangle { }
             }
             Text {

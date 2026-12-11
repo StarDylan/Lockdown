@@ -4,7 +4,7 @@
   <h1>Pair this computer</h1>
   <p>The Lockdown agent on this {{ os_name }} is asking to show incidents and let you acknowledge and resolve them. Once paired, it's a <b>Desktop</b> contact method, and notification rules can send it banners, popups and takeovers.</p>
   <p class="muted">It gets its own key, so it stays signed in. Unpair it any time from its person's contact methods.</p>
-  <form method="post" action="/devices/link">
+  <form method="post" action="/devices/link" hx-boost="false">
     <label for="name">Name</label>
     <input id="name" name="name" value="{{ q.name }}" maxlength="60" required>
     {% if !people.is_empty() %}

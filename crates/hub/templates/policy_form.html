@@ -13,8 +13,8 @@
   {% let i = loop.index0 %}
   <fieldset class="layer-edit">
     <legend>Layer {{ loop.index }}</legend>
-    <div class="people-pick">
-      <label class="choice"><input type="checkbox" name="everyone_{{ i }}" value="1"{% if layer.everyone %} checked{% endif %}> Everyone</label>
+    <div class="people-pick" data-all-or-some>
+      <label class="choice everything"><input type="checkbox" name="everyone_{{ i }}" value="1" data-all{% if layer.everyone %} checked{% endif %}> <b>Everyone</b> <span class="muted small">(including people who sign in later)</span></label>
       {% for p in people %}
       <label class="choice"><input type="checkbox" name="people_{{ i }}" value="{{ p.id }}"{% if layer.people.contains(p.id) %} checked{% endif %}> {{ p.name }}</label>
       {% endfor %}

@@ -1,0 +1,69 @@
+//! Reading a submitted notification rule form (notifications.md).
+
+use super::{bad_request, form_values, WebResult};
+use crate::db::{self, RuleFields};
+use crate::model::{Condition, MethodKind, Signal, Urgency};
+
+/// Reads the rule form; the style falls back to the method's first one.
+pub async fn parse(
+    s: &super::AppState,
+    person: i64,
+    body: &[u8],
+) -> WebResult<Result<RuleFields, (RuleFields, String)>> {
+    let one = |k: &str| form_values(body, k).pop().unwrap_or_default();
+    let (method, kind) = match one("target").split_once(':') {
+        Some(("method", id)) => {
+            let m = db::contact_method(&s.engine.db, id.parse().unwrap_or(0))
+                .await?
+                .filter(|m| m.person_id == person)
+                .ok_or_else(|| bad_request("That contact method isn't this person's."))?;
+            (Some(m.id), m.kind())
+        }
+        Some(("every", k)) => (None, MethodKind::parse(k).unwrap_or(MethodKind::Push)),
+        _ => (None, MethodKind::Push),
+    };
+    let style = Some(one(&format!("style_{}", kind.as_str())))
+        .filter(|st| kind.has_style(st))
+        .unwrap_or_else(|| kind.styles()[0].0.to_string());
+    let conditions = Signal::ALL
+        .iter()
+        .filter_map(|sig| match one(&format!("if_{}", sig.as_str())).as_str() {
+            "yes" => Some(Condition {
+                signal: *sig,
+                want: true,
+            }),
+            "no" => Some(Condition {
+                signal: *sig,
+                want: false,
+            }),
+            _ => None,
+        })
+        .collect();
+    let num = |k: &str| one(k).trim().parse::<i64>();
+    let f = RuleFields {
+        urgency: Urgency::parse(&one("urgency")).unwrap_or(Urgency::Emergency),
+        delay_min: num("delay").unwrap_or(-1),
+        contact_method_id: method,
+        kind,
+        style,
+        repeat_min: if one("repeats").is_empty() {
+            0
+        } else {
+            num("repeat").unwrap_or(-1)
+        },
+        conditions,
+    };
+    let error = if !(0..=1440).contains(&f.delay_min) {
+        Some("When is 0 to 1440 minutes after being assigned.")
+    } else if !(0..=1440).contains(&f.repeat_min)
+        || (!one("repeats").is_empty() && f.repeat_min < 1)
+    {
+        Some("Repeats are every 1 to 1440 minutes.")
+    } else {
+        None
+    };
+    Ok(match error {
+        Some(e) => Err((f, e.into())),
+        None => Ok(f),
+    })
+}

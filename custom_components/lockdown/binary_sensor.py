@@ -1,4 +1,4 @@
-"""`binary_sensor.lockdown_high_urgency_triggered`, `binary_sensor.lockdown_connected`,
+"""`binary_sensor.lockdown_emergency_triggered`, `binary_sensor.lockdown_connected`,
 and one `binary_sensor.lockdown_<service>` per Lockdown service."""
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from .entity import LockdownEntity
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LockdownEntry, add: AddConfigEntryEntitiesCallback) -> None:
-    add([HighUrgencyTriggered(entry, "high_urgency_triggered"), Connected(entry, "connected")])
+    add([EmergencyTriggered(entry, "emergency_triggered"), Connected(entry, "connected")])
     known: set[int] = set()
 
     @callback
@@ -33,12 +33,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: LockdownEntry, add: AddC
     new_services()
 
 
-class HighUrgencyTriggered(LockdownEntity, BinarySensorEntity):
+class EmergencyTriggered(LockdownEntity, BinarySensorEntity):
+    """On while an emergency is triggered."""
+
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
 
     @property
     def is_on(self) -> bool:
-        return self.snapshot.get("highest_urgency") == "high"
+        return self.snapshot.get("highest_urgency") == "emergency"
 
 
 class Connected(LockdownEntity, BinarySensorEntity):
@@ -78,4 +80,4 @@ class ServiceTriggered(LockdownEntity, BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         s = self._service()
-        return {k: s.get(k) for k in ("incident", "urgency", "priority")}
+        return {k: s.get(k) for k in ("incident", "urgency")}

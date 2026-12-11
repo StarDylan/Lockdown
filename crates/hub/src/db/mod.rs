@@ -10,6 +10,7 @@ use std::str::FromStr;
 
 mod api_tokens;
 mod assign;
+mod deliveries;
 mod devices;
 mod ha;
 mod incidents;
@@ -22,6 +23,7 @@ mod services;
 
 pub use api_tokens::*;
 pub use assign::*;
+pub use deliveries::*;
 pub use devices::*;
 pub use ha::*;
 pub use incidents::*;
@@ -42,7 +44,7 @@ pub async fn open(path: &Path) -> Result<SqlitePool> {
         .connect_with(opts)
         .await
         .with_context(|| format!("opening {}", path.display()))?;
-    sqlx::migrate!("./migrations").run(&pool).await?;
+    migrate(&pool).await?;
     Ok(pool)
 }
 
@@ -54,8 +56,32 @@ pub async fn memory() -> Result<SqlitePool> {
         .max_connections(1)
         .connect_with(opts)
         .await?;
-    sqlx::migrate!("./migrations").run(&pool).await?;
+    migrate(&pool).await?;
     Ok(pool)
+}
+
+/// Runs the migrations with foreign keys off, so a migration can rebuild a
+/// table the way SQLite's docs give, then checks every key still points
+/// somewhere. (sqlx runs each migration in a transaction, where the pragma
+/// can't be changed.)
+async fn migrate(pool: &SqlitePool) -> Result<()> {
+    let mut conn = pool.acquire().await?;
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut *conn)
+        .await?;
+    let ran = sqlx::migrate!("./migrations").run(&mut *conn).await;
+    let broken = sqlx::query("PRAGMA foreign_key_check")
+        .fetch_all(&mut *conn)
+        .await;
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut *conn)
+        .await?;
+    ran?;
+    anyhow::ensure!(
+        broken?.is_empty(),
+        "a migration left foreign keys pointing nowhere"
+    );
+    Ok(())
 }
 
 /// 24 random bytes as hex.

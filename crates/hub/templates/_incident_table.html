@@ -1,49 +1,31 @@
 <form method="post" action="/incidents/bulk" class="card" id="incident-table" data-refresh="{{ f.at_page(*page) }}&amp;partial=1">
   <input type="hidden" name="back" value="{{ f.at_page(*page) }}">
-  <div class="bulk">
-    <span class="count" data-selected>Select incidents to act on them</span>
-    <button class="btn sm" name="action" value="acknowledge" data-needs-selection>✓ Acknowledge</button>
-    <button class="btn sm" name="action" value="resolve" data-needs-selection>✓✓ Resolve</button>
-    <button class="btn sm" name="action" value="snooze" data-needs-selection>Snooze…</button>
-    <button class="btn sm" name="action" value="reassign" data-needs-selection>Reassign…</button>
-    <button class="btn sm" name="action" value="escalate" data-needs-selection>Escalate…</button>
-    <button class="btn sm" name="action" value="merge" data-needs-selection>Merge…</button>
-    <span class="spacer"></span>
-    <span class="muted small">{{ rows.len() }} shown · Updated {{ updated }}</span>
-  </div>
   {% if rows.is_empty() %}
   <div class="empty">
-    <b>No incidents match these filters.</b>
-    <p class="muted">Things look quiet. Trigger an alert from a service's page to see one arrive.</p>
+    <b>Nothing here.</b>
+    <p class="muted">No incidents match these filters. When something goes wrong, it shows up here by itself.</p>
   </div>
   {% else %}
-  <table class="t incidents">
-    <thead>
-      <tr>
-        <th class="tick"><input type="checkbox" data-select-all aria-label="Select all"></th>
-        <th>#</th><th>Status</th><th>Priority</th><th>Urgency</th><th>Title</th>
-        <th>Service</th><th>Created</th><th>Alerts</th><th>Assigned to</th><th>Last note</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r in rows %}
-      <tr>
-        <td class="tick">{% if r.open %}<input type="checkbox" name="n" value="{{ r.number }}" aria-label="Select #{{ r.number }}">{% endif %}</td>
-        <td class="muted nw">#{{ r.number }}</td>
-        <td><span class="badge {{ r.status }}">{{ r.status_label }}</span>{% if r.drill %} <span class="badge drill">Drill</span>{% endif %}</td>
-        <td>{% if !r.priority.is_empty() %}<span class="prio {{ r.priority_class }}">{{ r.priority }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-        <td><span class="urg {{ r.urgency }}">{{ r.urgency_label }}</span></td>
-        <td class="title"><a href="/incidents/{{ r.number }}">{{ r.title }}</a>
-          <div class="sub"><span class="src"><i class="{{ r.icon.class }}">{{ r.icon.letters }}</i>{{ r.source }}</span></div></td>
-        <td class="nw"><a href="/services/{{ r.service_id }}">{{ r.service }}</a></td>
-        <td class="nw">{{ r.created }}<div class="sub">{{ r.created_ago }}</div></td>
-        <td>{{ r.alerts }}</td>
-        <td class="nw">{% if r.assigned.is_empty() %}<span class="muted">—</span>{% else %}{{ r.assigned }}{% endif %}</td>
-        <td class="note">{% if r.last_note.is_empty() %}<span class="muted">—</span>{% else %}{{ r.last_note }}{% endif %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="bulk">
+    <label class="tick" title="Select all"><input type="checkbox" data-select-all aria-label="Select all"></label>
+    <span class="count" data-selected>{{ rows.len() }} incident{% if rows.len() != 1 %}s{% endif %}</span>
+    <span class="bulk-actions">
+      <button class="btn sm" name="action" value="acknowledge" data-needs-selection>Acknowledge</button>
+      <button class="btn sm" name="action" value="resolve" data-needs-selection>Resolve</button>
+      <details class="more"><summary class="btn sm" data-needs-selection>More ▾</summary>
+        <div class="menu">
+          <button name="action" value="snooze">Snooze…</button>
+          <button name="action" value="reassign">Reassign…</button>
+          <button name="action" value="escalate">Escalate…</button>
+          <button name="action" value="merge">Merge…</button>
+        </div>
+      </details>
+    </span>
+    <span class="spacer"></span>
+    <span class="muted small updated">Updated {{ updated }}</span>
+  </div>
+  {% let ticks = true %}{% let show_service = true %}
+  {% include "_incident_rows.html" %}
   {% endif %}
   {% if page > 1 || more %}
   <div class="pager">

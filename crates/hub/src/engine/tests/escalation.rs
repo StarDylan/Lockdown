@@ -22,7 +22,7 @@ async fn the_freezer_story() {
         .await;
     let iphone = w.method(dylan, MethodKind::Push, "iPhone").await;
     let sams = w.method(sam, MethodKind::Push, "Sam's iPhone").await;
-    let high = Urgency::High;
+    let high = Urgency::Emergency;
     w.rule(dylan, high, 0, mac, "popup", 0, "at_computer").await;
     w.rule(dylan, high, 0, lights, "run", 0, "home").await;
     w.rule(dylan, high, 5, iphone, "critical", 0, "").await;
@@ -82,15 +82,15 @@ async fn the_freezer_story() {
 
     let story = w.story(n).await;
     let expect = [
-        "Triggered by API on Appliances — Severity critical → high urgency, P2.",
-        "Alert added from API: Freezer door open for 4 minutes — The service's default urgency: high.",
+        "Triggered by API on Appliances — Severity critical → Emergency.",
+        "Alert added from API: Freezer door open for 4 minutes — The service's default urgency: Emergency.",
         "Assigned to Dylan by layer 1 of Appliances escalation",
-        "Notified Dylan by Mac · popup — Delivered. Rule: high urgency, immediately, only if at a computer.",
-        "Notified Dylan by Script: Flash kitchen lights red — Delivered. Rule: high urgency, immediately, only if home.",
-        "Notified Dylan by iPhone · critical push — Delivered. Rule: high urgency, after 5 minutes.",
+        "Notified Dylan by Mac · popup — Delivered. Rule: Emergency incidents, immediately, only if at a computer.",
+        "Notified Dylan by Script: Flash kitchen lights red — Delivered. Rule: Emergency incidents, immediately, only if home.",
+        "Notified Dylan by iPhone · critical push — Delivered. Rule: Emergency incidents, after 5 minutes.",
         "Escalated to layer 2 — Nobody acknowledged within 10 minutes of reaching layer 1.",
         "Assigned to Sam by layer 2 of Appliances escalation",
-        "Notified Sam by Sam's iPhone · critical push — Delivered. Rule: high urgency, immediately.",
+        "Notified Sam by Sam's iPhone · critical push — Delivered. Rule: Emergency incidents, immediately.",
         "Acknowledged by Sam",
     ];
     assert_eq!(story, expect);
@@ -103,9 +103,17 @@ async fn a_false_condition_skips_the_rule_and_an_unknown_one_runs_it() {
     w.clear_rules(dylan).await;
     let mac = w.method(dylan, MethodKind::Desktop, "Mac").await;
     let tv = w.method(dylan, MethodKind::Notify, "Living room TV").await;
-    w.rule(dylan, Urgency::High, 0, mac, "banner", 0, "at_computer")
-        .await;
-    w.rule(dylan, Urgency::High, 0, tv, "message", 0, "home")
+    w.rule(
+        dylan,
+        Urgency::Emergency,
+        0,
+        mac,
+        "banner",
+        0,
+        "at_computer",
+    )
+    .await;
+    w.rule(dylan, Urgency::Emergency, 0, tv, "message", 0, "home")
         .await;
     w.out.set(dylan, Signal::AtComputer, false);
     w.policy("Solo", vec![L(10, false, vec![dylan])], 0).await;
@@ -117,8 +125,8 @@ async fn a_false_condition_skips_the_rule_and_an_unknown_one_runs_it() {
     w.tick(0).await;
     assert_eq!(w.sent(), ["Living room TV"]);
     let story = w.story(n).await;
-    assert!(story.contains(&"Skipped notifying Dylan by Mac · banner — Dylan isn't at a computer. Rule: high urgency, immediately, only if at a computer.".to_string()), "{story:#?}");
-    assert!(story.contains(&"Notified Dylan by Living room TV — Delivered. Whether Dylan is home is unknown, so it ran anyway. Rule: high urgency, immediately, only if home.".to_string()), "{story:#?}");
+    assert!(story.contains(&"Skipped notifying Dylan by Mac · banner — Dylan isn't at a computer. Rule: Emergency incidents, immediately, only if at a computer.".to_string()), "{story:#?}");
+    assert!(story.contains(&"Notified Dylan by Living room TV — Delivered. Whether Dylan is home is unknown, so it ran anyway. Rule: Emergency incidents, immediately, only if home.".to_string()), "{story:#?}");
 }
 
 #[tokio::test]
@@ -133,10 +141,12 @@ async fn new_people_get_the_default_rules() {
     assert_eq!(
         labels,
         [
-            "high Every desktop · CODE RED takeover",
-            "high Every phone · critical push",
+            "emergency Every desktop · CODE RED takeover",
+            "emergency Every phone · critical push",
             "low Every desktop · banner",
             "low Every phone · quiet push",
+            "urgent Every desktop · popup",
+            "urgent Every phone · time-sensitive push",
         ]
     );
     // With no contact methods yet, the timeline says why nothing was sent;
@@ -161,7 +171,7 @@ async fn a_rule_repeats_until_acknowledged() {
     let dylan = w.dylan_id();
     w.clear_rules(dylan).await;
     let phone = w.method(dylan, MethodKind::Push, "iPhone").await;
-    w.rule(dylan, Urgency::High, 0, phone, "critical", 5, "")
+    w.rule(dylan, Urgency::Emergency, 0, phone, "critical", 5, "")
         .await;
     w.policy("Solo", vec![L(30, false, vec![dylan])], 0).await;
     let n = w.send(Event::trigger("Water leak")).await.incident.unwrap();
@@ -181,7 +191,7 @@ async fn failures_and_missing_connections_are_logged() {
     let dylan = w.dylan_id();
     w.clear_rules(dylan).await;
     let phone = w.method(dylan, MethodKind::Push, "iPhone").await;
-    w.rule(dylan, Urgency::High, 0, phone, "critical", 0, "")
+    w.rule(dylan, Urgency::Emergency, 0, phone, "critical", 0, "")
         .await;
     w.out.failing.lock().unwrap().push("iPhone".into());
     w.policy("Solo", vec![L(30, false, vec![dylan])], 0).await;
@@ -216,17 +226,18 @@ async fn a_service_with_no_policy_assigns_nobody() {
 }
 
 #[tokio::test]
-async fn the_severity_mapping_is_per_service() {
-    let mut w = world().await;
-    w.edit_service(|s| s.mapping.0[2].urgency = Urgency::High)
-        .await;
-    let ev = Event {
-        severity: Some(Severity::Warning),
-        ..Event::trigger("Disk 85%")
-    };
-    let r = w.send(ev).await;
-    assert_eq!(
-        (r.urgency, r.priority),
-        (Some(Urgency::High), Some(Priority(4)))
-    );
+async fn the_severity_mapping_is_fixed() {
+    let w = world().await;
+    for (sev, want) in [
+        (Severity::Critical, Urgency::Emergency),
+        (Severity::Error, Urgency::Urgent),
+        (Severity::Warning, Urgency::Low),
+        (Severity::Info, Urgency::Low),
+    ] {
+        let ev = Event {
+            severity: Some(sev),
+            ..Event::trigger("Disk 85%")
+        };
+        assert_eq!(w.send(ev).await.urgency, Some(want));
+    }
 }

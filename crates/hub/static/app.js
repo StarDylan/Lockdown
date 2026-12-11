@@ -14,9 +14,18 @@
     document.querySelectorAll("[data-refresh]").forEach((el) =>
       htmx.ajax("GET", el.dataset.refresh, { target: el, swap: "outerHTML" }));
   };
+  // The "Live" badge only reports whether updates are arriving.
+  let live = false;
+  const showLive = () => document.querySelectorAll("[data-live-status]").forEach((el) => {
+    el.classList.toggle("off", !live);
+    el.title = live ? "This page updates by itself" : "Reconnecting: reload to see the latest";
+    el.querySelector("span").textContent = live ? "Live" : "Reconnecting…";
+  });
   const connect = () => {
     if (!window.EventSource || !document.body.hasAttribute("data-live") || es) return;
     es = new EventSource("/events");
+    es.onopen = () => { live = true; showLive(); };
+    es.onerror = () => { live = false; showLive(); };
     es.addEventListener("changed", () => { clearTimeout(timer); timer = setTimeout(refresh, 300); });
   };
 
@@ -26,9 +35,16 @@
     if (!form) return;
     const n = form.querySelectorAll("input[name=n]:checked").length;
     const label = form.querySelector("[data-selected]");
-    if (label) label.textContent = n ? `${n} selected` : "Select incidents to act on them";
-    form.querySelectorAll("[data-needs-selection]").forEach((b) => { b.disabled = n === 0; });
-    form.querySelectorAll("input[name=n]").forEach((c) => c.closest("tr").classList.toggle("sel", c.checked));
+    const all = form.querySelectorAll("input[name=n]");
+    const rows = form.querySelectorAll(".irow").length;
+    if (label) label.textContent = n ? `${n} selected` : `${rows} incident${rows === 1 ? "" : "s"}`;
+    form.querySelectorAll("[data-needs-selection]").forEach((b) => {
+      if (b.tagName === "SUMMARY") b.closest("details").classList.toggle("off", n === 0);
+      else b.disabled = n === 0;
+    });
+    all.forEach((c) => c.closest(".irow")?.classList.toggle("sel", c.checked));
+    const sa = form.querySelector("[data-select-all]");
+    if (sa) { sa.checked = n > 0 && n === all.length; sa.indeterminate = n > 0 && n < all.length; }
   };
   document.addEventListener("change", (e) => {
     if (e.target.matches("[data-select-all]")) {
@@ -48,14 +64,36 @@
     document.querySelectorAll("details.more[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
   });
 
-  // The rule form shows only the style picker for the chosen contact method.
-  const ruleStyles = () => {
-    const target = document.querySelector("[data-rule-form] select[name=target]");
-    if (!target) return;
-    const kind = target.selectedOptions[0]?.dataset.kind;
-    document.querySelectorAll("[data-style-for]").forEach((el) => { el.hidden = el.dataset.styleFor !== kind; });
-  };
+  // Each rule form shows only the style picker for its chosen contact method.
+  const ruleStyles = () => document.querySelectorAll("[data-rule-form]").forEach((form) => {
+    const kind = form.querySelector("select[name=target]")?.selectedOptions[0]?.dataset.kind;
+    form.querySelectorAll("[data-style-for]").forEach((el) => {
+      el.hidden = el.dataset.styleFor !== kind;
+      el.querySelectorAll("select").forEach((s) => { s.disabled = el.hidden; });
+    });
+  });
   document.addEventListener("change", (e) => { if (e.target.matches("[data-rule-form] select[name=target]")) ruleStyles(); });
+
+  // "Everything" or "Everyone" and single choices exclude each other:
+  // ticking it clears the rest, and ticking one clears it.
+  document.addEventListener("change", (e) => {
+    const box = e.target;
+    const group = box.type === "checkbox" && box.checked && box.closest("[data-all-or-some]");
+    if (!group) return;
+    group.querySelectorAll("input[type=checkbox]").forEach((c) => {
+      if (c !== box && (box.hasAttribute("data-all") || c.hasAttribute("data-all"))) c.checked = false;
+    });
+  });
+
+  // New incident: picking a service picks its default urgency, until someone
+  // chooses one themselves.
+  document.addEventListener("change", (e) => {
+    if (e.target.matches("[data-new-incident] input[name=urgency]")) e.target.form.dataset.chosen = "1";
+    if (!e.target.matches("[data-new-incident] select[name=service]") || e.target.form.dataset.chosen) return;
+    const u = e.target.selectedOptions[0]?.dataset.urgency;
+    const r = u && e.target.form.querySelector(`input[name=urgency][value="${u}"]`);
+    if (r) r.checked = true;
+  });
 
   // The trigger page's code tabs keep the chosen language as the examples refresh.
   const restoreLang = () => {
@@ -67,5 +105,5 @@
 
   const init = () => { updateSelection(); ruleStyles(); restoreLang(); connect(); };
   document.addEventListener("DOMContentLoaded", init);
-  document.addEventListener("htmx:afterSettle", () => { updateSelection(); ruleStyles(); restoreLang(); });
+  document.addEventListener("htmx:afterSettle", () => { updateSelection(); ruleStyles(); restoreLang(); showLive(); });
 })();

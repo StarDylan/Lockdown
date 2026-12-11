@@ -1,7 +1,7 @@
 //! Keeps every connected computer's incident list current: a snapshot on
 //! connect and after every change (P35: the whole list, never a diff).
 
-use super::send::{priority, urgency};
+use super::send::urgency;
 use super::AgentHub;
 use crate::db::{self, Incident, IncidentFilter};
 use crate::engine::Engine;
@@ -26,8 +26,6 @@ fn agent_incident(i: &Incident, person: i64) -> AgentIncident {
         service: i.service_name.clone(),
         status: status(i.status()),
         urgency: urgency(i.urgency()),
-        priority: priority(i.priority()),
-        drill: i.is_drill,
         acked_by_me: i.acknowledged_by == Some(person),
         created_at: i.created_at,
     }

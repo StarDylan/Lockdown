@@ -1,22 +1,56 @@
 //! Maintenance windows (notifications.md): while one covers a service, new
 //! alerts are recorded as suppressed and open no incidents (V21). Anyone
-//! signed in can start or end one, like acknowledging.
+//! signed in can start, change or end one, like acknowledging. Times read
+//! as "starts in 2 h · lasts 4 h", with the exact time on hover (V46).
 
 use super::auth::Layout;
-use super::{bad_request, form_values, render, St, User, WebResult};
-use crate::db::{self, Service, Window};
-use crate::time::{date_time, input_value, parse_input, HOUR, MINUTE};
+use super::maintenance_form::Form;
+use super::{bad_request, form_values, not_found, render, St, User, WebResult};
+use crate::db::{self, Service, Suppressed, Window, WindowFields};
+use crate::time::{date_time, relative, span, Millis, HOUR};
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::response::{IntoResponse, Redirect, Response};
 use serde::Deserialize;
 
-struct Row {
-    w: Window,
-    state: &'static str,
-    from: String,
-    to: String,
+/// One window as the pages show it.
+pub struct Row {
+    pub w: Window,
+    /// "Now", "Planned" or "Ended".
+    pub state: &'static str,
+    /// "Ends in 35 min", "Starts in 2 h" or "Ended 3 h ago".
+    pub when: String,
+    /// "Lasts 4 h" (or "Lasted").
+    pub length: String,
+    /// The exact times, for the hover.
+    pub exact: String,
+    pub covers: String,
+}
+
+impl Row {
+    pub fn new(w: Window, now: Millis) -> Row {
+        let (state, when) = if w.is_active(now) {
+            ("Now", format!("Ends {}", relative(w.end_at, now)))
+        } else if w.is_planned(now) {
+            ("Planned", format!("Starts {}", relative(w.start_at, now)))
+        } else {
+            ("Ended", format!("Ended {}", relative(w.end_at, now)))
+        };
+        let verb = if state == "Ended" { "Lasted" } else { "Lasts" };
+        Row {
+            state,
+            when,
+            length: format!("{verb} {}", span(w.end_at - w.start_at)),
+            exact: format!("{} to {}", date_time(w.start_at), date_time(w.end_at)),
+            covers: if w.all_services {
+                "Everything".into()
+            } else {
+                w.service_names.clone()
+            },
+            w,
+        }
+    }
 }
 
 #[derive(Template)]
@@ -30,34 +64,27 @@ struct ListPage {
 pub async fn list(State(s): St, u: User) -> WebResult<Response> {
     let now = s.engine.now();
     let (open, past) = db::windows(&s.engine.db, now).await?;
-    let row = |w: Window| Row {
-        state: if w.is_active(now) {
-            "Now"
-        } else if w.is_planned(now) {
-            "Planned"
-        } else {
-            "Ended"
-        },
-        from: date_time(w.start_at),
-        to: date_time(w.end_at),
-        w,
-    };
     Ok(render(&ListPage {
         l: u.layout("maintenance", "Maintenance"),
-        open: open.into_iter().map(row).collect(),
-        past: past.into_iter().map(row).collect(),
+        open: open.into_iter().map(|w| Row::new(w, now)).collect(),
+        past: past.into_iter().map(|w| Row::new(w, now)).collect(),
     }))
 }
 
+/// The plan form, and a window's page: its form, and what it suppressed.
 #[derive(Template)]
 #[template(path = "maintenance_new.html")]
-struct NewPage {
+struct FormPage {
     l: Layout,
     services: Vec<Service>,
-    picked: Vec<i64>,
-    start: String,
-    end: String,
-    description: String,
+    f: Form,
+    /// The window being changed, if it exists.
+    row: Option<Row>,
+    suppressed: Vec<(Suppressed, String)>,
+    /// It has begun, so its start can't move.
+    started: bool,
+    /// It's over, so nothing changes.
+    ended: bool,
     error: Option<String>,
 }
 
@@ -67,57 +94,93 @@ pub struct NewQuery {
 }
 
 pub async fn new_form(State(s): St, u: User, Query(q): Query<NewQuery>) -> WebResult<Response> {
+    let f = Form::blank(q.service, s.engine.now());
+    page(&s, &u, f, None, None).await
+}
+
+async fn page(
+    s: &super::AppState,
+    u: &User,
+    f: Form,
+    row: Option<Row>,
+    error: Option<String>,
+) -> WebResult<Response> {
+    let db = &s.engine.db;
     let now = s.engine.now();
-    Ok(render(&NewPage {
-        l: u.layout("maintenance", "Plan maintenance"),
-        services: db::services(&s.engine.db).await?,
-        picked: q.service.into_iter().collect(),
-        start: input_value(now),
-        end: input_value(now + HOUR),
-        description: String::new(),
-        error: None,
+    let suppressed = match &row {
+        Some(r) => db::suppressed_alerts(db, r.w.id, 200)
+            .await?
+            .into_iter()
+            .map(|x| {
+                let ago = relative(x.at, now);
+                (x, ago)
+            })
+            .collect(),
+        None => vec![],
+    };
+    let title = if row.is_some() {
+        "Maintenance window"
+    } else {
+        "Plan maintenance"
+    };
+    let state = row.as_ref().map(|r| r.state);
+    Ok(render(&FormPage {
+        l: u.layout("maintenance", title),
+        started: state.is_some_and(|s| s != "Planned"),
+        ended: state == Some("Ended"),
+        services: db::services(db).await?,
+        f,
+        row,
+        suppressed,
+        error,
     }))
 }
 
 pub async fn create(State(s): St, u: User, body: Bytes) -> WebResult<Response> {
-    let one = |k: &str| form_values(&body, k).pop().unwrap_or_default();
-    let picked: Vec<i64> = form_values(&body, "service")
-        .iter()
-        .filter_map(|x| x.parse().ok())
-        .collect();
+    let f = Form::read(&body);
     let now = s.engine.now();
-    let (start, end) = (parse_input(&one("start")), parse_input(&one("end")));
-    let description: String = one("description").trim().chars().take(200).collect();
-    let error = match (start, end) {
-        _ if picked.is_empty() => Some("Pick at least one service."),
-        (Some(a), Some(b)) if b <= a => Some("The end must be after the start."),
-        (Some(_), Some(b)) if b <= now => Some("That window has already ended."),
-        (Some(_), Some(_)) => None,
-        _ => Some("Give a start and an end."),
-    };
-    if let (None, Some(a), Some(b)) = (error, start, end) {
-        let a = a.max(now - MINUTE);
-        db::create_window(
-            &s.engine.db,
-            &description,
-            a,
-            b,
-            &picked,
-            Some(u.person.id),
-            now,
-        )
-        .await?;
-        return Ok(Redirect::to("/maintenance").into_response());
+    match f.check(now, None) {
+        Ok(w) => {
+            db::create_window(&s.engine.db, &w, Some(u.person.id), now).await?;
+            Ok(Redirect::to("/maintenance").into_response())
+        }
+        Err(e) => page(&s, &u, f, None, Some(e)).await,
     }
-    Ok(render(&NewPage {
-        l: u.layout("maintenance", "Plan maintenance"),
-        services: db::services(&s.engine.db).await?,
-        picked,
-        start: one("start"),
-        end: one("end"),
-        description,
-        error: error.map(String::from),
-    }))
+}
+
+async fn load(s: &super::AppState, id: i64) -> WebResult<Window> {
+    db::window(&s.engine.db, id)
+        .await?
+        .ok_or_else(|| not_found("such maintenance window"))
+}
+
+pub async fn show(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
+    let w = load(&s, id).await?;
+    let now = s.engine.now();
+    let f = Form::of(&w, db::window_services(&s.engine.db, id).await?, now);
+    page(&s, &u, f, Some(Row::new(w, now)), None).await
+}
+
+pub async fn update(
+    State(s): St,
+    u: User,
+    Path(id): Path<i64>,
+    body: Bytes,
+) -> WebResult<Response> {
+    let w = load(&s, id).await?;
+    let now = s.engine.now();
+    if w.end_at <= now {
+        return Err(bad_request("That window has ended, so it can't change."));
+    }
+    let f = Form::read(&body);
+    let started = (w.start_at <= now).then_some(w.start_at);
+    match f.check(now, started) {
+        Ok(fields) => {
+            db::update_window(&s.engine.db, id, &fields).await?;
+            Ok(Redirect::to("/maintenance").into_response())
+        }
+        Err(e) => page(&s, &u, f, Some(Row::new(w, now)), Some(e)).await,
+    }
 }
 
 /// "Start maintenance" on a service page: from now, for some hours.
@@ -137,17 +200,14 @@ pub async fn start_now(
         .await?
         .ok_or_else(|| bad_request("There's no such service."))?;
     let now = s.engine.now();
-    let text = format!("Started from {} by {}", svc.name, u.person.name);
-    db::create_window(
-        db,
-        &text,
-        now,
-        now + hours * HOUR,
-        &[id],
-        Some(u.person.id),
-        now,
-    )
-    .await?;
+    let w = WindowFields {
+        description: format!("Started from {} by {}", svc.name, u.person.name),
+        start: now,
+        end: now + hours * HOUR,
+        everything: false,
+        services: vec![id],
+    };
+    db::create_window(db, &w, Some(u.person.id), now).await?;
     Ok(Redirect::to(&format!("/services/{id}")).into_response())
 }
 

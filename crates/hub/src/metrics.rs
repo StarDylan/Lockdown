@@ -17,7 +17,7 @@ pub async fn render(pool: &SqlitePool, agents_online: usize) -> Result<String> {
          # HELP lockdown_incidents_open Open incidents by status and urgency.\n# TYPE lockdown_incidents_open gauge\n",
     );
     for status in ["triggered", "acknowledged"] {
-        for urgency in ["high", "low"] {
+        for urgency in ["emergency", "urgent", "low"] {
             let n = rows
                 .iter()
                 .find(|r| r.0 == status && r.1 == urgency)

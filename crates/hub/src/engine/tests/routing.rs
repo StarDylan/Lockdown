@@ -12,7 +12,7 @@ async fn reassigning_replaces_the_assignees_and_triggers_again() {
     w.clear_rules(dylan).await;
     let sam = w.person("Sam").await.id;
     let phone = w.method(sam, MethodKind::Push, "Sam's phone").await;
-    w.rule(sam, Urgency::High, 0, phone, "critical", 0, "")
+    w.rule(sam, Urgency::Emergency, 0, phone, "critical", 0, "")
         .await;
     w.policy("Solo", vec![L(10, false, vec![dylan])], 0).await;
     let n = w.send(Event::trigger("Smoke")).await.incident.unwrap();
@@ -80,7 +80,7 @@ async fn merging_moves_the_alerts_and_resolves_the_others() {
         .unwrap();
     assert_eq!(merged, 1);
     let (ia, ib) = (w.incident(a).await, w.incident(b).await);
-    assert_eq!((ia.alert_count, ia.priority()), (2, Some(Priority(2))));
+    assert_eq!(ia.alert_count, 2);
     assert_eq!((ib.status(), ib.merged_into), (Status::Resolved, Some(a)));
     assert_eq!(ia.last_note.as_deref(), Some("Same freezer"));
     // The moved alert still dedups into the surviving incident.

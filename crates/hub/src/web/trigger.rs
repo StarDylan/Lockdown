@@ -1,27 +1,32 @@
-//! Trigger an alert from the service page (ui.md). It goes through the same
-//! parser and engine path as `POST /api/v2/alerts`, and shows the same call
-//! in curl, Python, Home Assistant and JavaScript as the form is filled in.
+//! New incident (ui.md, V49): one friendly form for opening an incident by
+//! hand, with the trigger API's extra fields and the same call as code
+//! under "Advanced". Filled in only up to the urgency, it simply opens an
+//! incident; with any advanced field, it goes through the same parser and
+//! engine path as `POST /api/v2/alerts`, so grouping, dedup and maintenance
+//! windows apply as they would to a script.
 
 use super::auth::Layout;
 use super::examples::{examples, Examples};
-use super::{form_values, not_found, render, St, User, WebResult};
+use super::{bad_request, form_values, render, St, User, WebResult};
 use crate::db::{self, Integration, Service};
-use crate::engine::IngestError;
+use crate::engine::{IngestError, Manual};
+use crate::model::Urgency;
 use askama::Template;
 use axum::body::Bytes;
-use axum::extract::{Path, State};
-use axum::response::Response;
+use axum::extract::{Path, Query, State};
+use axum::response::{IntoResponse, Redirect, Response};
+use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 /// The form's fields, as typed.
 #[derive(Debug, Clone, Default)]
 pub struct Fields {
+    pub service: String,
+    pub title: String,
+    pub urgency: String,
     pub integration: String,
     pub action: String,
-    pub title: String,
     pub dedup: String,
-    pub urgency: String,
-    pub priority: String,
     pub severity: String,
     pub source: String,
     pub details: String,
@@ -32,12 +37,12 @@ impl Fields {
     fn read(body: &[u8]) -> Fields {
         let one = |k: &str| form_values(body, k).pop().unwrap_or_default();
         Fields {
+            service: one("service"),
+            title: one("title"),
+            urgency: one("urgency"),
             integration: one("integration"),
             action: one("action"),
-            title: one("title"),
             dedup: one("dedup"),
-            urgency: one("urgency"),
-            priority: one("priority"),
             severity: one("severity"),
             source: one("source"),
             details: one("details"),
@@ -45,9 +50,26 @@ impl Fields {
         }
     }
 
+    /// Nothing under Advanced is filled in: a person opening an incident.
+    pub fn is_simple(&self) -> bool {
+        let action = self.action.as_str();
+        self.integration.is_empty()
+            && (action.is_empty() || action == "trigger")
+            && [
+                &self.dedup,
+                &self.severity,
+                &self.source,
+                &self.details,
+                &self.links,
+            ]
+            .iter()
+            .all(|v| v.trim().is_empty())
+    }
+
     /// The JSON body the API would get: only the fields that are filled in.
-    /// Details that aren't JSON are sent as text; each line of links is a
-    /// URL, optionally followed by its text.
+    /// A severity decides the urgency itself, so the picked urgency is left
+    /// out then. Details that aren't JSON are sent as text; each line of
+    /// links is a URL, optionally followed by its text.
     pub fn body(&self) -> Value {
         let mut o = Map::new();
         let mut put = |k: &str, v: &str| {
@@ -55,13 +77,14 @@ impl Fields {
                 o.insert(k.into(), json!(v.trim()));
             }
         };
-        if self.action != "trigger" {
+        if !self.action.is_empty() && self.action != "trigger" {
             put("action", &self.action);
         }
         put("title", &self.title);
         put("dedup", &self.dedup);
-        put("urgency", &self.urgency);
-        put("priority", &self.priority);
+        if self.severity.trim().is_empty() {
+            put("urgency", &self.urgency);
+        }
         put("severity", &self.severity);
         put("source", &self.source);
         let details = self.details.trim();
@@ -92,17 +115,19 @@ impl Fields {
 }
 
 #[derive(Template)]
-#[template(path = "trigger.html")]
+#[template(path = "incident_new.html")]
 struct Page {
     l: Layout,
-    s: Service,
-    integrations: Vec<Integration>,
+    services: Vec<Service>,
+    integrations: Vec<(Integration, String)>,
+    levels: [Urgency; 3],
     f: Fields,
     ex: Examples,
-    /// The API's answer, pretty-printed, after sending.
+    /// The API's answer, pretty-printed, when sending didn't open an incident.
     answer: Option<String>,
-    incident: Option<i64>,
     error: Option<String>,
+    /// Advanced starts open when it was used.
+    advanced: bool,
 }
 
 #[derive(Template)]
@@ -111,125 +136,133 @@ struct Part {
     ex: Examples,
 }
 
-async fn load(s: &super::AppState, id: i64) -> WebResult<(Service, Vec<Integration>)> {
-    let db = &s.engine.db;
-    let svc = db::service(db, id)
-        .await?
-        .ok_or_else(|| not_found("such service"))?;
-    Ok((svc, db::integrations(db, Some(id)).await?))
+#[derive(Deserialize)]
+pub struct NewQuery {
+    service: Option<i64>,
 }
 
-pub async fn form(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Response> {
-    let (svc, integrations) = load(&s, id).await?;
+/// The chosen service, or the first one.
+fn pick<'a>(services: &'a [Service], id: &str) -> Option<&'a Service> {
+    services
+        .iter()
+        .find(|s| s.id.to_string() == id)
+        .or(services.first())
+}
+
+async fn show(
+    s: &super::AppState,
+    u: &User,
+    f: Fields,
+    answer: Option<String>,
+    error: Option<String>,
+) -> WebResult<Response> {
+    let db = &s.engine.db;
+    let services = db::services(db).await?;
+    let mut integrations = vec![];
+    for i in db::integrations(db, None).await? {
+        let svc = services.iter().find(|s| s.id == i.service_id);
+        let name = svc.map(|s| s.name.clone()).unwrap_or_default();
+        integrations.push((i, name));
+    }
+    let name = pick(&services, &f.service).map(|s| s.name.clone());
+    let ex = examples(&s.engine.public_url, &name.unwrap_or_default(), &f.body());
+    Ok(render(&Page {
+        l: u.layout("incidents", "New incident"),
+        advanced: !f.is_simple() || answer.is_some(),
+        services,
+        integrations,
+        levels: Urgency::ALL,
+        f,
+        ex,
+        answer,
+        error,
+    }))
+}
+
+pub async fn form(State(s): St, u: User, Query(q): Query<NewQuery>) -> WebResult<Response> {
+    let services = db::services(&s.engine.db).await?;
+    let svc = pick(
+        &services,
+        &q.service.map(|i| i.to_string()).unwrap_or_default(),
+    );
     let f = Fields {
+        service: svc.map(|s| s.id.to_string()).unwrap_or_default(),
+        urgency: svc
+            .map(|s| s.urgency())
+            .unwrap_or(Urgency::Urgent)
+            .as_str()
+            .into(),
         action: "trigger".into(),
         ..Fields::default()
     };
-    let ex = examples(&s.engine.public_url, &svc.name, &f.body());
-    Ok(render(&Page {
-        l: u.layout("services", format!("Trigger an alert on {}", svc.name)),
-        s: svc,
-        integrations,
-        f,
-        ex,
-        answer: None,
-        incident: None,
-        error: None,
-    }))
+    show(&s, &u, f, None, None).await
 }
 
 /// The examples for what's in the form now (htmx, as the form changes).
-pub async fn preview(
-    State(s): St,
-    _u: User,
-    Path(id): Path<i64>,
-    body: Bytes,
-) -> WebResult<Response> {
-    let (svc, _) = load(&s, id).await?;
+pub async fn preview(State(s): St, _u: User, body: Bytes) -> WebResult<Response> {
     let f = Fields::read(&body);
+    let services = db::services(&s.engine.db).await?;
+    let name = pick(&services, &f.service).map(|s| s.name.clone());
     Ok(render(&Part {
-        ex: examples(&s.engine.public_url, &svc.name, &f.body()),
+        ex: examples(&s.engine.public_url, &name.unwrap_or_default(), &f.body()),
     }))
 }
 
-pub async fn send(State(s): St, u: User, Path(id): Path<i64>, body: Bytes) -> WebResult<Response> {
-    let (svc, integrations) = load(&s, id).await?;
+pub async fn send(State(s): St, u: User, body: Bytes) -> WebResult<Response> {
     let f = Fields::read(&body);
-    let json = f.body();
-    let ex = examples(&s.engine.public_url, &svc.name, &json);
-    let integration = integrations
-        .iter()
-        .find(|i| i.id.to_string() == f.integration);
-    let parsed = crate::api::parse(json.to_string().as_bytes()).map(|mut ev| {
+    let db = &s.engine.db;
+    let Some(svc) = db::service(db, f.service.parse().unwrap_or(0)).await? else {
+        return show(&s, &u, f, None, Some("Pick a service.".into())).await;
+    };
+    if f.is_simple() {
+        let m = Manual {
+            title: f.title.clone(),
+            urgency: Urgency::parse(&f.urgency).unwrap_or(svc.urgency()),
+        };
+        return match s.engine.open_manual(&svc, &u.actor(), m).await {
+            Ok(n) => Ok(Redirect::to(&format!("/incidents/{n}")).into_response()),
+            Err(e) => show(&s, &u, f, None, Some(e.to_string())).await,
+        };
+    }
+    let integrations = db::integrations(db, Some(svc.id)).await?;
+    let integration = match f.integration.as_str() {
+        "" => None,
+        id => Some(
+            integrations
+                .iter()
+                .find(|i| i.id.to_string() == id)
+                .ok_or_else(|| bad_request("That integration belongs to another service."))?,
+        ),
+    };
+    let parsed = crate::api::parse(f.body().to_string().as_bytes()).map(|mut ev| {
         // Without an integration, the alert says who sent it.
         if integration.is_none() && ev.source.is_none() {
             ev.source = Some(u.person.name.clone());
         }
         ev
     });
-    let (answer, incident, error) = match parsed {
-        Err(e) => (None, None, Some(e)),
-        Ok(ev) => match s.engine.ingest(&svc, integration, ev).await {
-            Ok(r) => {
-                let a = crate::api::answer(&s.engine, &r);
-                (serde_json::to_string_pretty(&a).ok(), r.incident, None)
-            }
-            Err(IngestError::Invalid(e)) => (None, None, Some(e)),
-            Err(IngestError::Internal(e)) => return Err(e.into()),
-        },
+    let ev = match parsed {
+        Ok(ev) => ev,
+        Err(e) => return show(&s, &u, f, None, Some(e)).await,
     };
-    Ok(render(&Page {
-        l: u.layout("services", format!("Trigger an alert on {}", svc.name)),
-        s: svc,
-        integrations,
-        f,
-        ex,
-        answer,
-        incident,
-        error,
-    }))
+    match s.engine.ingest(&svc, integration, ev).await {
+        Ok(r) if r.incident.is_some() && (f.action.is_empty() || f.action == "trigger") => {
+            let n = r.incident.unwrap_or_default();
+            Ok(Redirect::to(&format!("/incidents/{n}")).into_response())
+        }
+        Ok(r) => {
+            let a = serde_json::to_string_pretty(&crate::api::answer(&s.engine, &r)).ok();
+            show(&s, &u, f, a, None).await
+        }
+        Err(IngestError::Invalid(e)) => show(&s, &u, f, None, Some(e)).await,
+        Err(IngestError::Internal(e)) => Err(e.into()),
+    }
+}
+
+/// The old "Trigger an alert" address, from bookmarks.
+pub async fn old(Path(id): Path<i64>) -> Response {
+    Redirect::to(&format!("/incidents/new?service={id}")).into_response()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_body_holds_only_what_is_filled_in() {
-        let f = Fields {
-            action: "trigger".into(),
-            title: "Freezer warm".into(),
-            severity: "critical".into(),
-            details: r#"{"temp": 2.1, "door_open": true}"#.into(),
-            links: "https://grafana.lan/d/1 Panel\nhttps://wiki.lan/freezer".into(),
-            ..Fields::default()
-        };
-        let b = f.body();
-        assert_eq!(b["title"], "Freezer warm");
-        assert!(b.get("action").is_none() && b.get("dedup").is_none());
-        assert_eq!(b["details"]["temp"], 2.1);
-        assert_eq!(b["links"][0]["text"], "Panel");
-        assert_eq!(b["links"][1], "https://wiki.lan/freezer");
-        let ex = examples("http://hub.lan", "Appliances", &b);
-        assert!(ex.curl.starts_with("curl http://hub.lan/api/v2/alerts"));
-        assert!(ex.python.contains("\"door_open\": True,"));
-        assert!(ex.javascript.contains("\"title\": \"Freezer warm\""));
-        assert!(ex
-            .home_assistant
-            .starts_with("action: lockdown.trigger\ndata:\n  service: \"Appliances\"\n"));
-        // Every example's body parses back to the same event.
-        assert!(crate::api::parse(b.to_string().as_bytes()).is_ok());
-    }
-
-    #[test]
-    fn quotes_are_escaped_for_the_shell_and_yaml() {
-        let f = Fields {
-            action: "trigger".into(),
-            title: "Dylan's freezer".into(),
-            ..Fields::default()
-        };
-        let ex = examples("http://hub.lan", "Appliances", &f.body());
-        assert!(ex.curl.contains(r#"Dylan'\''s freezer"#));
-        assert!(ex.home_assistant.contains(r#"title: "Dylan's freezer""#));
-    }
-}
+mod tests;

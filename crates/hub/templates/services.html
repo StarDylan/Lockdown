@@ -3,30 +3,33 @@
 <div class="head">
   <h1>Services</h1>
   <span class="spacer"></span>
-  {% if l.is_admin %}<a class="btn primary" href="/services/new">+ New Service</a>{% endif %}
+  {% if l.is_admin %}<a class="btn primary" href="/services/new">+ New service</a>{% endif %}
 </div>
-<div class="card">
-  {% if rows.is_empty() %}
-  <div class="empty">
+{% if rows.is_empty() %}
+<div class="grid2">
+  <div class="card"><div class="empty">
     <b>No services yet.</b>
-    <p class="muted">A service is something that can break, like Home Safety, Appliances or Homelab. Each one gets its own integration keys.</p>
+    <p class="muted">Make one for each kind of problem that's handled the same way.</p>
     {% if l.is_admin %}<p><a class="btn primary" href="/services/new">Create the first service</a></p>{% else %}<p class="muted">Ask an admin to create one.</p>{% endif %}
-  </div>
-  {% else %}
-  <table class="t">
-    <thead><tr><th>Name</th><th>Status</th><th>Open incidents</th><th>Default urgency</th><th>Integrations</th></tr></thead>
-    <tbody>
-      {% for r in rows %}
-      <tr>
-        <td class="title"><a href="/services/{{ r.s.id }}">{{ r.s.name }}</a>{% if !r.s.description.is_empty() %}<div class="sub">{{ r.s.description }}</div>{% endif %}</td>
-        <td>{% if r.triggered > 0 %}<span class="badge triggered">{{ r.triggered }} triggered</span>{% else if r.acknowledged > 0 %}<span class="badge acked">Acknowledged</span>{% else %}<span class="badge resolved">OK</span>{% endif %}</td>
-        <td>{{ r.triggered + r.acknowledged }}</td>
-        <td><span class="urg {{ r.s.default_urgency }}">{% if r.s.default_urgency == "high" %}High{% else %}Low{% endif %}</span></td>
-        <td><a href="/services/{{ r.s.id }}/integrations">{{ r.integrations }}</a></td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
+  </div></div>
+  {% include "_service_help.html" %}
 </div>
+{% else %}
+<ul class="card slist">
+  {% for r in rows %}
+  <li class="srow{% if r.triggered > 0 %} bad{% else if r.acknowledged > 0 %} busy{% endif %}">
+    <div class="main">
+      <a class="ttl" href="/services/{{ r.s.id }}">{{ r.s.name }}</a>
+      {% if !r.s.description.is_empty() %}<div class="sub">{{ r.s.description }}</div>{% endif %}
+    </div>
+    <span class="state">{% if r.triggered > 0 %}<span class="badge triggered">{{ r.triggered }} triggered</span>{% else if r.acknowledged > 0 %}<span class="badge acknowledged">{{ r.acknowledged }} acknowledged</span>{% else %}<span class="badge resolved">All clear</span>{% endif %}</span>
+    <span class="facts">
+      <span title="Escalation policy">{% if let Some(p) = r.s.policy_name %}{{ p }}{% else %}<span class="warn-text">No escalation policy</span>{% endif %}</span>
+      <span class="muted">{% if r.last_incident.is_empty() %}No incidents yet{% else %}Last incident {{ r.last_incident }}{% endif %}</span>
+      <a href="/services/{{ r.s.id }}/integrations" class="muted">{{ r.integrations }} integration{% if r.integrations != 1 %}s{% endif %}</a>
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
 {% endblock %}

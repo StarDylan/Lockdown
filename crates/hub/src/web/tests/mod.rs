@@ -9,6 +9,7 @@ use axum::body::Body;
 use axum::http::Request;
 use tower::ServiceExt;
 
+mod fixes;
 mod phase2;
 mod phase3;
 mod phase5;
@@ -79,6 +80,7 @@ impl Hub {
         let location = r
             .headers()
             .get(header::LOCATION)
+            .or_else(|| r.headers().get("hx-redirect"))
             .map(|v| v.to_str().unwrap().to_string())
             .unwrap_or_default();
         let bytes = axum::body::to_bytes(r.into_body(), 1 << 20).await.unwrap();
@@ -189,14 +191,12 @@ async fn people_act_on_incidents() {
     assert_eq!(h.status(n).await, Status::Triggered);
     h.post(&format!("/incidents/{n}/note"), &h.member, "text=checking")
         .await;
-    h.post(&format!("/incidents/{n}/priority"), &h.member, "value=P1")
-        .await;
     h.post(&format!("/incidents/{n}/urgency"), &h.member, "value=low")
         .await;
     let i = db::incident(&h.state.engine.db, n).await.unwrap().unwrap();
     assert_eq!(
-        (i.priority, i.urgency.as_str(), i.last_note.as_deref()),
-        (Some(1), "low", Some("checking"))
+        (i.urgency.as_str(), i.last_note.as_deref()),
+        ("low", Some("checking"))
     );
     let sheet = h.get(&format!("/incidents/{n}/resolve"), &h.member).await;
     assert!(sheet.body.contains("Resolve #"));

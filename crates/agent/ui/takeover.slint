@@ -8,7 +8,6 @@ import { Palette, Btn, HazardTape } from "parts.slint";
 export component Takeover inherits Window {
     in property <string> heading;
     in property <string> detail;
-    in property <bool> drill;
     in property <string> error;
     in property <bool> reduced-motion;
     // Keys do nothing here: CODE RED takes the keyboard (so it covers the
@@ -57,21 +56,6 @@ export component Takeover inherits Window {
             vertical-stretch: 1;
             alignment: center;
             spacing: 6px;
-            if root.drill: HorizontalLayout {
-                alignment: center;
-                Rectangle {
-                    width: drill-text.preferred-width + 28px;
-                    height: 36px;
-                    background: Palette.drill;
-                    drill-text := Text {
-                        text: "THIS IS A DRILL";
-                        color: #111;
-                        font-size: 18px;
-                        font-weight: 900;
-                        letter-spacing: 4px;
-                    }
-                }
-            }
             Text {
                 text: "LOCKDOWN · THREAT LEVEL ALERT";
                 color: root.red;

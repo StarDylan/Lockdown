@@ -1,45 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="crumbs"><a href="/people">People</a> › <a href="/people/{{ p.id }}">{{ p.name }}</a> › {% if rule_id.is_some() %}Edit rule{% else %}Add rule{% endif %}</div>
-<form method="post" action="{% if let Some(id) = rule_id %}/people/{{ p.id }}/rules/{{ id }}{% else %}/people/{{ p.id }}/rules/new{% endif %}" class="card pad sheet" data-rule-form>
-  <h1>{% if rule_id.is_some() %}Edit rule{% else %}Add a notification rule{% endif %}</h1>
-  {% if let Some(e) = error %}<p class="error">{{ e }}</p>{% endif %}
-  <label for="urgency">For</label>
-  <select id="urgency" name="urgency">
-    <option value="high"{% if urgency == "high" %} selected{% endif %}>▲ High-urgency incidents</option>
-    <option value="low"{% if urgency == "low" %} selected{% endif %}>▼ Low-urgency incidents</option>
-  </select>
-  <label for="delay">When</label>
-  <div class="row"><input id="delay" type="number" name="delay" class="short" min="0" max="1440" value="{{ delay }}"><span class="muted">minutes after {{ p.name }} is assigned (0 is immediately)</span></div>
-  <label for="target">Send to</label>
-  <select id="target" name="target">
-    {% for t in targets %}<option value="{{ t.value }}" data-kind="{{ t.kind.as_str() }}"{% if *t.value == *target %} selected{% endif %}>{{ t.label }}</option>{% endfor %}
-  </select>
-  {% for k in kinds %}{% if k.styles().len() > 1 %}
-  <div data-style-for="{{ k.as_str() }}">
-    <label for="style_{{ k.as_str() }}">{{ k.label() }} style</label>
-    <select id="style_{{ k.as_str() }}" name="style_{{ k.as_str() }}">
-      {% for (v, label) in k.styles() %}<option value="{{ v }}"{% if *v == style %} selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
-  </div>
-  {% endif %}{% endfor %}
-  <label class="choice"><input type="checkbox" name="repeats" value="1"{% if repeat > 0 %} checked{% endif %}> Repeat every <input type="number" name="repeat" class="short" min="1" max="1440" value="{% if repeat > 0 %}{{ repeat }}{% else %}5{% endif %}" aria-label="Minutes"> minutes until acknowledged</label>
-  <fieldset class="choices">
-    <legend>Only if</legend>
-    <table class="conds">
-      {% for (sig, yes, no, v) in conditions %}
-      <tr><td><label class="choice"><input type="radio" name="if_{{ sig }}" value=""{% if v.is_empty() %} checked{% endif %}> Either</label></td>
-        <td><label class="choice"><input type="radio" name="if_{{ sig }}" value="yes"{% if *v == "yes" %} checked{% endif %}> {{ yes }}</label></td>
-        <td><label class="choice"><input type="radio" name="if_{{ sig }}" value="no"{% if *v == "no" %} checked{% endif %}> {{ no }}</label></td></tr>
-      {% endfor %}
-    </table>
-    <p class="hint">Checked when the rule is due. If the condition is false the rule is skipped and logged; if Lockdown can't tell, it runs anyway.</p>
-  </fieldset>
+<div class="crumbs"><a href="/people">People</a> › <a href="/people/{{ v.p.id }}">{{ v.p.name }}</a> › {% if v.rule_id.is_some() %}Edit rule{% else %}Add rule{% endif %}</div>
+<form method="post" action="{% if let Some(id) = v.rule_id %}/people/{{ v.p.id }}/rules/{{ id }}{% else %}/people/{{ v.p.id }}/rules/new{% endif %}" class="card pad sheet" data-rule-form>
+  <h1>{% if v.rule_id.is_some() %}Edit rule{% else %}Add a notification rule{% endif %}</h1>
+  {% include "_rule_fields.html" %}
   <div class="row">
     <button class="btn primary">Save rule</button>
-    <a class="btn" href="/people/{{ p.id }}">Cancel</a>
+    <a class="btn" href="/people/{{ v.p.id }}">Cancel</a>
     <span class="spacer"></span>
-    {% if let Some(id) = rule_id %}<button class="btn danger" formaction="/people/{{ p.id }}/rules/{{ id }}/delete" hx-confirm="Delete this rule?">Delete rule</button>{% endif %}
+    {% if let Some(id) = v.rule_id %}<button class="btn danger" formaction="/people/{{ v.p.id }}/rules/{{ id }}/delete" hx-confirm="Delete this rule?">Delete rule</button>{% endif %}
   </div>
 </form>
 {% endblock %}

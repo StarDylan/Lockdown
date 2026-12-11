@@ -34,9 +34,8 @@ JSON (any or no `Content-Type` is fine, as long as it parses), or **plain text**
 | `title` | string, up to 1024 chars | required for `trigger` | What's wrong. `summary` and `message` are accepted too |
 | `action` | `trigger` `acknowledge` `resolve` | `trigger` | `ack` and `resolved` work too |
 | `dedup` | string, up to 255 chars | made up | Same key, same alert. Required for `acknowledge` and `resolve`. `dedup_key` and `key` are accepted too |
-| `urgency` | `high` `low` | from severity, or the service default | |
-| `priority` | `P1` to `P5` (any case, or just `1` to `5`) | from severity, or none | |
-| `severity` | `critical` `error` `warning` `info` | none | Mapped by the service (`model.md`) |
+| `urgency` | `emergency` `urgent` `low` | from severity, or the service default | `low` is shown as Can wait (V43) |
+| `severity` | `critical` `error` `warning` `info` | none | PagerDuty Events v2's severities: `critical` is Emergency, `error` Urgent, `warning` and `info` Can wait (V44) |
 | `details` | any JSON | none | Shown on the incident page as key and value pairs |
 | `links` | list of URLs, or `{"href", "text"}` objects | none | Shown on the incident page. Only `http://` and `https://` links are kept |
 | `source` | string | the integration's name | Where it came from, e.g. a host name |
@@ -56,8 +55,7 @@ Unknown fields are ignored.
   "alert": 4411,
   "incident": 1043,
   "incident_url": "http://lockdown.lan:8080/incidents/1043",
-  "urgency": "low",
-  "priority": null
+  "urgency": "low"
 }
 ```
 
@@ -68,13 +66,13 @@ Unknown fields are ignored.
 - `updated`: the same dedup key as a triggered alert.
 - `acknowledged`, `resolved`.
 - `ignored`: nothing to acknowledge or resolve, or the incident was already in that state.
-- `suppressed`: during a maintenance window (phase 2).
+- `suppressed`: held back by a maintenance window (phase 2); it's listed on the window's page.
 
 Errors are always JSON, with a sentence a person can act on:
 
 | Status | When | Example `error` |
 |---|---|---|
-| 400 | Bad body | `title is required to trigger an alert` · `urgency must be "high" or "low", not "urgent"` · `dedup is required to resolve an alert` |
+| 400 | Bad body | `title is required to trigger an alert` · `urgency must be "emergency", "urgent" or "low", not "high"` · `dedup is required to resolve an alert` |
 | 401 | No key | `send the integration key as "Authorization: Bearer <key>" or at the end of the URL` |
 | 403 | Wrong key | `that integration key isn't valid (it may have been deleted or rotated)` |
 | 413 | Body over 64 KiB | |
@@ -141,7 +139,7 @@ Send the token as `Authorization: Bearer ldk_…`. A missing or unknown token ge
 |---|---|
 | `GET /api/v2/me` | Who the token belongs to: `id`, `name`, `is_admin` |
 | `GET /api/v2/services` | Every service: `id`, `name`, `description`, `escalation_policy` |
-| `GET /api/v2/incidents` | Incidents, newest first. Query: `status` (comma-separated `triggered`, `acknowledged`, `resolved`, or `open`, the default, or `any`), `urgency` (`high`, `low`), `service` (ID), `mine=true` (assigned to the token's person), `limit` (default 25, up to 100) |
+| `GET /api/v2/incidents` | Incidents, newest first. Query: `status` (comma-separated `triggered`, `acknowledged`, `resolved`, or `open`, the default, or `any`), `urgency` (`emergency`, `urgent`, `low`), `service` (ID), `mine=true` (assigned to the token's person), `limit` (default 25, up to 100) |
 | `GET /api/v2/incidents/{n}` | One incident, with its `alerts` and `timeline` |
 | `POST /api/v2/incidents/{n}/acknowledge` | Acknowledge it |
 | `POST /api/v2/incidents/{n}/unacknowledge` | Mark it as triggered again |
@@ -168,8 +166,7 @@ An incident looks like this:
   "number": 1041,
   "title": "Freezer above -10°C",
   "status": "acknowledged",
-  "urgency": "high",
-  "priority": "P1",
+  "urgency": "emergency",
   "service": {"id": 1, "name": "Appliances"},
   "escalation_policy": "Household",
   "assigned_to": ["Dylan"],
@@ -180,7 +177,6 @@ An incident looks like this:
   "snoozed_until": null,
   "merged_into": null,
   "alert_count": 1,
-  "is_drill": false,
   "url": "http://lockdown.lan:8080/incidents/1041"
 }
 ```

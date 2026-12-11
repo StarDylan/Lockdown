@@ -184,12 +184,9 @@ fn act(n: i64, resolve: bool) {
     })
 }
 
-/// "P1", or the urgency when there's no priority.
+/// "EMERGENCY", "URGENT" or "CAN WAIT".
 fn code(i: &AgentIncident) -> String {
-    match i.priority {
-        Some(p) => p.to_string(),
-        None => i.urgency.as_str().to_uppercase(),
-    }
+    i.urgency.label().to_uppercase()
 }
 
 fn toast(i: &AgentIncident) -> Toast {
@@ -198,7 +195,6 @@ fn toast(i: &AgentIncident) -> Toast {
     win.set_detail(fmt::detail(i).into());
     win.set_colour(i.colour() as i32);
     win.set_code(code(i).into());
-    win.set_drill(i.drill);
     let n = i.number;
     win.on_ack(move || act(n, false));
     win.on_open(move || with_app(move |app| app.open_sheet(n)));
@@ -230,7 +226,6 @@ fn popup(i: &AgentIncident) -> Popup {
     p.set_detail(format!("Since {}", fmt::clock(i.created_at)).into());
     p.set_level_name(i.heading().to_uppercase().into());
     p.set_colour(i.colour() as i32);
-    p.set_drill(i.drill);
     let n = i.number;
     p.on_ack(move || act(n, false));
     p.on_resolve(move || act(n, true));
@@ -260,7 +255,6 @@ fn takeover(i: &AgentIncident, m: &Monitor, focus: bool) -> Takeover {
         )
         .into(),
     );
-    t.set_drill(i.drill);
     t.set_beat(crate::sound::BEAT.as_millis() as i64);
     let n = i.number;
     t.on_understood(move || act(n, false));

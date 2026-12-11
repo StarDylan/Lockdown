@@ -5,7 +5,7 @@ Two questions, as in PagerDuty:
 1. **Who is responsible?** The service's **escalation policy** assigns people, layer by layer.
 2. **How is each of them told?** Their own **notification rules** for the incident's urgency, sent to their **contact methods**.
 
-There are no hard-wired safety rules (V8): what the policy and rules say is exactly what happens. Each page shows a warning where a setup would leave a high-urgency incident reaching nobody, e.g. a policy whose only person has no high-urgency rules.
+There are no hard-wired safety rules (V8): what the policy and rules say is exactly what happens. Each page shows a warning where a setup would leave an emergency reaching nobody, e.g. a policy whose only person has no Emergency rule that reaches a contact method.
 
 ## Escalation policies
 
@@ -31,13 +31,13 @@ A **contact method** belongs to one person.
 | **Desktop** | A paired desktop agent (`clients.md`) | **banner** (corner card), **popup** (hazard-striped window), **takeover** (full-screen CODE RED on every monitor, with the siren). The agent confirms each one once it's on screen |
 | **Push** | A Home Assistant `notify.mobile_app_*` service | **critical** (sounds through silent mode and Focus), **time-sensitive**, **quiet** (passive). Has Acknowledge and Open buttons. Cleared by tag when the incident resolves |
 | **Notify** | Any other HA `notify.*` service (a TV, Alexa, a Matrix room…) | message only |
-| **Script** | A Home Assistant `script.*` | run with the fields `incident`, `number`, `title`, `urgency`, `priority`, `service`, `url`, `drill` and `event` (`triggered`, `acknowledged` or `resolved`), so one script can flash the lights red and later put them back |
+| **Script** | A Home Assistant `script.*` | run with the fields `incident`, `number`, `title`, `urgency`, `service`, `url` and `event` (`triggered`, `acknowledged` or `resolved`), so one script can flash the lights red and later put them back |
 
 Contact methods from HA are picked from the list the integration reports (`homeassistant.md`), named after what HA calls them unless given a name. They can still be typed in, which is how they were added before HA was connected (V28).
 
 ## Notification rules
 
-Each person has two lists of rules: **high urgency** and **low urgency**. A rule is:
+Each person has a list of rules for each urgency (V43): **Emergency**, **Urgent** and **Can wait**. They're edited in place on the person's page (V50). A rule is:
 
 | Field | Values |
 |---|---|
@@ -48,8 +48,9 @@ Each person has two lists of rules: **high urgency** and **low urgency**. A rule
 
 New people get these defaults:
 
-- **High urgency**: immediately, every desktop as a takeover and every phone as a critical push.
-- **Low urgency**: immediately, every desktop as a banner, plus a quiet push if they're not at a computer.
+- **Emergency**: immediately, every desktop as a takeover and every phone as a critical push.
+- **Urgent**: immediately, every desktop as a popup, plus a time-sensitive push if they're not at a computer.
+- **Can wait**: immediately, every desktop as a banner, plus a quiet push if they're not at a computer.
 
 ### Presence
 
@@ -57,9 +58,9 @@ Each person's presence is set on their page's **Presence** tab. For each signal 
 
 ## Notifications going out
 
-Each notification is a **delivery** with a result: sent, failed (with the reason), skipped (a condition was false) or not connected (an agent or HA was offline). Each one shows in the incident timeline and on the person's page.
+Each notification is a **delivery** with a result: sent, failed (with the reason), skipped (a condition was false) or not connected (an agent or HA was offline). Each one shows in the incident timeline, where skipped and failed ones are marked in their own colour (V48), and on the person's page.
 
-- Pushes and desktop alerts carry the incident number, title, service, urgency and priority, and "DRILL" for drills.
+- Pushes and desktop alerts carry the incident number, title, service and urgency, e.g. "Emergency · Appliances · #1041".
 - When an incident is acknowledged or resolved, desktops close its alert, its pushes are cleared by tag, and its scripts run again with `event` set to `acknowledged` or `resolved`.
 - Acknowledge on a push or a desktop counts as that person acknowledging.
 
@@ -74,7 +75,7 @@ Each notification is a **delivery** with a result: sent, failed (with the reason
 
 ## Maintenance windows
 
-A window covers one or more services from a start to an end time. Events that arrive during it update or resolve existing alerts as usual, but new alerts are recorded as **suppressed** and open no incidents. Windows can be started from a service page ("for 1 hour") or planned on the Maintenance page.
+A window covers some services or **Everything** (every service, including ones added later), starting now or at a time, for a length (up to 30 days). Events that arrive during it update or resolve existing alerts as usual, but new alerts are **held back**: recorded on the window and opening no incidents. Windows can be started from a service page ("for 1 hour") or planned on the Maintenance page, and edited later; a window that has started keeps its start (V46).
 
 ## Timers
 

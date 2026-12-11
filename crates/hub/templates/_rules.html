@@ -1,18 +1,16 @@
-<div class="card pad">
-  <div class="card-head"><h2>{{ heading }}</h2><span class="spacer"></span>{% if can_edit %}<a class="btn sm" href="/people/{{ p.id }}/rules/new?urgency={{ urgency }}">+ Add rule</a>{% endif %}</div>
-  {% if rules.is_empty() %}
-  <p class="muted small">No rules, so {{ p.name }} isn't told about {{ urgency }}-urgency incidents.</p>
-  {% else %}
-  <ol class="rules">
+<div class="card pad rules-card {{ urgency.as_str() }}">
+  <div class="card-head"><h2><span class="lvl {{ urgency.as_str() }}">{{ urgency.label() }}</span> incidents</h2><span class="spacer"></span>
+    {% if can_edit %}<a class="btn sm" href="/people/{{ p.id }}/rules/new?urgency={{ urgency.as_str() }}" hx-get="/people/{{ p.id }}/rules/new?urgency={{ urgency.as_str() }}&amp;inline=1" hx-target="#rules-{{ urgency.as_str() }}" hx-swap="beforeend" hx-push-url="false">+ Add rule</a>{% endif %}</div>
+  <ol class="rules" id="rules-{{ urgency.as_str() }}">
+    {% if rules.is_empty() %}<li class="none muted small">No rules, so {{ p.name }} isn't told about {{ urgency.label().to_lowercase() }} incidents.</li>{% endif %}
     {% for r in rules %}
-    <li>
+    <li id="rule-{{ r.id }}">
       <span class="when">{{ r.when() }}</span>
       <span class="grow"><b>{{ r.method_label() }}</b>
         {% for c in r.conditions() %}<span class="cond">{{ c.phrase() }}</span>{% endfor %}
-        {% if r.repeat_min > 0 %}<span class="muted small">repeat every {{ r.repeat_min }} min until acknowledged</span>{% endif %}</span>
-      {% if can_edit %}<a class="btn sm" href="/people/{{ p.id }}/rules/{{ r.id }}">Edit</a>{% endif %}
+        {% if r.repeat_min > 0 %}<span class="muted small">repeats every {{ r.repeat_min }} min until acknowledged</span>{% endif %}</span>
+      {% if can_edit %}<a class="btn sm" href="/people/{{ p.id }}/rules/{{ r.id }}" hx-get="/people/{{ p.id }}/rules/{{ r.id }}?inline=1" hx-target="#rule-{{ r.id }}" hx-swap="outerHTML" hx-push-url="false">Edit</a>{% endif %}
     </li>
     {% endfor %}
   </ol>
-  {% endif %}
 </div>

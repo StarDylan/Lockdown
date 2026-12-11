@@ -6,8 +6,22 @@
   </form>
   <ul class="tl">
     {% for e in log %}
-    <li><time>{{ e.time }}</time><span class="dot {{ e.dot }}"></span>
-      <div class="what">{% if e.is_note %}<b>{{ e.by }}</b> added a note: <span class="quote">{{ e.text }}</span>{% else %}{{ e.text }}{% endif %}
+    <li class="{{ e.dot }}"><time>{{ e.time }}</time><span class="dot {{ e.dot }}"></span>
+      <div class="what">
+        {% if e.is_note %}
+          {% if editing == Some(e.id.clone()) %}
+          <form method="post" action="/incidents/notes/{{ e.id }}" class="note-edit">
+            <textarea name="text" rows="2" maxlength="2000" required aria-label="Note">{{ e.text }}</textarea>
+            <div class="row tight"><button class="btn sm primary">Save</button><a class="btn sm" href="/incidents/{{ i.number }}#timeline">Cancel</a></div>
+          </form>
+          {% else %}
+          <b>{{ e.by }}</b> added a note: <span class="quote">{{ e.text }}</span>
+          {% if !e.edited.is_empty() %}<span class="muted small">({{ e.edited }})</span>{% endif %}
+          {% if e.mine %}<a class="small edit-note" href="/incidents/{{ i.number }}?edit={{ e.id }}#timeline">Edit</a>{% endif %}
+          {% endif %}
+        {% else %}
+          {% if !e.flag.is_empty() %}<span class="flag {{ e.dot }}">{{ e.flag }}</span> {% endif %}{{ e.text }}
+        {% endif %}
         {% if !e.detail.is_empty() %}<div class="detail">{{ e.detail }}</div>{% endif %}</div></li>
     {% endfor %}
   </ul>

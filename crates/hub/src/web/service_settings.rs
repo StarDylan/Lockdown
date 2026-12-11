@@ -1,11 +1,11 @@
 //! Creating a service and saving its settings: urgency, grouping, the
-//! escalation policy, timing and the severity mapping (admins only).
+//! escalation policy and timing (admins only).
 
 use super::auth::Layout;
 use super::services::service_page;
 use super::{bad_request, form_values, render, St, User, WebResult};
 use crate::db::{self, Policy, ServiceFields};
-use crate::model::{Mapped, Priority, Urgency, SEVERITIES};
+use crate::model::Urgency;
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, State};
@@ -29,19 +29,6 @@ fn parse(body: &[u8], base: ServiceFields) -> Result<ServiceFields, String> {
                 .ok_or(format!("{label} is 0 to 1440 minutes.")),
         }
     };
-    let mut mapping = base.mapping;
-    for (i, sev) in SEVERITIES.iter().enumerate() {
-        if let Some(u) = one(&format!("map_{}_urgency", sev.as_str()))
-            .as_deref()
-            .and_then(Urgency::parse)
-        {
-            let p = one(&format!("map_{}_priority", sev.as_str())).unwrap_or_default();
-            mapping.0[i] = Mapped {
-                urgency: u,
-                priority: Priority::parse(&p),
-            };
-        }
-    }
     Ok(ServiceFields {
         description: one("description")
             .unwrap_or_default()
@@ -69,7 +56,6 @@ fn parse(body: &[u8], base: ServiceFields) -> Result<ServiceFields, String> {
         )?,
         ack_timeout_min: minutes("ack_timeout_min", "The ack timeout", base.ack_timeout_min)?,
         auto_resolve_min: minutes("auto_resolve_min", "Auto-resolve", base.auto_resolve_min)?,
-        mapping,
         name,
     })
 }
@@ -80,6 +66,7 @@ struct NewPage {
     l: Layout,
     f: ServiceFields,
     policies: Vec<Policy>,
+    levels: [Urgency; 3],
     error: Option<String>,
 }
 
@@ -88,6 +75,7 @@ async fn new_page(s: &super::AppState, u: &User, error: Option<String>) -> WebRe
         l: u.layout("services", "New service"),
         f: ServiceFields::named(""),
         policies: db::policies(&s.engine.db).await?,
+        levels: Urgency::ALL,
         error,
     }))
 }
@@ -159,7 +147,6 @@ pub async fn save(State(s): St, u: User, Path(id): Path<i64>, body: Bytes) -> We
         "trigger_delay_min": fields.trigger_delay_min,
         "ack_timeout_min": fields.ack_timeout_min,
         "auto_resolve_min": fields.auto_resolve_min,
-        "severity_map": fields.mapping.to_db(),
     });
     db::audit(
         db,
