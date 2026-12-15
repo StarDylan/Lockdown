@@ -9,9 +9,13 @@ use crate::model::{MethodKind, Signal};
 use futures_util::future::BoxFuture;
 use serde_json::{json, Value};
 
-/// "Urgent · Appliances · #1041".
+/// "Urgent · Appliances · #1041", or "Resolved · Appliances · #1041".
 fn heading(n: &Notice) -> String {
-    format!("{} · {} · #{}", n.urgency.label(), n.service, n.incident)
+    let level = match n.event {
+        NoticeEvent::ResolvedNotice => "Resolved",
+        _ => n.urgency.label(),
+    };
+    format!("{level} · {} · #{}", n.service, n.incident)
 }
 
 fn tag(n: &Notice) -> String {
@@ -36,6 +40,9 @@ pub fn call_for(m: &ContactMethod, n: &Notice) -> Option<(String, Value)> {
         return Some(("script.turn_on".into(), data));
     }
     let service = m.address.clone();
+    if n.event == NoticeEvent::ResolvedNotice {
+        return Some((service, resolved(kind, n)));
+    }
     if n.event != NoticeEvent::Triggered {
         return match kind {
             MethodKind::Push => Some((
@@ -71,6 +78,27 @@ pub fn call_for(m: &ContactMethod, n: &Notice) -> Option<(String, Value)> {
         service,
         json!({"message": n.title, "title": heading(n), "data": data}),
     ))
+}
+
+/// A Resolved rule's message (V59): a push in the rule's style with only
+/// an Open button, under the incident's tag so it replaces what was there.
+fn resolved(kind: MethodKind, n: &Notice) -> Value {
+    if kind != MethodKind::Push {
+        return json!({"message": n.title, "title": heading(n)});
+    }
+    let level = match n.style.as_str() {
+        "critical" => "critical",
+        "time_sensitive" => "time-sensitive",
+        _ => "passive",
+    };
+    let data = json!({
+        "tag": tag(n),
+        "group": "lockdown",
+        "url": n.url,
+        "push": {"interruption-level": level},
+        "actions": [{"action": "URI", "title": "Open", "uri": n.url}],
+    });
+    json!({"message": n.title, "title": heading(n), "data": data})
 }
 
 impl Notifier for HaHub {

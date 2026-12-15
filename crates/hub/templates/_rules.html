@@ -1,11 +1,11 @@
 <div class="card pad rules-card {{ urgency.as_str() }}">
-  <div class="card-head"><h2><span class="lvl {{ urgency.as_str() }}">{{ urgency.label() }}</span> incidents</h2><span class="spacer"></span>
+  <div class="card-head"><h2><span class="lvl {{ urgency.as_str() }}">{{ urgency.label() }}</span> incidents</h2>{% if urgency.is_resolved() %}<span class="muted small">once, when an incident {{ p.name }} was told about resolves</span>{% endif %}<span class="spacer"></span>
     {% if can_edit %}<a class="btn sm" href="/people/{{ p.id }}/rules/new?urgency={{ urgency.as_str() }}" hx-get="/people/{{ p.id }}/rules/new?urgency={{ urgency.as_str() }}&amp;inline=1" hx-target="#rules-{{ urgency.as_str() }}" hx-swap="beforeend" hx-push-url="false">+ Add rule</a>{% endif %}</div>
   <ol class="rules" id="rules-{{ urgency.as_str() }}">
-    {% if rules.is_empty() %}<li class="none muted small">No rules, so {{ p.name }} isn't told about {{ urgency.label().to_lowercase() }} incidents.</li>{% endif %}
+    {% if rules.is_empty() %}<li class="none muted small">{% if urgency.is_resolved() %}No rules, so {{ p.name }} isn't told when incidents resolve.{% else %}No rules, so {{ p.name }} isn't told about {{ urgency.label().to_lowercase() }} incidents.{% endif %}</li>{% endif %}
     {% for r in rules %}
     <li id="rule-{{ r.id }}">
-      <span class="when">{{ r.when() }}</span>
+      <span class="when">{% if urgency.is_resolved() %}On resolve{% else %}{{ r.when() }}{% endif %}</span>
       <span class="grow"><b>{{ r.method_label() }}</b>
         {% for c in r.conditions() %}<span class="cond">{{ c.phrase() }}</span>{% endfor %}
         {% if r.repeat_min > 0 %}<span class="muted small">repeats every {{ r.repeat_min }} min until acknowledged</span>{% endif %}</span>

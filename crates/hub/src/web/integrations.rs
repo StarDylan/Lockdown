@@ -21,6 +21,35 @@ struct ListPage {
     keys: usize,
     /// The last nightly backup, and whether it worked.
     backup: Option<(String, bool)>,
+    health: HealthCard,
+}
+
+/// The hourly health check (V60): what's wrong now, and the last report.
+struct HealthCard {
+    /// The monitor's host, when LOCKDOWN_HEARTBEAT_URL is set.
+    host: Option<String>,
+    problems: Vec<String>,
+    /// "Reported at 3:04 PM", with whether the monitor took it.
+    last: Option<(String, bool)>,
+}
+
+async fn health_card(s: &super::AppState) -> HealthCard {
+    let problems = crate::health::problems(&s.engine)
+        .await
+        .unwrap_or_else(|e| vec![format!("The hub couldn't check itself: {e:#}.")]);
+    let last = s.health.last().map(|r| {
+        let at = crate::time::clock_time(r.at);
+        match (r.error, r.problems.len()) {
+            (Some(e), _) => (format!("Couldn't report at {at}: {e}."), false),
+            (None, 0) => (format!("Last reported at {at}: all well."), true),
+            (None, n) => (format!("Last reported at {at}: {n} problem(s)."), true),
+        }
+    });
+    HealthCard {
+        host: s.health.host(),
+        problems,
+        last,
+    }
 }
 
 pub async fn list(State(s): St, u: User) -> WebResult<Response> {
@@ -33,6 +62,7 @@ pub async fn list(State(s): St, u: User) -> WebResult<Response> {
         backup: crate::backup::last_run(db)
             .await?
             .map(|r| (r.describe(), r.error.is_none())),
+        health: health_card(&s).await,
     }))
 }
 
@@ -117,7 +147,7 @@ async fn key_page(
     Ok(render(&KeyPage {
         l: u.layout("services", format!("{} setup guide", i.name)),
         kind: i.kind.clone(),
-        i: IntegrationRow::new(&i, &svc.name),
+        i: IntegrationRow::new(&i, &svc.name, s.engine.now()),
         key,
         base: s.engine.public_url.clone(),
         rotated,
@@ -152,6 +182,52 @@ pub async fn delete(State(s): St, u: User, Path(id): Path<i64>) -> WebResult<Res
     db::delete_integration(db, id).await?;
     db::forget(db, "integration", &id.to_string()).await?;
     Ok(Redirect::to(&format!("/services/{}/integrations", i.service_id)).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct WatchForm {
+    #[serde(default)]
+    expect_every_hours: String,
+    #[serde(default)]
+    heartbeat_only: Option<String>,
+}
+
+/// An integration's health check settings (V61): how often it should send
+/// something, and whether its events are only heartbeats.
+pub async fn watch(
+    State(s): St,
+    u: User,
+    Path(id): Path<i64>,
+    Form(f): Form<WatchForm>,
+) -> WebResult<Response> {
+    u.require_admin()?;
+    let db = &s.engine.db;
+    db::integration(db, id)
+        .await?
+        .ok_or_else(|| not_found("such integration"))?;
+    let hours = match f.expect_every_hours.trim() {
+        "" => 0,
+        h => h.parse::<i64>().unwrap_or(-1),
+    };
+    if !(0..=720).contains(&hours) {
+        return Err(super::bad_request(
+            "Expect an event every 1 to 720 hours, or leave it empty for never.",
+        ));
+    }
+    let heartbeat_only = f.heartbeat_only.is_some();
+    db::set_integration_watch(db, id, hours, heartbeat_only).await?;
+    let change =
+        serde_json::json!({ "expect_every_hours": hours, "heartbeat_only": heartbeat_only });
+    db::audit(
+        db,
+        s.engine.now(),
+        Some(u.person.id),
+        "integration",
+        &id.to_string(),
+        &change,
+    )
+    .await?;
+    Ok(Redirect::to(&format!("/integrations/{id}")).into_response())
 }
 
 /// The setup guide, any time later. The key shows only as its hint.

@@ -4,7 +4,7 @@
 use super::World;
 use crate::db::{self, LayerFields, Person, PolicyFields, RuleFields, ServiceFields};
 use crate::engine::Actor;
-use crate::model::{Condition, IfUnknown, MethodKind, Urgency};
+use crate::model::{Condition, IfUnknown, Level, MethodKind};
 use crate::time::MINUTE;
 
 /// One layer: delay in minutes, and its people (empty with `everyone`).
@@ -38,12 +38,13 @@ impl World {
             .await
             .unwrap()
     }
-    /// A rule: urgency, delay, the method (by ID), style, repeat, conditions.
+    /// A rule: list (an urgency or Resolved), delay, the method (by ID),
+    /// style, repeat, conditions.
     #[allow(clippy::too_many_arguments)]
     pub async fn rule(
         &self,
         person: i64,
-        urgency: Urgency,
+        level: impl Into<Level>,
         delay_min: i64,
         method: i64,
         style: &str,
@@ -55,7 +56,7 @@ impl World {
             .unwrap()
             .unwrap();
         let f = RuleFields {
-            urgency,
+            level: level.into(),
             delay_min,
             contact_method_id: Some(method),
             kind: m.kind(),

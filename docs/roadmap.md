@@ -91,11 +91,18 @@ Dylan's fixes after trying the merged v2 (V43 to V54). The phase notes above des
 
 **Done when** the pages look right on a phone and a desktop and the tests cover the new behaviour. ✓ Engine scenarios for the fixed mapping, editing notes and Everything windows; page tests in `web/tests/fixes.rs`; pairing's htmx path in `agents/tests/pairing.rs`. Checked in Chromium at 1280 and 390 px wide.
 
+## Resolved notifications and the health check  ✓ built
+- [x] A Resolved rule list per person, run once when an incident resolves for everyone assigned or notified but the resolver, with defaults for everyone (V59). Migration `0008_resolved_and_heartbeats.sql`. The agent shows a green banner for a minute.
+- [x] The hourly health check to `LOCKDOWN_HEARTBEAT_URL` (V60), integrations that expect an event every N hours or only send heartbeats, and the Grafana watchdog guide (V61).
+
+**Done when** the engine, HA, agent, page and health check tests cover it. ✓ `engine/tests/resolved.rs`, `health/tests.rs`, `web/tests/health.rs`, and new cases in `ha/tests/more.rs` and `agents/tests/mod.rs`.
+
 ## Still to try for real
 - Sign-in with Dylan's OIDC provider, and the image from CI on the Docker host.
 - Grafana's PagerDuty contact point sending to `/v2/enqueue`.
 - HACS on Dylan's Home Assistant, and a critical push to a real iPhone whose Acknowledge button acknowledges.
-- The desktop agent on the Mac and the PC: pairing, the takeover, the frame and bar, the tray, the resource budget (D36, D43), and the Stream Deck key.
+- The desktop agent on the Mac and the PC: pairing, the takeover, the frame and bar, the tray, the resource budget (D36, D43), and the Stream Deck key. Also the green Resolved banner, which closes by itself after a minute.
+- The health check reporting to Cronitor, and the Grafana watchdog keeping its heartbeat-only integration from going quiet.
 
 ## Open questions and things to verify
 - **Grafana's PagerDuty contact point needs to accept a custom API URL** on Dylan's Grafana 13.0.2. If it doesn't, Grafana's generic **Webhook** contact point can post to `POST /api/v2/grafana/{key}`, a small adapter for Grafana's webhook body.

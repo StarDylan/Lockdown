@@ -109,6 +109,7 @@ pub fn pages() -> Router<Arc<AppState>> {
         )
         .route("/integrations/{id}", get(integrations::guide))
         .route("/integrations/{id}/rotate", post(integrations::rotate))
+        .route("/integrations/{id}/watch", post(integrations::watch))
         .route("/integrations/{id}/delete", post(integrations::delete))
         .route("/events", get(events))
         .route("/sign-in", get(auth::sign_in))

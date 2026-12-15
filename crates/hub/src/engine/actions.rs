@@ -107,6 +107,9 @@ impl Engine {
             let closed: Vec<_> = changed.iter().map(|&n| (n, e)).collect();
             self.follow_up(&closed).await?;
         }
+        if to == Status::Resolved {
+            self.tell_resolved(&changed, by.person_id()).await?;
+        }
         Ok(changed.len())
     }
 

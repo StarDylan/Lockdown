@@ -16,7 +16,9 @@ use crate::deck::Deck;
 use crate::net::{self, Cmd, Event, Status};
 use crate::settings::Settings;
 use crate::tray::{self, MenuCmd, Tray};
-use lockdown_protocol::{AgentIncident, AgentMessage, DeckCommand, DeckMessage, HubMessage};
+use lockdown_protocol::{
+    AgentIncident, AgentMessage, DeckCommand, DeckMessage, HubMessage, IncidentStatus,
+};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use view::Alerted;
@@ -125,8 +127,7 @@ impl App {
             }) => self.me = Some((device_name, person_name)),
             Event::Hub(HubMessage::Snapshot { mut incidents }) => {
                 incidents.sort_by_key(|i| i.rank());
-                self.alerted
-                    .retain(|n, _| view::alert_stays(*n, &incidents));
+                self.alerted.retain(|_, a| view::alert_stays(a, &incidents));
                 self.framed
                     .retain(|n| incidents.iter().any(|i| i.number == *n));
                 self.incidents = incidents;
@@ -140,6 +141,10 @@ impl App {
                 let n = incident.number;
                 self.alerts.alert(n);
                 self.unconfirmed.push(delivery);
+                if incident.status == IncidentStatus::Resolved {
+                    self.told_resolved(incident);
+                    return self.changed();
+                }
                 // A second rule for the same incident: the stronger style wins.
                 let style = self.alerted.get(&n).map_or(style, |a| a.style.max(style));
                 let sound = sound || self.alerted.get(&n).is_some_and(|a| a.sound);

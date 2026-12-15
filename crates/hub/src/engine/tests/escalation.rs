@@ -145,6 +145,8 @@ async fn new_people_get_the_default_rules() {
             "emergency Every phone · critical push",
             "low Every desktop · banner",
             "low Every phone · quiet push",
+            "resolved Every desktop · banner",
+            "resolved Every phone · quiet push",
             "urgent Every desktop · popup",
             "urgent Every phone · time-sensitive push",
         ]

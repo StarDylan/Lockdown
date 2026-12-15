@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="crumbs"><a href="/services">Services</a> › <a href="/services/{{ i.service_id }}/integrations">{{ i.service }}</a> › {{ i.name }}</div>
-<div class="card pad sheet wide">
+<div class="card pad sheet wide guide">
   {% if let Some(key) = key %}
   <h1>{% if rotated %}New key for {{ i.name }}{% else %}{{ i.name }} is ready{% endif %}</h1>
   <p class="callout">Copy the key now. <b>Lockdown shows it only once</b>; it keeps only a fingerprint. If you lose it, make a new one.{% if rotated %} The old key has stopped working.{% endif %}</p>
@@ -13,8 +13,18 @@
     <dt>Service</dt><dd><a href="/services/{{ i.service_id }}/integrations">{{ i.service }}</a></dd>
     <dt>Type</dt><dd>{{ i.kind_label }}</dd>
     <dt>Key</dt><dd><code>{{ i.key_hint }}</code> <span class="muted small">(the whole key was shown once, when it was made)</span></dd>
-    <dt>Last alert</dt><dd>{{ i.last_event }}</dd>
+    <dt>Last {% if i.heartbeat_only %}heartbeat{% else %}alert{% endif %}</dt><dd>{{ i.last_event }}{% if i.overdue %} <span class="warn-text">· gone quiet</span>{% endif %}</dd>
   </dl>
+  <h2>Health check</h2>
+  {% if l.is_admin %}
+  <form method="post" action="/integrations/{{ i.id }}/watch" class="watch-form">
+    <label for="expect">Expect an event at least every</label>
+    <div class="inline-fields"><input id="expect" type="number" name="expect_every_hours" class="short" min="1" max="720" value="{% if i.expect_every_hours > 0 %}{{ i.expect_every_hours }}{% endif %}" placeholder="off"><span class="muted small">hours</span></div>
+    <label class="choice"><input type="checkbox" name="heartbeat_only" value="1"{% if i.heartbeat_only %} checked{% endif %}> Heartbeat only: its events show the sender is alive and open no incidents</label>
+    <button class="btn sm">Save</button>
+  </form>
+  {% else %}<p class="small">{% if i.watch.is_empty() %}Not watched.{% else %}{{ i.watch }}.{% endif %}</p>{% endif %}
+  <p class="hint">The hub's hourly health check (Integrations › Health check) fails when this integration has sent nothing for longer than this. Leave it empty for sources that only send when something is wrong.</p>
   {% endif %}
 
   {% let shown = key.as_deref().unwrap_or("<integration key>") %}
@@ -28,6 +38,15 @@
     <li>Optionally set <b>Severity</b> to <code>{{ "{{" }} .CommonLabels.severity {{ "}}" }}</code>, so each rule's <code>severity</code> label sets the urgency.</li>
     <li>Choose <b>Test</b>. A test incident opens here, then use it in a notification policy.</li>
   </ol>
+  <h2>Know when Grafana is down</h2>
+  <p class="hint">Grafana only sends when something fires, so silence can mean all is well or that Grafana has stopped. A watchdog alert that always fires tells them apart:</p>
+  <ol class="steps">
+    <li>On <a href="/services/{{ i.service_id }}/integrations/new">{{ i.service }}</a>, add a second <b>Grafana</b> integration named <b>Grafana watchdog</b>. On its page, tick <b>Heartbeat only</b> and set <b>Expect an event at least every</b> to <b>2</b> hours.</li>
+    <li>In Grafana, add a <b>PagerDuty</b> contact point named <b>Lockdown watchdog</b> with the watchdog's key and the same API URL as above.</li>
+    <li>Add an alert rule named <b>Watchdog</b> that always fires: a Prometheus query of <code>vector(1)</code> with the threshold <b>is above 0</b>, evaluated every minute. Give it the label <code>watchdog = true</code>.</li>
+    <li>In <b>Notification policies</b>, add a policy matching <code>watchdog = true</code> that sends to <b>Lockdown watchdog</b>, with <b>Repeat interval</b> set to <b>1h</b>.</li>
+  </ol>
+  <p class="hint">Grafana then sends the watchdog every hour. Its events open no incidents; if they stop for 2 hours, because Grafana, its alerting or its data source is down, the health check fails and names it. Set <code>LOCKDOWN_HEARTBEAT_URL</code> so you hear about it.</p>
   {% else %}
   <h2>Send an alert</h2>
   <pre class="code">curl {{ base }}/api/v2/alerts \

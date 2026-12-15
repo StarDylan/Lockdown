@@ -65,6 +65,7 @@ Everything a person sets up happens in a GUI: the hub's pages, HA's integration 
 | `LOCKDOWN_PUBLIC_URL` | How browsers, phones and sources reach the hub, used in links and examples |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Sign-in |
 | `LOCKDOWN_ADMIN_GROUP`, `OIDC_GROUPS_CLAIM` | Optional; default `lockdown-admin` and `groups` |
+| `LOCKDOWN_HEARTBEAT_URL` | Optional; where the hourly health check reports, e.g. a Cronitor telemetry URL (V60) |
 
 ## Hub internals
 
@@ -79,6 +80,7 @@ crates/hub/src/
   agents/            desktop agents: pairing, their WebSocket and deliveries
   outside.rs         sends each delivery to HA or an agent, and reads presence from both
   backup/            nightly backups (V40)
+  health/            the hourly health check to LOCKDOWN_HEARTBEAT_URL (V60)
   metrics.rs         /metrics (V41)
   web/               pages, sign-in, SSE, API tokens
 ```

@@ -6,7 +6,7 @@ use super::auth::Layout;
 use super::view::IncidentRow;
 use super::{not_found, render, St, User, WebError, WebResult};
 use crate::db::{self, ContactMethod, IncidentFilter, Person, Rule};
-use crate::model::{MethodKind, Status, Urgency};
+use crate::model::{Level, MethodKind, Status, Urgency};
 use crate::time::{ago, date_time};
 use askama::Template;
 use axum::extract::{Path, Query, State};
@@ -88,7 +88,7 @@ struct PersonPage {
     tab: &'static str,
     can_edit: bool,
     /// Each urgency with its rules, most urgent first.
-    levels: Vec<(Urgency, Vec<Rule>)>,
+    levels: Vec<(Level, Vec<Rule>)>,
     methods: Vec<MethodRow>,
     policies: Vec<(i64, String, i64)>,
     /// Every policy, for "Add to a policy" (admins).
@@ -185,7 +185,7 @@ pub async fn page(
     };
     let found = db::incidents(db, &f).await?;
     let mut levels = vec![];
-    for v in Urgency::ALL {
+    for v in Level::ALL {
         levels.push((v, db::rules(db, id, Some(v)).await?));
     }
     Ok(render(&PersonPage {

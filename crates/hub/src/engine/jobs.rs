@@ -66,6 +66,12 @@ impl Engine {
             let (count, pending, closed) = self.run_batch().await?;
             self.send_all(pending).await?;
             self.follow_up(&closed).await?;
+            let resolved: Vec<i64> = closed
+                .iter()
+                .filter(|(_, e)| *e == NoticeEvent::Resolved)
+                .map(|(n, _)| *n)
+                .collect();
+            self.tell_resolved(&resolved, None).await?;
             // Held people and rules, which can add jobs due now.
             let released = self.run_holds().await?;
             if count + released == 0 {

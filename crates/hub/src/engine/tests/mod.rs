@@ -9,6 +9,7 @@ mod actions;
 mod deletion;
 mod escalation;
 mod presence;
+mod resolved;
 mod routing;
 mod support;
 mod timers;

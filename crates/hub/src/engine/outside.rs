@@ -14,7 +14,11 @@ use serde::Serialize;
 pub enum NoticeEvent {
     Triggered,
     Acknowledged,
+    /// The incident resolved: close and clear what was sent for it.
     Resolved,
+    /// A Resolved rule telling someone it resolved (V59).
+    #[serde(rename = "resolved_notice")]
+    ResolvedNotice,
 }
 
 /// What a contact method is told (notifications.md, "Notifications going out").

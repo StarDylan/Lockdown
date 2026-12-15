@@ -60,8 +60,8 @@
         {% for i in integrations %}
         <li class="srow">
           <span class="src big"><i class="{{ i.icon.class }}">{{ i.icon.letters }}</i></span>
-          <div class="main"><a class="ttl" href="/integrations/{{ i.id }}">{{ i.name }}</a><div class="sub">{{ i.kind_label }} · key ending <code>{{ i.key_hint }}</code></div></div>
-          <span class="facts">{% if i.never %}<span class="warn-text" title="Nothing has used its key yet">Never used</span>{% else %}<span class="muted">Last alert {{ i.last_event }}</span>{% endif %}</span>
+          <div class="main"><a class="ttl" href="/integrations/{{ i.id }}">{{ i.name }}</a><div class="sub">{{ i.kind_label }} · key ending <code>{{ i.key_hint }}</code>{% if !i.watch.is_empty() %} · {{ i.watch }}{% endif %}</div></div>
+          <span class="facts">{% if i.overdue %}<span class="warn-text" title="The hourly health check fails until it sends something">Gone quiet{% if i.never %} · never sent{% else %} · last {{ i.last_event }}{% endif %}</span>{% else if i.never %}<span class="warn-text" title="Nothing has used its key yet">Never used</span>{% else %}<span class="muted">Last alert {{ i.last_event }}</span>{% endif %}</span>
           <span class="row-actions">
             <a class="btn sm" href="/integrations/{{ i.id }}">Setup guide</a>
             {% if l.is_admin %}<form method="post" action="/integrations/{{ i.id }}/delete" class="inline" hx-confirm="Delete {{ i.name }}? Its key stops working at once."><button class="btn sm danger">Delete</button></form>{% endif %}

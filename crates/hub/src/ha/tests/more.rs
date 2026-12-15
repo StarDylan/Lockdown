@@ -236,3 +236,22 @@ fn each_kind_of_contact_method_gets_its_own_call() {
     assert_eq!(data["variables"]["number"], 1041);
     assert_eq!(data["variables"]["urgency"], "low");
 }
+
+#[test]
+fn a_resolved_rule_sends_its_own_message() {
+    let told = notice(NoticeEvent::ResolvedNotice, "quiet");
+    let phone = method(MethodKind::Push, "notify.mobile_app_dylans_iphone");
+    let (_, push) = call_for(&phone, &told).unwrap();
+    assert_eq!(push["title"], "Resolved · Appliances · #1041");
+    assert_eq!(push["data"]["tag"], "lockdown-1041");
+    assert_eq!(push["data"]["push"]["interruption-level"], "passive");
+    assert_eq!(push["data"]["actions"].as_array().unwrap().len(), 1);
+
+    let tv = method(MethodKind::Notify, "notify.living_room_tv");
+    let (_, msg) = call_for(&tv, &told).unwrap();
+    assert_eq!(msg["title"], "Resolved · Appliances · #1041");
+
+    let lights = method(MethodKind::Script, "script.lights_back");
+    let (_, data) = call_for(&lights, &told).unwrap();
+    assert_eq!(data["variables"]["event"], "resolved_notice");
+}

@@ -15,6 +15,7 @@ mod jobs;
 mod notes;
 mod outside;
 mod release;
+mod resolved;
 mod routing;
 mod status;
 

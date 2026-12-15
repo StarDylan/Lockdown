@@ -26,6 +26,10 @@ services:
       # LOCKDOWN_ADMIN_GROUP: lockdown-admin
       # OIDC_GROUPS_CLAIM: groups
 
+      # Optional: every hour the hub checks itself and reports here, with
+      # state=complete or state=fail and a message (docs/install.md § Health check).
+      # LOCKDOWN_HEARTBEAT_URL: https://cronitor.link/p/<key>/lockdown
+
       # RUST_LOG: lockdown_hub=debug
     volumes:
       # The database, and nightly backups in /data/backups (keep 14).

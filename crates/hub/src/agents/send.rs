@@ -1,6 +1,8 @@
 //! Deliveries to a computer (notifications.md, "Desktop"): `notify` with the
-//! rule's style, confirmed by the agent's `shown`; and `close` once the
-//! incident is acknowledged or resolved.
+//! rule's style, confirmed by the agent's `shown`; `close` once the
+//! incident is acknowledged or resolved; and a Resolved rule's `notify`
+//! for the resolved incident, which the agent shows as a green banner that
+//! closes by itself (V59).
 
 use super::AgentHub;
 use crate::db::ContactMethod;
@@ -30,7 +32,10 @@ fn incident(n: &Notice) -> AgentIncident {
         number: n.incident,
         title: n.title.clone(),
         service: n.service.clone(),
-        status: IncidentStatus::Triggered,
+        status: match n.event {
+            NoticeEvent::ResolvedNotice => IncidentStatus::Resolved,
+            _ => IncidentStatus::Triggered,
+        },
         urgency: urgency(n.urgency),
         acked_by_me: false,
         created_at: n.created_at,
@@ -41,7 +46,8 @@ impl AgentHub {
     /// Sends one notice to the computer a Desktop contact method names.
     pub async fn deliver(&self, m: &ContactMethod, n: &Notice) -> Sent {
         let device = m.address.as_str();
-        if n.event != NoticeEvent::Triggered {
+        let told = n.event == NoticeEvent::ResolvedNotice;
+        if n.event != NoticeEvent::Triggered && !told {
             let close = HubMessage::Close {
                 incident: n.incident,
             };
@@ -50,7 +56,7 @@ impl AgentHub {
                 false => Sent::NotConnected(format!("{} isn't connected", m.name)),
             };
         }
-        let style = style(&n.style);
+        let style = if told { Style::Banner } else { style(&n.style) };
         let (delivery, shown) = self.expect_shown();
         let msg = HubMessage::Notify {
             incident: incident(n),

@@ -7,6 +7,7 @@ mod backup;
 mod db;
 mod engine;
 mod ha;
+mod health;
 mod metrics;
 mod model;
 mod outside;
@@ -25,6 +26,8 @@ struct Config {
     data_dir: PathBuf,
     public_url: String,
     oidc: Option<web::OidcConfig>,
+    /// Where the hourly health check reports, e.g. a Cronitor telemetry URL.
+    heartbeat_url: Option<String>,
 }
 
 fn env(key: &str) -> Option<String> {
@@ -64,6 +67,7 @@ impl Config {
                 .unwrap_or_else(|| "/data".into())
                 .into(),
             oidc,
+            heartbeat_url: env("LOCKDOWN_HEARTBEAT_URL").map(|u| u.trim().to_string()),
         })
     }
 }
@@ -92,6 +96,11 @@ async fn serve(cfg: Config) -> Result<()> {
     tokio::spawn(engine::run_timers(engine.clone()));
     tokio::spawn(ha::follow(engine.clone(), ha.clone()));
     tokio::spawn(agents::follow(engine.clone(), agents.clone()));
+    if let Some(u) = &cfg.heartbeat_url {
+        url::Url::parse(u).context("LOCKDOWN_HEARTBEAT_URL isn't a URL")?;
+    }
+    let health = Arc::new(health::Heartbeat::new(cfg.heartbeat_url));
+    tokio::spawn(health::run(engine.clone(), health.clone()));
     let oidc = match cfg.oidc {
         Some(c) => Some(web::Oidc::new(c, &cfg.public_url)?),
         None => {
@@ -107,6 +116,7 @@ async fn serve(cfg: Config) -> Result<()> {
         agents,
         oidc,
         logins: Default::default(),
+        health,
     });
     let listener = tokio::net::TcpListener::bind(&cfg.listen)
         .await

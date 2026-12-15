@@ -11,6 +11,7 @@ use tower::ServiceExt;
 
 mod deleting;
 mod fixes;
+mod health;
 mod phase2;
 mod phase3;
 mod phase5;
@@ -58,6 +59,7 @@ pub(crate) async fn hub() -> Hub {
         agents,
         oidc: None,
         logins: Default::default(),
+        health: Default::default(),
     });
     Hub {
         state,

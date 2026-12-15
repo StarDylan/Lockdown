@@ -1,6 +1,6 @@
 //! Each person's contact methods and notification rules (notifications.md).
 
-use crate::model::{Condition, IfUnknown, MethodKind, Urgency};
+use crate::model::{Condition, IfUnknown, Level, MethodKind, Urgency};
 use crate::time::Millis;
 use anyhow::Result;
 use serde::Serialize;
@@ -43,8 +43,10 @@ impl Rule {
     pub fn kind(&self) -> MethodKind {
         MethodKind::parse(&self.kind).unwrap_or(MethodKind::Notify)
     }
-    pub fn urgency(&self) -> Urgency {
-        Urgency::parse(&self.urgency).unwrap_or(Urgency::Urgent)
+    /// The list it's in: an urgency, or Resolved (the column keeps its
+    /// old name, `urgency`).
+    pub fn level(&self) -> Level {
+        Level::parse(&self.urgency).unwrap_or(Level::Urgent)
     }
     pub fn conditions(&self) -> Vec<Condition> {
         Condition::parse_list(&self.conditions)
@@ -73,11 +75,10 @@ impl Rule {
     }
     /// "Emergency incidents, immediately, only if home", for the timeline.
     pub fn summary(&self) -> String {
-        let mut s = format!(
-            "{} incidents, {}",
-            self.urgency().label(),
-            self.when().to_lowercase()
-        );
+        let mut s = match self.level() {
+            Level::Resolved => "Resolved incidents".to_string(),
+            l => format!("{} incidents, {}", l.label(), self.when().to_lowercase()),
+        };
         if self.repeat_min > 0 {
             s += &format!(", every {} min until acknowledged", self.repeat_min);
         }
@@ -95,7 +96,7 @@ impl Rule {
 /// What the rule form saves.
 #[derive(Debug, Clone)]
 pub struct RuleFields {
-    pub urgency: Urgency,
+    pub level: Level,
     pub delay_min: i64,
     pub contact_method_id: Option<i64>,
     pub kind: MethodKind,
@@ -165,18 +166,18 @@ const RULE_SELECT: &str = "SELECT r.id, r.person_id, r.urgency, r.delay_min, r.c
     m.name AS method_name, r.kind, r.style, r.repeat_min, r.conditions, r.if_unknown, r.created_at
   FROM notification_rules r LEFT JOIN contact_methods m ON m.id = r.contact_method_id";
 
-/// A person's rules, for one urgency or both, in the order they fire.
+/// A person's rules, for one list or all, in the order they fire.
 pub async fn rules<'e>(
     db: impl SqliteExecutor<'e>,
     person: i64,
-    urgency: Option<Urgency>,
+    level: Option<Level>,
 ) -> Result<Vec<Rule>> {
     Ok(sqlx::query_as(&format!(
         "{RULE_SELECT} WHERE r.person_id = ?1 AND (?2 IS NULL OR r.urgency = ?2)
          ORDER BY r.urgency, r.delay_min, r.id"
     ))
     .bind(person)
-    .bind(urgency.map(|u| u.as_str()))
+    .bind(level.map(|l| l.as_str()))
     .fetch_all(db)
     .await?)
 }
@@ -199,7 +200,7 @@ pub async fn create_rule<'e>(
            style, repeat_min, conditions, if_unknown, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(person)
-    .bind(f.urgency.as_str())
+    .bind(f.level.as_str())
     .bind(f.delay_min)
     .bind(f.contact_method_id)
     .bind(f.kind.as_str())
@@ -218,7 +219,7 @@ pub async fn update_rule(pool: &SqlitePool, id: i64, f: &RuleFields) -> Result<(
         "UPDATE notification_rules SET urgency = ?, delay_min = ?, contact_method_id = ?, kind = ?,
            style = ?, repeat_min = ?, conditions = ?, if_unknown = ? WHERE id = ?",
     )
-    .bind(f.urgency.as_str())
+    .bind(f.level.as_str())
     .bind(f.delay_min)
     .bind(f.contact_method_id)
     .bind(f.kind.as_str())
@@ -240,13 +241,13 @@ pub async fn delete_rule(pool: &SqlitePool, id: i64) -> Result<()> {
     Ok(())
 }
 
-/// The rules a new person starts with (notifications.md): high urgency is
-/// every desktop as a takeover and every phone as a critical push; low
-/// urgency is every desktop as a banner, plus a quiet push when they're not
-/// at a computer.
+/// The rules a new person starts with (notifications.md): Emergency is
+/// every desktop as a takeover and every phone as a critical push; Urgent a
+/// popup and a time-sensitive push; Can wait and Resolved every desktop as
+/// a banner, plus a quiet push when they're not at a computer.
 pub fn default_rules() -> Vec<RuleFields> {
-    let r = |urgency, kind, style: &str, conditions: &str| RuleFields {
-        urgency,
+    let r = |level: Urgency, kind, style: &str, conditions: &str| RuleFields {
+        level: level.into(),
         delay_min: 0,
         contact_method_id: None,
         kind,
@@ -267,5 +268,13 @@ pub fn default_rules() -> Vec<RuleFields> {
         ),
         r(Urgency::Low, MethodKind::Desktop, "banner", ""),
         r(Urgency::Low, MethodKind::Push, "quiet", "!at_computer"),
+        RuleFields {
+            level: Level::Resolved,
+            ..r(Urgency::Low, MethodKind::Desktop, "banner", "")
+        },
+        RuleFields {
+            level: Level::Resolved,
+            ..r(Urgency::Low, MethodKind::Push, "quiet", "!at_computer")
+        },
     ]
 }

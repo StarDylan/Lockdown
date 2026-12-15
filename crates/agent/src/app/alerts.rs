@@ -8,7 +8,7 @@ use super::{with_app, Monitor};
 use crate::platform::{self, Kind};
 use crate::ui::{Popup, Shown, Takeover, Toast};
 use crate::{fmt, ui};
-use lockdown_protocol::{AgentIncident, Style};
+use lockdown_protocol::{AgentIncident, IncidentStatus, Style};
 use slint::ComponentHandle;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -92,6 +92,10 @@ impl Alerts {
                 self.toasts.push((inc.number, Shown(toast(inc))));
             }
             let (_, t) = self.toasts.iter().find(|(n, _)| *n == inc.number).unwrap();
+            // The same incident's banner can turn into its resolved one.
+            t.set_colour(inc.colour() as i32);
+            t.set_code(code(inc).into());
+            t.set_resolved(inc.status == IncidentStatus::Resolved);
             t.set_more(more as i32);
             let e = self.errors.get(&inc.number).cloned().unwrap_or_default();
             t.set_error(e.into());
@@ -184,9 +188,13 @@ fn act(n: i64, resolve: bool) {
     })
 }
 
-/// "EMERGENCY", "URGENT" or "CAN WAIT".
+/// "EMERGENCY", "URGENT" or "CAN WAIT"; "RESOLVED" for a Resolved rule's
+/// banner.
 fn code(i: &AgentIncident) -> String {
-    i.urgency.label().to_uppercase()
+    match i.status {
+        IncidentStatus::Resolved => "RESOLVED".into(),
+        _ => i.urgency.label().to_uppercase(),
+    }
 }
 
 fn toast(i: &AgentIncident) -> Toast {
@@ -195,9 +203,16 @@ fn toast(i: &AgentIncident) -> Toast {
     win.set_detail(fmt::detail(i).into());
     win.set_colour(i.colour() as i32);
     win.set_code(code(i).into());
+    win.set_resolved(i.status == IncidentStatus::Resolved);
     let n = i.number;
     win.on_ack(move || act(n, false));
-    win.on_open(move || with_app(move |app| app.open_sheet(n)));
+    // A resolved incident has no sheet: its page instead.
+    win.on_open(move || {
+        with_app(move |app| match app.incident(n) {
+            Some(_) => app.open_sheet(n),
+            None => app.open_hub(&format!("/incidents/{n}")),
+        })
+    });
     win
 }
 

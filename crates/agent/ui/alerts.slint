@@ -4,7 +4,8 @@
 import { Palette, Btn, Link, HazardTape, Field } from "parts.slint";
 
 // A banner in the corner. It stays until the incident is acknowledged or
-// resolved: no close button, no timeout.
+// resolved: no close button, no timeout. A Resolved rule's banner is green,
+// has no Ack, and the agent closes it after a minute.
 export component Toast inherits Window {
     in property <string> heading;
     in property <string> detail;
@@ -13,6 +14,7 @@ export component Toast inherits Window {
     in property <string> error;
     // Toasts that didn't fit, summed up on the last one.
     in property <int> more;
+    in property <bool> resolved;
     callback ack();
     callback open();
     title: "Lockdown";
@@ -67,7 +69,7 @@ export component Toast inherits Window {
         Rectangle { vertical-stretch: 1; }
         HorizontalLayout {
             spacing: 12px;
-            Btn {
+            if !root.resolved: Btn {
                 text: "Ack";
                 primary: true;
                 bg: Palette.go;

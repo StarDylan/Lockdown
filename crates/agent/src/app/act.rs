@@ -1,11 +1,33 @@
 //! What this computer's person does to an incident: acknowledge or resolve
 //! it, and what that closes on screen.
 
-use super::App;
+use super::view::{Alerted, RESOLVED_FOR};
+use super::{with_app, App};
 use crate::net::Cmd;
-use lockdown_protocol::{AgentMessage, IncidentStatus, Style};
+use lockdown_protocol::{AgentIncident, AgentMessage, IncidentStatus, Style};
 
 impl App {
+    /// A Resolved rule (V59): a green banner for the resolved incident,
+    /// which closes by itself after a minute.
+    pub(super) fn told_resolved(&mut self, incident: AgentIncident) {
+        let n = incident.number;
+        let a = Alerted {
+            incident,
+            style: Style::Banner,
+            sound: false,
+        };
+        self.alerted.insert(n, a);
+        slint::Timer::single_shot(RESOLVED_FOR, move || {
+            with_app(move |app| {
+                let done = app.alerted.get(&n).map(|a| a.incident.status);
+                if done == Some(IncidentStatus::Resolved) {
+                    app.alerted.remove(&n);
+                    app.changed();
+                }
+            })
+        });
+    }
+
     /// Closes an incident's alert; a takeover leaves the frame.
     pub(super) fn close(&mut self, n: i64) {
         if let Some(a) = self.alerted.remove(&n) {

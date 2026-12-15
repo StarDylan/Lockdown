@@ -29,6 +29,7 @@ Copy the service from [`compose.sample.yml`](../compose.sample.yml) into your co
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | `https://id.example.com` | Your OIDC provider and the client you make for Lockdown (section 3) |
 | `LOCKDOWN_ADMIN_GROUP` | `lockdown-admin` (default) | Members of this group are admins |
 | `OIDC_GROUPS_CLAIM` | `groups` (default) | The claim that lists a person's groups |
+| `LOCKDOWN_HEARTBEAT_URL` | `https://cronitor.link/p/<key>/lockdown` | Optional. Where the hourly health check reports (section 8) |
 | `LOCKDOWN_LISTEN`, `LOCKDOWN_DATA` | `0.0.0.0:8080`, `/data` | Defaults; rarely changed |
 | `RUST_LOG` | `lockdown_hub=debug` | Log detail |
 
@@ -100,6 +101,21 @@ Two Grafana rules on the VictoriaMetrics data source are worth having. Send them
 - **Backup stale**: `time() - lockdown_backup_last_success_timestamp_seconds`, alerting when it's **above 129600** (36 hours).
 
 The Incidents page is the dashboard for incidents themselves (V17).
+
+### Health check (V60, V61)
+
+Every hour the hub checks itself and reports to `LOCKDOWN_HEARTBEAT_URL`. With Cronitor, make a **Heartbeat** monitor named `lockdown` that expects a ping every hour, and use its telemetry URL, `https://cronitor.link/p/<your key>/lockdown`. The hub adds `state=complete`, or `state=fail` and a `message` such as:
+
+> Grafana watchdog on Homelab has sent nothing for 3 hours; it should send something every 2 hours. Couldn't notify Dylan by iPhone · critical push about #1041: Home Assistant said: Service not found (and 1 more).
+
+The check fails when:
+
+- a notification **failed** in the last hour (one skipped by a condition, or not sent because HA or a computer wasn't connected, doesn't count), or
+- an integration set to **expect an event at least every N hours** has sent nothing for longer than that (set on the integration's page, off by default).
+
+If the hub is down, nothing reaches the monitor, which alerts on the missed ping. The first report goes a minute after the hub starts. Other monitors that take a URL with a query, such as Healthchecks.io, work too. **Integrations › Health check** shows what's wrong now and how the last report went.
+
+**Knowing when Grafana is down**: Grafana only sends when something fires, so the Grafana integration's page shows how to add a watchdog: a second Grafana integration marked **heartbeat only** and expected every 2 hours, and a Grafana rule that always fires (`vector(1)`) sent to it every hour. Heartbeats open no incidents; if they stop, the check fails.
 
 ## 9. Backups
 

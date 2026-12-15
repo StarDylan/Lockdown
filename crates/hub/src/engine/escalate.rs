@@ -264,7 +264,7 @@ pub(super) async fn restart_rules(
     .fetch_one(&mut **tx)
     .await?;
     let urgency = Urgency::parse(&r.urgency).unwrap_or(Urgency::Urgent);
-    for rule in db::rules(&mut **tx, person, Some(urgency)).await? {
+    for rule in db::rules(&mut **tx, person, Some(urgency.into())).await? {
         let job = Job {
             kind: "rule",
             due: now + rule.delay_min * MINUTE,

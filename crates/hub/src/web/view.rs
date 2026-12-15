@@ -188,10 +188,27 @@ pub struct IntegrationRow {
     pub last_event: String,
     /// It has never sent anything, which usually means it isn't set up yet.
     pub never: bool,
+    /// "Heartbeats only, expected every 2 hours", or empty.
+    pub watch: String,
+    /// It's expected to send something and has gone quiet (V61).
+    pub overdue: bool,
+    pub expect_every_hours: i64,
+    pub heartbeat_only: bool,
 }
 
 impl IntegrationRow {
-    pub fn new(i: &Integration, service: &str) -> IntegrationRow {
+    pub fn new(i: &Integration, service: &str, now: crate::time::Millis) -> IntegrationRow {
+        let every = match i.expect_every_hours {
+            0 => String::new(),
+            1 => "expected every hour".into(),
+            h => format!("expected every {h} hours"),
+        };
+        let watch = match (i.heartbeat_only, every.is_empty()) {
+            (true, true) => "Heartbeats only".into(),
+            (true, false) => format!("Heartbeats only, {every}"),
+            (false, true) => String::new(),
+            (false, false) => format!("Alerts, {every}"),
+        };
         IntegrationRow {
             id: i.id,
             service_id: i.service_id,
@@ -205,6 +222,10 @@ impl IntegrationRow {
                 .map(date_time)
                 .unwrap_or_else(|| "Never".into()),
             never: i.last_event_at.is_none(),
+            watch,
+            overdue: i.overdue(now).is_some(),
+            expect_every_hours: i.expect_every_hours,
+            heartbeat_only: i.heartbeat_only,
         }
     }
 }

@@ -57,7 +57,9 @@ When the incident is acknowledged or resolved, the hub sends `message: clear_not
 
 **Notify**: `message` and `title` only. A notify service isn't told when the incident is acknowledged or resolved (V31).
 
-**Script**: `script.turn_on` with `entity_id` and `variables` holding `incident`, `number`, `title`, `urgency`, `service`, `url` and `event` (`triggered`, `acknowledged` or `resolved`). A script that was run for an incident runs again when it's acknowledged and when it's resolved, so it can put the lights back.
+**A Resolved rule** (V59) sends its own message once the incident has resolved: a push with `title: "Resolved · Appliances · #1041"`, the same tag, the rule's interruption level (passive for quiet) and only the Open action; a notify service gets the same title; and a script runs with `event: resolved_notice`.
+
+**Script**: `script.turn_on` with `entity_id` and `variables` holding `incident`, `number`, `title`, `urgency`, `service`, `url` and `event` (`triggered`, `acknowledged`, `resolved`, or `resolved_notice` when a Resolved rule runs it). A script that was run for an incident runs again when it's acknowledged and when it's resolved, so it can put the lights back.
 
 ## Actions in Home Assistant
 

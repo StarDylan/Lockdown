@@ -8,7 +8,7 @@ The words follow PagerDuty's, so anyone who has used it already knows them.
 |---|---|---|
 | **Person** | Someone who signs in and can be notified | name; OIDC subject; admin (from the `lockdown-admin` group at each sign-in); HA person entity (phase 3) |
 | **Service** | Something that can break, e.g. Home Safety, Appliances, Homelab | name, description, escalation policy, default urgency, severity mapping, grouping window, trigger delay, auto-resolve, ack timeout |
-| **Integration** | One way into a service, with its own key | service, name, kind (`api`, `events_v2`, `grafana`, `home_assistant`), key (stored hashed), last event time |
+| **Integration** | One way into a service, with its own key | service, name, kind (`api`, `events_v2`, `grafana`, `home_assistant`), key (stored hashed), last event time, expect an event every N hours (off by default) and heartbeat only (V61) |
 | **Alert** | One problem a source reported, identified by its dedup key | service, integration, incident, dedup key, title, severity, details (JSON), links, status (triggered / resolved), event count, first and last event times |
 | **Incident** | What people act on. It holds one or more alerts | number (`#1042`), service, title, status, urgency, assignees, created / acknowledged / resolved times |
 | **Log entry** | One line of an incident's timeline | incident, time, kind, person (if a person did it), text, detail |

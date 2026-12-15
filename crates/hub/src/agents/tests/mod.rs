@@ -81,13 +81,13 @@ async fn ready() -> (Hub, i64) {
     let (h, dylan, _iphone) = crate::ha::tests::ready().await;
     let e = h.state.engine.clone();
     tokio::spawn(super::follow(e.clone(), h.state.agents.clone()));
-    for r in db::rules(&e.db, dylan, Some(Urgency::Emergency))
+    for r in db::rules(&e.db, dylan, Some(Urgency::Emergency.into()))
         .await
         .unwrap()
     {
         if r.kind() == MethodKind::Push {
             let f = db::RuleFields {
-                urgency: Urgency::Emergency,
+                level: Urgency::Emergency.into(),
                 delay_min: 5,
                 contact_method_id: None,
                 kind: MethodKind::Push,
@@ -246,4 +246,42 @@ async fn at_a_computer_comes_from_the_agents() {
     assert_eq!(p.signal(dylan, Signal::AtComputer).await, Some(false));
     h.state.agents.unpaired(&mac.id);
     assert_eq!(p.signal(dylan, Signal::AtComputer).await, None);
+}
+
+/// V59: a source resolving it closes the banner, then Dylan's Resolved rule
+/// shows a banner for the resolved incident, which the agent shows green.
+#[tokio::test]
+async fn a_source_resolving_closes_the_alert_then_says_it_resolved() {
+    let (h, dylan) = ready().await;
+    let (mac, _) = pair(&h, dylan, "Dylan's Mac").await;
+    let agent = FakeAgent::connect(&h.state, &mac);
+    let n = trigger(&h, "Washer done", Urgency::Low).await;
+    agent
+        .wait("the banner", |m| matches!(m, HubMessage::Notify { .. }))
+        .await;
+    let script = crate::engine::Actor::Source("Script".into());
+    h.state.engine.resolve(&[n], &script, "").await.unwrap();
+    agent
+        .wait("the resolved banner", |m| {
+            matches!(m, HubMessage::Notify { incident, style: Style::Banner, sound: false, .. }
+                if incident.status == lockdown_protocol::IncidentStatus::Resolved)
+        })
+        .await;
+    let sent = agent.sent();
+    let close = sent
+        .iter()
+        .position(|m| *m == HubMessage::Close { incident: n });
+    let told = sent
+        .iter()
+        .rposition(|m| matches!(m, HubMessage::Notify { .. }));
+    assert!(close < told, "closed first: {sent:#?}");
+    crate::ha::tests::until("the delivery is recorded", || async {
+        deliveries(&h, n)
+            .await
+            .iter()
+            .filter(|d| d.1 == "sent")
+            .count()
+            == 2
+    })
+    .await;
 }

@@ -26,6 +26,11 @@ impl Engine {
         let actor = Actor::Source(source);
         let _w = self.write.lock().await;
         let now = self.now();
+        if let Some(i) = integration.filter(|i| i.heartbeat_only) {
+            db::touch_integration(&self.db, i.id, now).await?;
+            let dedup = ev.dedup.unwrap_or_default();
+            return Ok(result(Outcome::Heartbeat, &dedup, None, None));
+        }
         let mut tx = self.db.begin().await?;
         let r = match ev.action {
             Action::Trigger => trigger(&mut tx, service, integration, &actor, ev, now).await?,
@@ -58,6 +63,9 @@ impl Engine {
             };
             if let Some(e) = closed {
                 self.follow_up(&[(n, e)]).await?;
+            }
+            if closed == Some(NoticeEvent::Resolved) {
+                self.tell_resolved(&[n], None).await?;
             }
         }
         Ok(r)

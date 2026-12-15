@@ -149,6 +149,10 @@ pub struct Integration {
     pub key_hint: String,
     pub created_at: Millis,
     pub last_event_at: Option<Millis>,
+    /// The health check fails once it has sent nothing for this long (0 is off).
+    pub expect_every_hours: i64,
+    /// Its events only show it's alive: they open no incidents (V61).
+    pub heartbeat_only: bool,
 }
 
 pub const KINDS: [(&str, &str); 4] = [
@@ -168,7 +172,8 @@ impl Integration {
     }
 }
 
-const INT_COLS: &str = "id, service_id, name, kind, key_hint, created_at, last_event_at";
+const INT_COLS: &str = "id, service_id, name, kind, key_hint, created_at, last_event_at,
+    expect_every_hours, heartbeat_only";
 
 /// "ld_" and 32 hex characters.
 fn new_key() -> (String, String) {

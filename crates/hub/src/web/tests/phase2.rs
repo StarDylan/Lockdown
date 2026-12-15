@@ -276,7 +276,7 @@ async fn layers_and_rules_take_presence_conditions() {
     let rules = db::rules(
         &h.state.engine.db,
         sam,
-        Some(crate::model::Urgency::Emergency),
+        Some(crate::model::Level::Emergency),
     )
     .await
     .unwrap();

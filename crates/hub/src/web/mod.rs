@@ -47,6 +47,8 @@ pub struct AppState {
     pub agents: Arc<crate::agents::AgentHub>,
     pub oidc: Option<Oidc>,
     pub logins: Pending,
+    /// The hourly health check's URL and last report.
+    pub health: Arc<crate::health::Heartbeat>,
 }
 
 pub type St = State<Arc<AppState>>;

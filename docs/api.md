@@ -67,6 +67,7 @@ Unknown fields are ignored.
 - `acknowledged`, `resolved`.
 - `ignored`: nothing to acknowledge or resolve, or the incident was already in that state.
 - `suppressed`: held back by a maintenance window (phase 2); it's listed on the window's page.
+- `heartbeat`: sent to a heartbeat-only integration (V61): it only shows the sender is alive, and opens nothing.
 
 Errors are always JSON, with a sentence a person can act on:
 

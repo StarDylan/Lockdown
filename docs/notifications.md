@@ -32,13 +32,13 @@ A **contact method** belongs to one person.
 | **Desktop** | A paired desktop agent (`clients.md`) | **banner** (corner card), **popup** (hazard-striped window), **takeover** (full-screen CODE RED on every monitor, with the siren). The agent confirms each one once it's on screen |
 | **Push** | A Home Assistant `notify.mobile_app_*` service | **critical** (sounds through silent mode and Focus), **time-sensitive**, **quiet** (passive). Has Acknowledge and Open buttons. Cleared by tag when the incident resolves |
 | **Notify** | Any other HA `notify.*` service (a TV, Alexa, a Matrix room…) | message only |
-| **Script** | A Home Assistant `script.*` | run with the fields `incident`, `number`, `title`, `urgency`, `service`, `url` and `event` (`triggered`, `acknowledged` or `resolved`), so one script can flash the lights red and later put them back |
+| **Script** | A Home Assistant `script.*` | run with the fields `incident`, `number`, `title`, `urgency`, `service`, `url` and `event` (`triggered`, `acknowledged` or `resolved`, or `resolved_notice` from a Resolved rule), so one script can flash the lights red and later put them back |
 
 Contact methods from HA are picked from the list the integration reports (`homeassistant.md`), named after what HA calls them unless given a name. They can still be typed in, which is how they were added before HA was connected (V28).
 
 ## Notification rules
 
-Each person has a list of rules for each urgency (V43): **Emergency**, **Urgent** and **Can wait**. They're edited in place on the person's page (V50). A rule is:
+Each person has a list of rules for each urgency (V43): **Emergency**, **Urgent** and **Can wait**, and a fourth list, **Resolved**, for being told an incident has resolved (V59, below). They're edited in place on the person's page (V50). A rule is:
 
 | Field | Values |
 |---|---|
@@ -53,6 +53,16 @@ New people get these defaults:
 - **Emergency**: immediately, every desktop as a takeover and every phone as a critical push.
 - **Urgent**: immediately, every desktop as a popup, plus a time-sensitive push if they're not at a computer.
 - **Can wait**: immediately, every desktop as a banner, plus a quiet push if they're not at a computer.
+- **Resolved**: every desktop as a banner, plus a quiet push if they're not at a computer.
+
+### When an incident resolves (V59)
+
+When an incident resolves, however it happens (every alert resolved by its source, the service's auto-resolve, or a person), the **Resolved** rules of everyone who was assigned to it or sent a notification about it run once, right away. The person who resolved it isn't told. Nobody is told about an incident that resolved before anyone was assigned (during its trigger delay), or one that was merged into another.
+
+- **When** and **Repeat** don't apply, and a desktop always shows it as a **banner**: green, marked RESOLVED, with no Ack button, closing by itself after a minute.
+- A push goes in the rule's style (quiet by default) with only an **Open** button, under the incident's tag so it replaces anything left. A notify service gets the title with "Resolved · Appliances · #1041". A script runs with `event` set to `resolved_notice`.
+- **Only if** is checked as usual. If presence is unknown, the rule notifies anyway or, if it's set to wait, is skipped, since there's nothing left to wait for.
+- Each one is a delivery like any other, so it shows in the timeline and on the person's page, and a failure counts in the health check.
 
 ### Presence
 
@@ -63,7 +73,7 @@ Each person's presence is set on their page's **Presence** tab. For each signal 
 Each notification is a **delivery** with a result: sent, failed (with the reason), skipped (a condition was false) or not connected (an agent or HA was offline). A rule waiting for presence has no delivery yet, only a **Waiting** line in the timeline. Each one shows in the incident timeline, where skipped and failed ones are marked in their own colour (V48), and on the person's page.
 
 - Pushes and desktop alerts carry the incident number, title, service and urgency, e.g. "Emergency · Appliances · #1041".
-- When an incident is acknowledged or resolved, desktops close its alert, its pushes are cleared by tag, and its scripts run again with `event` set to `acknowledged` or `resolved`.
+- When an incident is acknowledged or resolved, desktops close its alert, its pushes are cleared by tag, and its scripts run again with `event` set to `acknowledged` or `resolved`. Then, for a resolve, the Resolved rules run.
 - Acknowledge on a push or a desktop counts as that person acknowledging.
 
 ## Service timing settings

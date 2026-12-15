@@ -6,6 +6,7 @@
 .lvl.emergency { color: #fff; background: var(--emergency); border-color: var(--emergency); }
 .lvl.urgent { color: #8a3400; background: #fff1e6; border-color: #f6c9a6; }
 .lvl.low { color: #1d4f86; background: var(--blue-bg); border-color: #c5d9f1; }
+.lvl.resolved { color: var(--green); background: var(--green-bg); border-color: var(--green-line); }
 .levels { border: 0; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .levels legend { font-weight: 500; padding: 0; margin-bottom: 5px; }
 .level { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 6px; background: #fff; font-weight: 400; cursor: pointer; }

@@ -106,7 +106,7 @@ pub async fn service_page(
     let integrations = db::integrations(db, Some(id))
         .await?
         .iter()
-        .map(|i| IntegrationRow::new(i, &s.name))
+        .map(|i| IntegrationRow::new(i, &s.name, now))
         .collect();
     let maintenance = db::service_windows(db, id, now)
         .await?

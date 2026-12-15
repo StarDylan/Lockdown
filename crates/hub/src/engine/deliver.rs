@@ -17,7 +17,7 @@ pub(super) struct Pending {
     person: String,
     method: ContactMethod,
     rule: Rule,
-    notice: Notice,
+    pub notice: Notice,
     /// " Whether Sam is home is unknown, so it ran anyway."
     remark: String,
 }

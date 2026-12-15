@@ -254,6 +254,10 @@ form h3 { margin-top: 18px; }
 .conn.connected { color: var(--green); background: var(--green-bg); border-color: var(--green-line); }
 .conn.offline { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-line); }
 .ha-card { margin-bottom: 18px; }
+.health-card { margin-top: 18px; }
+.guide h2 { margin-top: 22px; }
+.watch-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.watch-form label[for] { flex-basis: 100%; margin: 0; }
 .t.presence input { min-width: 0; }
 details.typed { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
 details.typed summary { cursor: pointer; color: var(--link); }

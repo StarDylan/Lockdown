@@ -21,5 +21,16 @@
   <p class="muted small">Grafana, scripts and other senders each use a key that belongs to one service, so they're set up on that service's Integrations tab. {% if keys > 0 %}There {% if keys == 1 %}is 1 key{% else %}are {{ keys }} keys{% endif %} across your services.{% endif %}</p>
   <a class="btn sm" href="/services">Open services</a>
 </div>
+<div class="card pad health-card" id="health">
+  <div class="card-head"><h2>Health check</h2>
+    <span class="conn {% if health.problems.is_empty() %}connected{% else %}none{% endif %}">{% if health.problems.is_empty() %}All well{% else %}{{ health.problems.len() }} problem{% if health.problems.len() != 1 %}s{% endif %}{% endif %}</span></div>
+  {% if let Some(host) = health.host %}
+  <p class="muted small">Every hour the hub checks itself and reports to <b>{{ host }}</b> (<code>LOCKDOWN_HEARTBEAT_URL</code>), which alerts if a report fails or stops coming. {% if let Some((line, ok)) = health.last %}<span class="{% if !ok %}warn-text{% endif %}">{{ line }}</span>{% else %}The first report goes a minute after the hub starts.{% endif %}</p>
+  {% else %}
+  <p class="muted small">Set <code>LOCKDOWN_HEARTBEAT_URL</code> in the hub's compose file to a monitor such as a Cronitor heartbeat, and the hub reports there every hour: <code>state=complete</code>, or <code>state=fail</code> with a message saying what's wrong. The monitor alerts if a report fails or stops coming, so it also catches the hub being down.</p>
+  {% endif %}
+  {% if health.problems.is_empty() %}<p class="small muted">No integration has gone quiet and no notification failed in the last hour.</p>{% else %}<ul class="small">{% for p in health.problems %}<li class="warn-text">{{ p }}</li>{% endfor %}</ul>{% endif %}
+  <p class="hint">It fails when a notification failed in the last hour, or an integration set to expect an event every so often has gone quiet. Set that on each integration's page; for Grafana, its page shows how to send a watchdog so you hear when Grafana itself is down.</p>
+</div>
 {% if let Some((line, ok)) = backup %}<p class="small {% if ok %}muted{% else %}warn{% endif %}">{% if !ok %}⚠ {% endif %}{{ line }}. The hub backs up its database every night after 3 AM and keeps 14 copies.</p>{% endif %}
 {% endblock %}

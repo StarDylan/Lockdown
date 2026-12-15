@@ -82,7 +82,7 @@ pub async fn reaches(
     urgency: crate::model::Urgency,
 ) -> Result<bool> {
     let methods = super::contact_methods(pool, person).await?;
-    let rules = super::rules(pool, person, Some(urgency)).await?;
+    let rules = super::rules(pool, person, Some(urgency.into())).await?;
     Ok(rules
         .iter()
         .any(|r| r.contact_method_id.is_some() || methods.iter().any(|m| m.kind() == r.kind())))

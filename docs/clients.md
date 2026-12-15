@@ -51,7 +51,7 @@ Hub → agent:
 |---|---|
 | `welcome` | device ID, device name, person name |
 | `snapshot` | every open incident, worst first: number, title, service, status, urgency (`emergency`, `urgent` or `low`), acked by me, created time. Sent on connect and after every change, never as a diff |
-| `notify` | incident, style (`banner`, `popup`, `takeover`), sound, delivery number |
+| `notify` | incident, style (`banner`, `popup`, `takeover`), sound, delivery number. For a Resolved rule (V59) the incident's status is `resolved` and the style a banner: the agent shows it green, without Ack, for a minute, and leaves it out of the tray |
 | `close` | incident number: it was acknowledged or resolved, so close its alert. A takeover becomes the frame and bar while the incident stays open, only where it was shown as a takeover |
 | `ping` | every 30 seconds; a connection silent for 90 seconds is dropped |
 

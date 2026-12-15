@@ -15,14 +15,25 @@ pub struct Alerted {
 }
 
 /// An alert stays while its incident is listed as triggered. Acknowledged
-/// (by anyone) or resolved closes it, as the hub's `close` does.
-pub fn alert_stays(number: i64, list: &[AgentIncident]) -> bool {
-    list.iter()
-        .any(|i| i.number == number && i.status == IncidentStatus::Triggered)
+/// (by anyone) or resolved closes it, as the hub's `close` does. A
+/// Resolved rule's banner is for a resolved incident: it stays until its
+/// own time is up (`RESOLVED_FOR`).
+pub fn alert_stays(a: &Alerted, list: &[AgentIncident]) -> bool {
+    a.incident.status == IncidentStatus::Resolved
+        || list
+            .iter()
+            .any(|i| i.number == a.incident.number && i.status == IncidentStatus::Triggered)
 }
 
-/// The latest copy of an alerted incident: from the list if it's there.
+/// How long a Resolved rule's green banner stays (V59).
+pub const RESOLVED_FOR: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// The latest copy of an alerted incident: from the list if it's there,
+/// unless the alert is a Resolved rule's, which already has the last word.
 pub fn current<'a>(a: &'a Alerted, list: &'a [AgentIncident]) -> &'a AgentIncident {
+    if a.incident.status == IncidentStatus::Resolved {
+        return &a.incident;
+    }
     list.iter()
         .find(|i| i.number == a.incident.number)
         .unwrap_or(&a.incident)
@@ -109,9 +120,25 @@ mod tests {
             incident(1, IncidentStatus::Triggered, Urgency::Emergency),
             incident(2, IncidentStatus::Acknowledged, Urgency::Emergency),
         ];
-        assert!(alert_stays(1, &list));
-        assert!(!alert_stays(2, &list), "acknowledged by anyone closes it");
-        assert!(!alert_stays(3, &list), "resolved: gone from the list");
+        let alert = |n, status| Alerted {
+            incident: incident(n, status, Urgency::Emergency),
+            style: Style::Banner,
+            sound: false,
+        };
+        let triggered = IncidentStatus::Triggered;
+        assert!(alert_stays(&alert(1, triggered), &list));
+        assert!(
+            !alert_stays(&alert(2, triggered), &list),
+            "acknowledged by anyone closes it"
+        );
+        assert!(
+            !alert_stays(&alert(3, triggered), &list),
+            "resolved: gone from the list"
+        );
+        assert!(
+            alert_stays(&alert(4, IncidentStatus::Resolved), &list),
+            "a Resolved rule's banner stays until its time is up"
+        );
     }
 
     #[test]

@@ -8,7 +8,7 @@ use super::people::load;
 use super::rule_parse::parse;
 use super::{not_found, render, St, User, WebResult};
 use crate::db::{self, ContactMethod, Person, RuleFields};
-use crate::model::{Condition, IfUnknown, MethodKind, Urgency};
+use crate::model::{Condition, IfUnknown, Level, MethodKind};
 use askama::Template;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
@@ -28,7 +28,7 @@ struct RuleView {
     rule_id: Option<i64>,
     /// Makes element IDs unique when several forms share a page.
     key: String,
-    levels: [Urgency; 3],
+    levels: [Level; 4],
     urgency: &'static str,
     delay: i64,
     target: String,
@@ -102,14 +102,11 @@ async fn rule_page(
     };
     let l = u.layout("people", format!("{title} for {}", p.name));
     let v = RuleView {
-        key: rule_id.map_or_else(
-            || format!("new-{}", f.urgency.as_str()),
-            |id| id.to_string(),
-        ),
+        key: rule_id.map_or_else(|| format!("new-{}", f.level.as_str()), |id| id.to_string()),
         p,
         rule_id,
-        levels: Urgency::ALL,
-        urgency: f.urgency.as_str(),
+        levels: Level::ALL,
+        urgency: f.level.as_str(),
         delay: f.delay_min,
         target,
         style: f.style.clone(),
@@ -135,16 +132,22 @@ pub async fn rule_new(
     Query(q): Query<RuleQuery>,
 ) -> WebResult<Response> {
     let p = load(&s, &u, id, true).await?;
+    let level = q
+        .urgency
+        .as_deref()
+        .and_then(Level::parse)
+        .unwrap_or(Level::Emergency);
     let f = RuleFields {
-        urgency: q
-            .urgency
-            .as_deref()
-            .and_then(Urgency::parse)
-            .unwrap_or(Urgency::Emergency),
+        level,
         delay_min: 0,
         contact_method_id: None,
         kind: MethodKind::Push,
-        style: "critical".into(),
+        style: if level.is_resolved() {
+            "quiet"
+        } else {
+            "critical"
+        }
+        .into(),
         repeat_min: 0,
         conditions: vec![],
         if_unknown: IfUnknown::Notify,
@@ -164,7 +167,7 @@ pub async fn rule_edit(
         .filter(|r| r.person_id == id)
         .ok_or_else(|| not_found("such rule"))?;
     let f = RuleFields {
-        urgency: r.urgency(),
+        level: r.level(),
         delay_min: r.delay_min,
         contact_method_id: r.contact_method_id,
         kind: r.kind(),

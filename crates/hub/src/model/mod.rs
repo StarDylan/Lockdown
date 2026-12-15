@@ -2,7 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
+mod level;
 mod notify;
+pub use level::Level;
 pub use notify::*;
 
 /// How bad an incident is, and so which of a person's rule lists runs

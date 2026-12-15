@@ -4,7 +4,7 @@
       <select id="urgency-{{ v.key }}" name="urgency">
         {% for lv in v.levels %}<option value="{{ lv.as_str() }}"{% if v.urgency == lv.as_str() %} selected{% endif %}>{{ lv.label() }} incidents</option>{% endfor %}
       </select></div>
-    <div><label for="delay-{{ v.key }}">When</label>
+    <div data-not-resolved{% if v.urgency == "resolved" %} hidden{% endif %}><label for="delay-{{ v.key }}">When</label>
       <div class="inline-fields"><input id="delay-{{ v.key }}" type="number" name="delay" class="short" min="0" max="1440" value="{{ v.delay }}"><span class="muted small">min after being assigned</span></div></div>
   </div>
   <div class="row tight">
@@ -21,7 +21,8 @@
     </div>
     {% endif %}{% endfor %}
   </div>
-  <label class="choice"><input type="checkbox" name="repeats" value="1"{% if v.repeat > 0 %} checked{% endif %}> Repeat every <input type="number" name="repeat" class="short" min="1" max="1440" value="{% if v.repeat > 0 %}{{ v.repeat }}{% else %}5{% endif %}" aria-label="Minutes"> minutes until acknowledged</label>
+  <p class="hint" data-only-resolved{% if v.urgency != "resolved" %} hidden{% endif %}>Runs once, when an incident this person was assigned to or told about resolves, unless they resolved it themselves. A desktop shows it as a green banner that closes by itself.</p>
+  <label class="choice" data-not-resolved{% if v.urgency == "resolved" %} hidden{% endif %}><input type="checkbox" name="repeats" value="1"{% if v.repeat > 0 %} checked{% endif %}> Repeat every <input type="number" name="repeat" class="short" min="1" max="1440" value="{% if v.repeat > 0 %}{{ v.repeat }}{% else %}5{% endif %}" aria-label="Minutes"> minutes until acknowledged</label>
   <details class="conds-box"{% if v.has_conditions %} open{% endif %}>
     <summary>Only if… <span class="muted small">(presence from Home Assistant)</span></summary>
     <table class="conds">

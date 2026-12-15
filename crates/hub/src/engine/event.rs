@@ -49,6 +49,9 @@ pub enum Outcome {
     Ignored,
     /// Recorded during a maintenance window; no incident (V21).
     Suppressed,
+    /// Through a heartbeat-only integration: it only shows the sender is
+    /// alive (V61).
+    Heartbeat,
 }
 
 #[derive(Debug, Clone, Serialize)]

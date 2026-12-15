@@ -82,15 +82,19 @@
     document.querySelectorAll("details.more[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
   });
 
-  // Each rule form shows only the style picker for its chosen contact method.
+  // Each rule form shows only the style picker for its chosen contact
+  // method, and a Resolved rule has no When, Repeat or desktop style.
   const ruleStyles = () => document.querySelectorAll("[data-rule-form]").forEach((form) => {
     const kind = form.querySelector("select[name=target]")?.selectedOptions[0]?.dataset.kind;
+    const resolved = form.querySelector("select[name=urgency]")?.value === "resolved";
     form.querySelectorAll("[data-style-for]").forEach((el) => {
-      el.hidden = el.dataset.styleFor !== kind;
+      el.hidden = el.dataset.styleFor !== kind || (resolved && kind === "desktop");
       el.querySelectorAll("select").forEach((s) => { s.disabled = el.hidden; });
     });
+    form.querySelectorAll("[data-not-resolved]").forEach((el) => { el.hidden = resolved; });
+    form.querySelectorAll("[data-only-resolved]").forEach((el) => { el.hidden = !resolved; });
   });
-  document.addEventListener("change", (e) => { if (e.target.matches("[data-rule-form] select[name=target]")) ruleStyles(); });
+  document.addEventListener("change", (e) => { if (e.target.matches("[data-rule-form] select[name=target], [data-rule-form] select[name=urgency]")) ruleStyles(); });
 
   // "Everything" or "Everyone" and single choices exclude each other:
   // ticking it clears the rest, and ticking one clears it.
